@@ -99,7 +99,7 @@ function Row({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 
 /* ------------------------------------------------------------------- card */
 export function LeadCard({
-  lead, outcomes, maxAttempts, showHistory = true, compact, onEdited, fillFields,
+  lead, outcomes, maxAttempts, showHistory = true, compact, onEdited, fillFields, script, onCall,
 }: {
   lead: Lead;
   outcomes: Map<string, LeadOutcome>;
@@ -110,6 +110,10 @@ export function LeadCard({
   onEdited?: (lead: Lead) => void;
   /** Cold call sheets: the fields to fill in (looked up from the sheet when not given). */
   fillFields?: FillField[];
+  /** The dialer's call script, shown right under the number and Call button. */
+  script?: ReactNode;
+  /** Called when the rep presses Call (Zoom still opens as before). */
+  onCall?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const zoomLink = useZoomLink();
@@ -163,7 +167,7 @@ export function LeadCard({
               <CopyButton value={p} label={phones.length > 1 ? `Number ${i + 1}` : 'Number'} />
               <a
                 href={zoomCallHref(p, lead.country)}
-                onClick={() => zoomLink('call', p)}
+                onClick={() => { zoomLink('call', p); onCall?.(); }}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0B5CFF] px-3 text-[13px] font-bold text-white hover:brightness-110"
                 title={`Opens Zoom Phone with ${p} only`}
               >
@@ -187,6 +191,8 @@ export function LeadCard({
           </Row>
         )}
       </div>
+
+      {script}
 
       {cold && (
         <ColdBody lead={lead} cold={cold} fillFields={fields} editable={!!onEdited}

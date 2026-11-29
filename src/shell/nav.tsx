@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  BarChart3, CalendarDays, ClipboardList, Columns3, Eye, FileSpreadsheet, FolderKanban, Gauge, Headphones, History, Kanban,
+  BarChart3, CalendarDays, ScrollText, ClipboardList, Columns3, Eye, FileSpreadsheet, FolderKanban, Gauge, Headphones, History, Kanban,
   CreditCard, Landmark, LayoutDashboard, ListTodo, Mic, ListChecks, Megaphone, MessagesSquare, MessageSquareText, Rocket, Settings, Shirt, Trophy, Users, Video, Wallet, Clock, Inbox, Sparkles, Gamepad2,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
@@ -110,6 +110,7 @@ function baseNav(role: Role, ctx: NavContext): NavGroup[] {
             { to: '/admin/meetings', label: 'Meetings calendar', short: 'Meetings', icon: i(CalendarDays) },
             { to: '/projects', label: 'Projects', icon: i(FolderKanban), mobile: true, badge: ctx.unread },
             { to: '/admin/leads', label: 'Leads & import', short: 'Leads', icon: i(FileSpreadsheet) },
+            { to: '/admin/scripts', label: 'Scripts', icon: i(ScrollText) },
             { to: '/payments', label: 'Payments', icon: i(CreditCard), badge: ctx.payDecide },
             { to: '/outreach', label: 'Outreach', icon: i(Mic) },
             { to: '/leaderboard', label: 'Leaderboard', icon: i(Trophy) },

@@ -845,6 +845,42 @@ export type Database = {
         }
         Relationships: []
       }
+      call_scripts: {
+        Row: {
+          active: boolean
+          brand: string
+          id: number
+          scope: string
+          scope_value: string | null
+          sections: Json
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          active?: boolean
+          brand?: string
+          id?: never
+          scope: string
+          scope_value?: string | null
+          sections?: Json
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          brand?: string
+          id?: never
+          scope?: string
+          scope_value?: string | null
+          sections?: Json
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       lead_sheet_members: {
         Row: {
           added_at: string
@@ -1663,6 +1699,7 @@ export type Database = {
           id: string
           is_active: boolean
           is_project_manager: boolean
+          callback_number: string | null
           is_sales_lead: boolean
           also_story_house: boolean
           is_technical_manager: boolean
@@ -1680,6 +1717,7 @@ export type Database = {
           id: string
           is_active?: boolean
           is_project_manager?: boolean
+          callback_number?: string | null
           is_sales_lead?: boolean
           also_story_house?: boolean
           is_technical_manager?: boolean
@@ -1697,6 +1735,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           is_project_manager?: boolean
+          callback_number?: string | null
           is_sales_lead?: boolean
           also_story_house?: boolean
           is_technical_manager?: boolean
@@ -2997,6 +3036,10 @@ export type Database = {
       in_game: {
         Args: { p_game: number }
         Returns: boolean
+      }
+      capture_lead_email: {
+        Args: { p_lead: number; p_email: string }
+        Returns: Database["public"]["Tables"]["leads"]["Row"]
       }
       is_admin: {
         Args: Record<PropertyKey, never>
