@@ -81,6 +81,7 @@ export default function AgentPage() {
   return (
     <>
       <PageHeader title="My agent" sub={`Dress up your little agent, ${firstName(profile?.full_name)}. Everyone sees it next to your name.`} />
+      {profile && profile.role !== 'client' && <CallbackNumber />}
 
       <div className="grid gap-5 lg:grid-cols-[400px_1fr]">
         {/* the stage */}
@@ -237,5 +238,37 @@ function Tile({ children, label, selected, locked, hint, onClick }: { children: 
         <span className="absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-iris text-white"><Check className="size-3" /></span>
       )}
     </motion.button>
+  );
+}
+
+/** The number prospects call or text back on, read out as {my number} in the call scripts. */
+function CallbackNumber() {
+  const { profile, patchProfile } = useAuth();
+  const toast = useToast();
+  const [v, setV] = useState(profile?.callback_number ?? '');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setV(profile?.callback_number ?? ''); }, [profile?.callback_number]);
+  const changed = v.trim() !== (profile?.callback_number ?? '');
+  const save = async () => {
+    const next = v.trim() || null;
+    if (next && next.replace(/\D/g, '').length < 7) { toast({ title: 'That number looks too short', tone: 'danger' }); return; }
+    setBusy(true);
+    const { error } = await supabase.from('profiles').update({ callback_number: next }).eq('id', profile!.id);
+    setBusy(false);
+    if (error) { toast({ title: error.message, tone: 'danger' }); return; }
+    patchProfile({ callback_number: next });
+    toast({ title: 'Callback number saved', body: next ? `Scripts will read out ${next}.` : 'Scripts will read out (307) 364-4418.', tone: 'success' });
+  };
+  return (
+    <Panel className="mb-5 !p-4">
+      <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <label className="min-w-[220px] flex-1">
+          <span className="label">My callback number</span>
+          <input className="field" inputMode="tel" placeholder="(307) 364-4418" value={v} onChange={(e) => setV(e.target.value)} />
+        </label>
+        <Button type="submit" variant="iris" loading={busy} disabled={!changed} icon={<Save className="size-4" />}>Save</Button>
+        <p className="text-3 w-full text-[12px]">Read out in call scripts as your number ("call or text me at …"). Leave it empty to use the main line, (307) 364-4418.</p>
+      </form>
+    </Panel>
   );
 }

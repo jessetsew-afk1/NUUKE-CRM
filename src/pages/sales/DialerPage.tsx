@@ -20,6 +20,7 @@ import { Button, Chip, Empty, Input, Kbd, PageHeader, Panel, ProgressBar, Ring, 
 import { useToast } from '@/ui/toast';
 import { LeadCard } from '@/sales/LeadCard';
 import { OutreachPanel } from '@/sales/OutreachPanel';
+import { CallScriptPanel } from '@/sales/CallScriptPanel';
 import { OutcomeForm, type OutcomePayload } from '@/sales/OutcomeForm';
 import { Instructions, SheetGuide } from '@/sales/ColdCard';
 import { celebrate } from '@/lib/celebrate';
@@ -305,6 +306,8 @@ function DialSession({
   const [stamp, setStamp] = useState<Stamp>(null);
   const [mood, setMood] = useState<Mood>('focus');
   const [now, setNow] = useState(Date.now());
+  // Each press of Call opens the script's Opener and brings it into view.
+  const [callTick, setCallTick] = useState(0);
   const moodTimer = useRef<number>();
   const map = useMemo(() => outcomeMap(outcomes.data), [outcomes.data]);
   const maxAttempts = settings.data?.max_attempts ?? 4;
@@ -515,7 +518,10 @@ function DialSession({
                   )}
                 </AnimatePresence>
                 <LeadCard lead={current} outcomes={map} maxAttempts={maxAttempts}
-                  onEdited={(l) => setDeck((d) => d?.map((x) => (x.id === l.id ? l : x)) ?? d)} />
+                  onEdited={(l) => setDeck((d) => d?.map((x) => (x.id === l.id ? l : x)) ?? d)}
+                  onCall={() => setCallTick((n) => n + 1)}
+                  script={<CallScriptPanel lead={current} sheetName={sheet?.name ?? null} openSignal={callTick}
+                    onLeadUpdated={(l) => setDeck((d) => d?.map((x) => (x.id === l.id ? l : x)) ?? d)} />} />
               </motion.div>
             </AnimatePresence>
           </div>

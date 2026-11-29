@@ -10,6 +10,7 @@ import { buildOutreach, type EmailMsg, type TextMsg } from './outreach';
 import { contactsOf } from '@/lib/phones';
 import { CopyButton } from './LeadCard';
 import { QuickMessages } from './QuickMessages';
+import { fill, resolveScript, tokenValues, useCallScripts } from '@/data/scripts';
 
 type Tab = 'texts' | 'emails' | 'call' | 'quick';
 const OPEN_KEY = 'nuuke-outreach-open';
@@ -39,6 +40,13 @@ export function OutreachPanel({ lead }: { lead: Lead }) {
   }), [lead, profile, settings.data]);
 
   const email = contactsOf(lead).emails[0]?.value ?? null;
+  // The Call opener tab reads the same Opener as the call script panel on the card.
+  const scripts = useCallScripts();
+  const opener = useMemo(() => {
+    const sec = resolveScript(lead, scripts.data ?? []).sections.find((x) => x.key === 'opener');
+    const values = tokenValues({ lead, repName: profile?.full_name, repNumber: (profile as { callback_number?: string | null } | null)?.callback_number, callOpener: o.call.opener });
+    return sec ? fill(sec.body, values).map((p) => ('missing' in p ? `[missing: ${p.missing}]` : p.text)).join('') : o.call.opener;
+  }, [lead, scripts.data, profile, o.call.opener]);
 
   // Never hand a rep words to send someone who asked not to be contacted.
   if (lead.status === 'do_not_call' || lead.closed_reason === 'do_not_call') {
@@ -103,7 +111,7 @@ export function OutreachPanel({ lead }: { lead: Lead }) {
               )}
               {tab === 'call' && (
                 <div className="space-y-3">
-                  <ScriptBlock title="Open with" text={o.call.opener} />
+                  <ScriptBlock title="Open with" text={opener} />
                   <ScriptBlock title="If they say go ahead" text={o.call.reason} />
                   <div className="fill rounded-[20px] p-4">
                     <div className="text-3 mb-2 text-[11px] font-bold uppercase tracking-[0.14em]">Questions to ask</div>
