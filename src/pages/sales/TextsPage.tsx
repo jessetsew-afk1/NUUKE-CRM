@@ -37,6 +37,9 @@ const FILTERS: { key: View; label: string }[] = [
   { key: 'all', label: 'All' },
 ];
 
+/** Cards drawn at once; more come in on "Show more", so a long list stays quick. */
+const SHOW = 40;
+
 /** Up next takes this many follow-ups, then this many new texts, and repeats. */
 const BATCH = 5;
 
@@ -117,6 +120,9 @@ export default function TextsPage() {
   const ownerName = (id: string) => (id === profile?.id ? profile.full_name : people.data?.find((p) => p.id === id)?.full_name) ?? 'someone';
   const forOthers = owners.some((id) => id !== profile?.id);
   const kits = [...new Set(all.map((r) => r.kit))];
+  const [limit, setLimit] = useState(SHOW);
+  useEffect(() => { setLimit(SHOW); }, [filter, zone, term, who]);
+  const visible = shown.slice(0, limit);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -213,8 +219,13 @@ export default function TextsPage() {
       )}
       {rows.isLoading ? <Skeleton className="h-64" /> : shown.length ? (
         <div className="grid grid-cols-1 gap-3">
-          {shown.map((r) => <TextCard key={r.id} r={r} now={now} sender={ownerName(r.owner_id)} owner={isAdmin && owners.length > 1 ? ownerName(r.owner_id) : null}
+          {visible.map((r) => <TextCard key={r.id} r={r} now={now} sender={ownerName(r.owner_id)} owner={isAdmin && owners.length > 1 ? ownerName(r.owner_id) : null}
             onReplying={(open) => setReplyingOn(open ? r.id : null)} />)}
+          {shown.length > visible.length && (
+            <Button variant="ghost" className="justify-self-center" onClick={() => setLimit((n) => n + SHOW)}>
+              Show {Math.min(SHOW, shown.length - visible.length)} more · {shown.length - visible.length} left
+            </Button>
+          )}
         </div>
       ) : (
         <Empty
