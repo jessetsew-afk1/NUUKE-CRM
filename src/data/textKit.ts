@@ -3,7 +3,7 @@
  * message ready to paste. Zoom can open a new text on a number but can't fill in the
  * words, so "Send text" copies the message and opens Zoom; the rep pastes and sends.
  */
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/app/auth';
 import { must, rpc, supabase } from '@/lib/supabase';
 import type { Database, Json } from '@/lib/database.types';
@@ -32,19 +32,36 @@ export function useTextKit(enabled = true) {
   return useQuery({
     queryKey: ['text-kit', uid],
     enabled: enabled && !!uid,
-    staleTime: 30_000,
-    // The server hands back at most 1000 rows per request, so page through them all.
+    // Ticks update the list in place (patchKitRow), so it doesn't need re-downloading each time a
+    // rep comes back from Zoom. A quiet refresh every few minutes picks up hand-outs and uploads.
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    refetchInterval: 5 * 60_000,
+    // The server hands back at most 1000 rows per request: ask for the first page and the count,
+    // then fetch the rest side by side rather than one after another.
     queryFn: async () => {
       const PAGE = 1000;
-      const all: KitText[] = [];
-      for (let from = 0; ; from += PAGE) {
-        const rows = must(await supabase.from('text_kit').select('*').order('kit').order('position').order('id')
-          .range(from, from + PAGE - 1)) as KitText[];
-        all.push(...rows);
-        if (rows.length < PAGE) return all;
-      }
+      const page = (from: number, count = false) => supabase.from('text_kit').select('*', count ? { count: 'exact' } : undefined)
+        .order('kit').order('position').order('id').range(from, from + PAGE - 1);
+      const first = await page(0, true);
+      const rows = must(first) as KitText[];
+      const total = first.count ?? rows.length;
+      if (rows.length < PAGE || total <= PAGE) return rows;
+      const rest = await Promise.all(Array.from({ length: Math.ceil(total / PAGE) - 1 }, (_, i) => page((i + 1) * PAGE)));
+      return [...rows, ...rest.flatMap((r) => must(r) as KitText[])];
     },
   });
+}
+
+/** Swap one changed row into the cached list, so the page updates without re-downloading everything. */
+export function patchKitRow(qc: QueryClient, row: KitText) {
+  qc.setQueriesData<KitText[]>({ queryKey: ['text-kit'] }, (old) => old?.map((x) => (x.id === row.id ? { ...x, ...row } : x)));
+}
+
+/** Re-read one person's row (after the server changed it, e.g. a reply marked them interested). */
+export async function refreshKitRow(qc: QueryClient, id: number) {
+  const row = must(await supabase.from('text_kit').select('*').eq('id', id).maybeSingle()) as KitText | null;
+  if (row) patchKitRow(qc, row);
 }
 
 /** Follow-ups go out this many days after the text before, if they still haven't answered. */
@@ -74,8 +91,9 @@ export const touchesSent = (r: KitText) => (r.texted_at ? 1 : 0) + (r.touch2_at 
 export function useMarkText() {
   const qc = useQueryClient();
   return async (id: number, status: KitStatus | 'reset' | `touch${Touch}`) => {
-    await rpc('text_kit_mark', { p_id: id, p_status: status });
-    await qc.invalidateQueries({ queryKey: ['text-kit'] });
+    const row = await rpc<KitText | null>('text_kit_mark', { p_id: id, p_status: status });
+    if (row?.id) patchKitRow(qc, row);
+    else await qc.invalidateQueries({ queryKey: ['text-kit'] });
   };
 }
 

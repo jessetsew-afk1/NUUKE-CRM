@@ -9,7 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Ban, Check, Copy, RefreshCw, Send, Sparkles } from 'lucide-react';
 import {
-  INTENT, addToThread, prettyPhone, savePlaybook, suggestReply, useMarkText, usePlaybook, useThread, zoomSmsHref,
+  INTENT, addToThread, prettyPhone, refreshKitRow, savePlaybook, suggestReply, useMarkText, usePlaybook, useThread, zoomSmsHref,
   type KitText, type ReplySuggestion,
 } from '@/data/textKit';
 import { copyText } from '@/lib/clipboard';
@@ -39,7 +39,7 @@ export function ReplyAssistant({ r, sender, onClose }: { r: KitText; sender: str
 
   const refresh = () => Promise.all([
     qc.invalidateQueries({ queryKey: ['text-thread', r.id] }),
-    qc.invalidateQueries({ queryKey: ['text-kit'] }),
+    refreshKitRow(qc, r.id),
   ]);
 
   const ask = async (withMessage: boolean) => {
