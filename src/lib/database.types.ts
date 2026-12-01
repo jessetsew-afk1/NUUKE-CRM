@@ -718,7 +718,7 @@ export type Database = {
           created_at: string
           followup_at: string | null
           id: number
-          lead_id: number
+          lead_id: number | null
           outcome: string | null
           rep_id: string | null
           work_date: string
@@ -730,7 +730,7 @@ export type Database = {
           created_at?: string
           followup_at?: string | null
           id?: never
-          lead_id: number
+          lead_id?: number | null
           outcome?: string | null
           rep_id?: string | null
           work_date: string
@@ -742,7 +742,7 @@ export type Database = {
           created_at?: string
           followup_at?: string | null
           id?: never
-          lead_id?: number
+          lead_id?: number | null
           outcome?: string | null
           rep_id?: string | null
           work_date?: string
