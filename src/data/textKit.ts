@@ -98,11 +98,27 @@ export function useMarkText() {
 }
 
 /** Their local time now, and whether it's inside the texting window. */
+// Building a time-zone formatter is slow, and a big kit asks for the same few zones thousands of
+// times per screen: keep one formatter per zone, and one answer per zone per minute.
+const zoneFmt = new Map<string, { hour: Intl.DateTimeFormat; label: Intl.DateTimeFormat }>();
+const zoneNow = new Map<string, { minute: number; value: { hour: number; label: string; ok: boolean } }>();
 export function localTime(tz: string, now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
-  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
-  const label = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(now).toLowerCase().replace(' ', '');
-  return { hour, label, ok: hour >= TEXT_FROM && hour < TEXT_UNTIL };
+  const minute = Math.floor(now.getTime() / 60_000);
+  const hit = zoneNow.get(tz);
+  if (hit && hit.minute === minute) return hit.value;
+  let f = zoneFmt.get(tz);
+  if (!f) {
+    f = {
+      hour: new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }),
+      label: new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }),
+    };
+    zoneFmt.set(tz, f);
+  }
+  const hour = Number(f.hour.formatToParts(now).find((p) => p.type === 'hour')?.value ?? 0);
+  const label = f.label.format(now).toLowerCase().replace(' ', '');
+  const value = { hour, label, ok: hour >= TEXT_FROM && hour < TEXT_UNTIL };
+  zoneNow.set(tz, { minute, value });
+  return value;
 }
 
 /** Hand an admin-chosen number of "to text" leads from one person to another. Returns how many moved. */
