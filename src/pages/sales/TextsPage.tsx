@@ -3,7 +3,7 @@
  * new Zoom Phone text with their number already in; they paste, check, send, then tick
  * what happened. Only offered between 9am and 8pm in the lead's own time zone.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import Papa from 'papaparse';
@@ -74,9 +74,14 @@ const ZONE_NAME: Record<string, string> = {
 const zoneName = (tz: string) => ZONE_NAME[tz] ?? tz.split('/').pop()!.replace(/_/g, ' ');
 
 /** Minutes ahead of UTC right now, so zones list east to west. */
+const offsetFmt = new Map<string, Intl.DateTimeFormat>();
 function utcOffset(tz: string, now: Date) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
-    .formatToParts(now).map((x) => [x.type, x.value]));
+  let f = offsetFmt.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+    offsetFmt.set(tz, f);
+  }
+  const p = Object.fromEntries(f.formatToParts(now).map((x) => [x.type, x.value]));
   return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - now.getTime()) / 60_000;
 }
 
@@ -105,7 +110,9 @@ export default function TextsPage() {
   const isAdmin = profile?.role === 'admin';
   // Admins see every kit; they can narrow it to one person's list.
   const all = who === 'all' ? everyone : everyone.filter((r) => r.owner_id === who);
-  const isDue = (r: KitText) => !!nextTouch(r, now)?.due;
+  // Who has a follow-up due, worked out once a minute rather than on every check.
+  const dueIds = useMemo(() => new Set(everyone.filter((r) => nextTouch(r, now)?.due).map((r) => r.id)), [everyone, now]);
+  const isDue = (r: KitText) => dueIds.has(r.id);
   const inView = (r: KitText, v: View) => v === 'all' || (v === 'due' ? isDue(r) : v === 'next' ? isDue(r) || r.status === 'to_text' : r.status === v);
   // The card someone is replying on stays put, even once it moves to Replied.
   const [replyingOn, setReplyingOn] = useState<number | null>(null);
