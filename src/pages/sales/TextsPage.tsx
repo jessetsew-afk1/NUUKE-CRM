@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import Papa from 'papaparse';
-import { Ban, CalendarCheck, Check, Clock, Copy, Download, Gift, History, MessageSquareText, PhoneOff, Repeat, Reply, RotateCcw, Search, Send, ThumbsUp, Upload, X } from 'lucide-react';
+import { Ban, CalendarCheck, Check, Clock, Copy, Download, Gift, History, MessageSquareText, Phone, PhoneOff, Repeat, Reply, RotateCcw, Search, Send, ThumbsUp, Upload, X } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import { usePeople } from '@/data/common';
 import { readWorkbook, tableOf, text } from '@/admin/workbook';
@@ -480,6 +480,10 @@ function TextCard({ r, now, sender, owner, onReplying }: {
           <Button size="md" icon={<Copy className="size-4" />} onClick={() => copy(message, 'Message copied')}>Copy message</Button>
         )}
         {status === 'to_text' && (
+          <Button size="md" icon={<Phone className="size-4" />} title="If Zoom doesn't open: copy the number, start a text in Zoom, paste"
+            onClick={() => copy(prettyPhone(r.phone), `Number copied: ${prettyPhone(r.phone)}`)}>Copy number</Button>
+        )}
+        {status === 'to_text' && (
           <Button variant={opened ? 'success' : 'ghost'} loading={busy === 'texted'} icon={<Check className="size-4" />}
             onClick={() => set('texted', 'Marked texted')}>{opened ? 'Sent it? Tick Texted' : 'Texted'}</Button>
         )}
@@ -494,6 +498,10 @@ function TextCard({ r, now, sender, owner, onReplying }: {
         ))}
         {followUpDue && (
           <Button size="md" icon={<Copy className="size-4" />} onClick={() => copy(message, 'Message copied')}>Copy message</Button>
+        )}
+        {followUpDue && (
+          <Button size="md" icon={<Phone className="size-4" />} title="If Zoom doesn't open: copy the number, start a text in Zoom, paste"
+            onClick={() => copy(prettyPhone(r.phone), `Number copied: ${prettyPhone(r.phone)}`)}>Copy number</Button>
         )}
         {followUpDue && (
           <Button variant={opened ? 'success' : 'ghost'} loading={busy === `touch${next!.touch}`} icon={<Check className="size-4" />}
