@@ -9,6 +9,13 @@ agent for every person who signs in.
   in the database with row level security, not just hidden in the app.
 - Netlify: hosts the app plus one small function that creates logins
 
+
+**Outreach department** (admins: Company > Outreach department) — NUUKE's cold email, sent by Sellbird from 19 inboxes on the server. The server copies every email and reply into `email_leads` / `email_messages` every 10 minutes and carries out approvals written to `email_actions`; `email_queue` holds where each lead came from (our CRM or the nightly research) with its department, niche and hook.
+  - **Priorities:** Ashar's board. *Priority 1 · build now* (approved, soonest deadline first, overdue in red, **Mark built** with the file link), *Priority 2 · said yes* (questions sent, waiting on answers), *Answered* (approve the deadline reply), *Built · ready to deliver*, then *Delivered* and *Calls booked* (Booked / Went quiet / Won / Lost).
+  - **Replies:** Sellbird's drafts waiting for approval: **Approve**, edit and **Send my edit**, or **Reject**. The first-yes questions go out on their own. Plus every reply that came in.
+  - **Leads:** everyone emailed, searchable by department and stage; open one for the hook, the Drive folder, notes, the stage and the whole thread.
+  - **Analytics:** emails sent per day against the 165-a-day target, the path from emailed to won, and breakdowns by department (with queue left and runway), niche, inbox, lead source and reply type, plus research leads added per night.
+
 ---
 
 ## What each person gets
