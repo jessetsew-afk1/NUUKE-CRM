@@ -36,7 +36,7 @@ export function useZoomLink() {
       title: "Zoom didn't open",
       body: kind === 'call'
         ? `The number ${number} is copied, so you can paste it into Zoom. ${FIX}`
-        : `Your message is copied. Start a text to ${number} in Zoom and paste it. ${FIX}`,
+        : `Your message is copied. Start a text to ${number} in Zoom (Copy number on the card) and paste it. ${FIX} Zoom must be version 6.1 or newer to open texts from a link.`,
       tone: 'danger',
       duration: 12000,
     });
