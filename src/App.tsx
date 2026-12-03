@@ -34,6 +34,7 @@ const GamesPage = lazy(() => import('@/pages/GamesPage'));
 const PaymentsPage = lazy(() => import('@/pages/payments/PaymentsPage'));
 const OutreachPage = lazy(() => import('@/pages/outreach/OutreachPage'));
 const OutreachList = lazy(() => import('@/pages/outreach/OutreachList'));
+const EmailOutreachPage = lazy(() => import('@/pages/outreach/EmailOutreachPage'));
 const AdminHome = lazy(() => import('@/pages/admin/AdminHome'));
 const AdminSales = lazy(() => import('@/pages/admin/AdminSales'));
 const AdminLeads = lazy(() => import('@/pages/admin/AdminLeads'));
@@ -117,6 +118,7 @@ export default function App() {
             <Route path="/payments" element={<Only roles={STAFF}><PaymentsPage /></Only>} />
             <Route path="/outreach" element={<Only roles={['setter', 'admin', 'sales']}><OutreachPage /></Only>} />
             <Route path="/outreach/list" element={<Only roles={['setter', 'admin', 'sales']}><OutreachList /></Only>} />
+            <Route path="/outreach/email" element={<Only roles={A}><EmailOutreachPage /></Only>} />
             <Route path="/admin/leads" element={<Only roles={A}><AdminLeads /></Only>} />
             <Route path="/admin/scripts" element={<Only roles={A}><ScriptsPage /></Only>} />
             <Route path="/admin/people" element={<Only roles={A}><AdminPeople /></Only>} />
