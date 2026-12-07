@@ -227,6 +227,9 @@ function InvestorDoc({ data, inv, month }: { data: VaultData; inv: VInvestor; mo
 
             <Text style={s.h2}>Your account to date</Text>
             <Line l="Invested" v={f(sum.invested)} />
+            <Line l="Spent from your investment" v={f(sum.spent)} />
+            <Line l="Left of your investment" v={f(sum.fundsLeft)} strong color={sum.fundsLeft < 0 ? BAD : undefined} />
+            {r ? <Line l="Spent this month" v={f(r.spent)} /> : null}
             <Line l="Earned to date" v={f(sum.earned)} />
             <Line l="Paid to you" v={f(sum.paid)} />
             <Line l="Owed to you" v={f(sum.owed)} strong />

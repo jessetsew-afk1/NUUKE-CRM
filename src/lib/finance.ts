@@ -179,10 +179,29 @@ export interface InvestorMonth {
   month: string; pnl: PnL; kinds: KindTotals; basis: number; lossCarriedIn: number; lossOffset: number; shareable: number;
   share: number; paid: number; capitalIn: number; capitalOut: number;
   earnedToDate: number; paidToDate: number; owedToDate: number; investedToDate: number; returnedToDate: number;
+  /** Team costs paid this month out of the investor's money (seats, salaries, Zoom, email, rent, commissions, tax...). */
+  spent: number; spentToDate: number;
+  /** What's left of their investment after everything spent and returned so far. */
+  fundsLeft: number;
   agents: number | null; clientsClosed: number | null;
 }
 export const basisOf = (p: PnL, basis: ShareBasis) => (basis === 'revenue' ? p.revenue : basis === 'gross_profit' ? p.grossProfit : p.netProfit);
 export const BASIS_LABEL: Record<ShareBasis, string> = { net_profit: 'net profit', gross_profit: 'gross profit', revenue: 'revenue' };
+
+/** Costs paid out of an investor's money: every cash cost booked to their team (not depreciation, which isn't cash). */
+export const SPEND_KINDS: Kind[] = ['direct_cost', 'commission', 'salary', 'rent', 'marketing', 'software', 'expense', 'interest', 'tax', 'capex'];
+
+/** An entry in rupees: exactly what was entered in PKR, else dollars at `rate`. */
+export const pkrOf = (e: VEntry, rate: number) =>
+  e.currency === 'PKR' && e.original_amount != null ? Number(e.original_amount) : Number(e.amount) * rate;
+
+/** An investor's pot in rupees up to a month, using the exact PKR amounts that were entered. */
+export function investorPkr(investorId: number, entries: VEntry[], upTo: string, rate: number) {
+  const mine = entries.filter((e) => e.investor_id === investorId && e.month <= upTo);
+  const total = (kinds: Kind[]) => sum(mine.filter((e) => kinds.includes(e.kind)).map((e) => pkrOf(e, rate)));
+  const invested = total(['capital_in']); const returned = total(['capital_out']); const spent = total(SPEND_KINDS);
+  return { invested, returned, spent, left: invested - returned - spent };
+}
 
 /** The investor's account month by month, from their first entry to `until`. */
 export function investorLedger(inv: VInvestor, entries: VEntry[], stats: VStats[], until: string): InvestorMonth[] {
@@ -190,7 +209,7 @@ export function investorLedger(inv: VInvestor, entries: VEntry[], stats: VStats[
   const first = [inv.joined_on ? monthKey(inv.joined_on) : null, ...mine.map((e) => e.month)].filter(Boolean).sort()[0] as string | undefined;
   if (!first) return [];
   const start = first <= until ? first : until;
-  let carry = 0; let earned = 0; let paid = 0; let invested = 0; let returned = 0;
+  let carry = 0; let earned = 0; let paid = 0; let invested = 0; let returned = 0; let spentAll = 0;
   return monthRange(start, until).map((month) => {
     const kinds = kindTotals(mine, [month], inv.id);
     const p = pnl(kinds);
@@ -201,9 +220,12 @@ export function investorLedger(inv: VInvestor, entries: VEntry[], stats: VStats[
     else { lossOffset = inv.carry_losses ? Math.min(carry, basis) : 0; carry -= lossOffset; shareable = basis - lossOffset; }
     const share = round2((shareable * Number(inv.share_pct)) / 100);
     earned += share; paid += kinds.payout; invested += kinds.capital_in; returned += kinds.capital_out;
+    const spent = round2(sum(SPEND_KINDS.map((k) => kinds[k])));
+    spentAll += spent;
     return {
       month, pnl: p, kinds, basis, lossCarriedIn, lossOffset, shareable, share, paid: kinds.payout, capitalIn: kinds.capital_in, capitalOut: kinds.capital_out,
       earnedToDate: round2(earned), paidToDate: round2(paid), owedToDate: round2(earned - paid), investedToDate: invested, returnedToDate: returned,
+      spent, spentToDate: round2(spentAll), fundsLeft: round2(invested - returned - spentAll),
       agents: statFor(stats, month, inv.id, 'agents'), clientsClosed: statFor(stats, month, inv.id, 'new_clients'),
     };
   });
@@ -227,6 +249,8 @@ export interface InvestorSummary {
   invested: number; returnedCapital: number; netCapital: number; earned: number; paid: number; owed: number;
   roi: number | null; cashOnCash: number | null; moic: number | null; annualRoi: number | null; irrAnnual: number | null;
   paybackProgress: number | null; monthsToPayback: number | null; avgMonthlyShare: number; months: number; vsTarget: number | null;
+  /** Spent from their investment so far, what's left, the recent monthly spend and how many months the rest lasts. */
+  spent: number; fundsLeft: number; monthlySpend: number; runwayMonths: number | null;
 }
 export function investorSummary(inv: VInvestor, ledger: InvestorMonth[]): InvestorSummary {
   const last = ledger[ledger.length - 1];
@@ -243,7 +267,11 @@ export function investorSummary(inv: VInvestor, ledger: InvestorMonth[]): Invest
   const avgMonthlyShare = recent.length ? sum(recent.map((r) => r.share)) / recent.length : 0;
   const back = paid + returnedCapital;
   const annualRoi = roi != null && months > 0 ? (1 + roi) ** (12 / months) - 1 : null;
+  const spent = last?.spentToDate ?? 0; const fundsLeft = last?.fundsLeft ?? 0;
+  const spendMonths = ledger.slice(Math.max(0, firstIn)).filter((r) => r.spent > 0).slice(-3);
+  const monthlySpend = spendMonths.length ? sum(spendMonths.map((r) => r.spent)) / spendMonths.length : 0;
   return {
+    spent, fundsLeft, monthlySpend, runwayMonths: monthlySpend > 0 ? Math.max(0, fundsLeft) / monthlySpend : null,
     invested, returnedCapital, netCapital: invested - returnedCapital, earned, paid, owed,
     roi, cashOnCash: safe(paid + returnedCapital, invested), moic: safe(paid + returnedCapital + owed + (invested - returnedCapital), invested),
     annualRoi: Number.isFinite(annualRoi as number) ? annualRoi : null,

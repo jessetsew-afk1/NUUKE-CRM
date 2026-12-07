@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import clsx from 'clsx';
 import { ArrowLeft, Banknote, FileDown, HandCoins, Pencil, Plus, Trash2, Users, Wallet } from 'lucide-react';
 import { usePeople } from '@/data/common';
 import { useVaultMutations } from '@/data/vault';
 import {
-  BASIS_LABEL, fmtValue, investorLedger, investorSummary, monthLabel, type InvestorMonth, type VEntry, type VInvestor,
+  BASIS_LABEL, fmtValue, investorLedger, investorPkr, investorSummary, monthLabel, type InvestorMonth, type VEntry, type VInvestor,
 } from '@/lib/finance';
 import { Button, Chip, Empty, Input, Panel, PanelHeader, Picker, Pill, ProgressBar, Sheet, Switch, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
@@ -15,10 +15,39 @@ import { ExportSheet } from './ExportSheet';
 import { ProfitAndLoss } from './Statements';
 import { Def, monthOptions, show, thisMonth, useV } from './parts';
 
+/* ------------------------------------------------ dollars or rupees, remembered per browser */
+type Ccy = 'USD' | 'PKR';
+const CCY_KEY = 'vault.investors.currency';
+const ccyListeners = new Set<() => void>();
+const readCcy = (): Ccy => { try { return localStorage.getItem(CCY_KEY) === 'PKR' ? 'PKR' : 'USD'; } catch { return 'USD'; } };
+const setCcy = (c: Ccy) => { try { localStorage.setItem(CCY_KEY, c); } catch { /* private window */ } ccyListeners.forEach((f) => f()); };
+/** Money in the chosen currency. Rupees convert at the rate in Settings, unless an exact PKR figure is given. */
+function useMoney() {
+  const { data } = useV();
+  const ccy = useSyncExternalStore((f) => { ccyListeners.add(f); return () => { ccyListeners.delete(f); }; }, readCcy, () => 'USD' as Ccy);
+  const rate = Number(data.settings.pkr_rate) || 280;
+  const pkr = (v: number) => `${v < 0 ? '−' : ''}Rs ${Math.round(Math.abs(v)).toLocaleString('en-US')}`;
+  /** `exactPkr` is the rupee amount as entered (an investment made in PKR), used instead of converting back. */
+  const m = (usd: number | null | undefined, exactPkr?: number) =>
+    usd == null ? '—' : ccy === 'PKR' ? pkr(exactPkr ?? usd * rate) : show(usd);
+  return { ccy, rate, m };
+}
+function CcySwitch() {
+  const { ccy, rate } = useMoney();
+  return (
+    <div className="flex items-center gap-1.5" title={`Rupees use exact PKR amounts where they were entered in PKR, else Rs ${rate} per $1 (Settings)`}>
+      {(['USD', 'PKR'] as const).map((c) => (
+        <Chip key={c} active={ccy === c} onClick={() => setCcy(c)}>{c === 'USD' ? '$ USD' : 'Rs PKR'}</Chip>
+      ))}
+    </div>
+  );
+}
+
 const COLORS = ['#7C5CFF', '#30C46C', '#FF9F43', '#54A0FF', '#F368E0', '#00D2D3', '#EE5253', '#FECA57'];
 
 export function Investors() {
   const { data, months } = useV();
+  const { m, rate } = useMoney();
   const [open, setOpen] = useState<number | null>(null);
   const [editing, setEditing] = useState<Partial<VInvestor> | null>(null);
   const end = months[months.length - 1];
@@ -28,7 +57,8 @@ export function Investors() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div className="text-2 text-[14px]">Each investor funds a team. Their card shows what they put in, what their team made, their share, and what is owed.</div>
+        <div className="text-2 text-[14px]">Each investor funds a team. Their card shows what they put in, what's been spent from it, their share, and what is owed.</div>
+        <div className="ml-auto"><CcySwitch /></div>
         <Button variant="iris" icon={<Plus className="size-4" />} onClick={() => setEditing({ share_pct: 30, share_basis: 'net_profit', carry_losses: true, status: 'active', color: COLORS[data.investors.length % COLORS.length] })}>New investor</Button>
       </div>
       {!data.investors.length ? (
@@ -39,6 +69,7 @@ export function Investors() {
             const L = investorLedger(i, data.entries, data.stats, end);
             const s = investorSummary(i, L);
             const last = L[L.length - 1];
+            const rs = investorPkr(i.id, data.entries, end, rate);
             return (
               <button key={i.id} type="button" onClick={() => setOpen(i.id)} className="glass group relative overflow-hidden rounded-[26px] p-5 text-left transition-transform hover:-translate-y-0.5">
                 <div className="absolute -right-10 -top-10 size-36 rounded-full opacity-30 blur-2xl" style={{ background: i.color ?? '#7C5CFF' }} />
@@ -50,10 +81,10 @@ export function Investors() {
                   <Pill tone={i.status === 'active' ? 'good' : i.status === 'paused' ? 'warn' : 'neutral'}>{i.status}</Pill>
                 </div>
                 <div className="relative mt-4 grid grid-cols-2 gap-3">
-                  <Mini label="Invested" value={show(s.invested)} />
-                  <Mini label={`Share (${BASIS_LABEL[i.share_basis]})`} value={`${i.share_pct}%`} />
-                  <Mini label="Earned to date" value={show(s.earned)} />
-                  <Mini label="Owed now" value={show(s.owed)} strong />
+                  <Mini label="Invested" value={m(s.invested, rs.invested)} />
+                  <Mini label="Left in the pot" value={m(s.fundsLeft, rs.left)} />
+                  <Mini label={`Earned (${i.share_pct}% of ${BASIS_LABEL[i.share_basis]})`} value={m(s.earned)} />
+                  <Mini label="Owed now" value={m(s.owed)} strong />
                 </div>
                 <div className="relative mt-4">
                   <div className="text-2 mb-1.5 flex justify-between text-[12px] font-semibold"><span>Paid back</span><span>{fmtValue(s.paybackProgress, 'pct')} of investment</span></div>
@@ -61,7 +92,7 @@ export function Investors() {
                 </div>
                 <div className="text-3 relative mt-3 flex justify-between text-[12px]">
                   <span>ROI {fmtValue(s.roi, 'pct')}</span>
-                  <span>{last ? `${monthLabel(last.month)}: ${show(last.share)} share` : 'No activity yet'}</span>
+                  <span>{last ? `${monthLabel(last.month)}: ${m(last.share)} share` : 'No activity yet'}</span>
                 </div>
               </button>
             );
@@ -79,6 +110,7 @@ const Mini = ({ label, value, strong }: { label: string; value: string; strong?:
 /* ============================================================ the card */
 function InvestorDetail({ inv, onBack }: { inv: VInvestor; onBack: () => void }) {
   const { data, months, mode, knownMonths } = useV();
+  const { m, rate } = useMoney();
   const [editing, setEditing] = useState<Partial<VInvestor> | null>(null);
   const [entry, setEntry] = useState<Partial<VEntry> | null>(null);
   const [paying, setPaying] = useState<PaymentDraft | null>(null);
@@ -93,6 +125,7 @@ function InvestorDetail({ inv, onBack }: { inv: VInvestor; onBack: () => void })
   const upTo = L.filter((r) => r.month <= reportMonth);
   const s = investorSummary(inv, upTo);
   const row = L.find((r) => r.month === reportMonth);
+  const rs = investorPkr(inv.id, data.entries, reportMonth, rate);
   const entries = data.entries.filter((e) => e.investor_id === inv.id).sort((a, b) => b.month.localeCompare(a.month));
 
   return (
@@ -116,6 +149,7 @@ function InvestorDetail({ inv, onBack }: { inv: VInvestor; onBack: () => void })
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-2 pl-1 text-[13px] font-semibold">Month</span>
           <Picker className="w-[190px]" value={reportMonth} onChange={setReportMonth} options={monthOptions(knownMonths)} />
+          <CcySwitch />
           <div className="ml-auto" />
           <Button variant="glass" icon={<FileDown className="size-4" />} onClick={() => setBreakdown(true)}>Team breakdown PDF</Button>
           <Button variant="iris" loading={exporting} icon={<FileDown className="size-4" />} onClick={async () => {
@@ -130,10 +164,16 @@ function InvestorDetail({ inv, onBack }: { inv: VInvestor; onBack: () => void })
 
       {/* Account to date */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="Total invested" value={show(s.invested)} def="All capital this investor has put in. Anything handed back shows underneath." sub={s.returnedCapital ? `${show(s.returnedCapital)} returned · ${show(s.invested - s.returnedCapital)} still in` : undefined} />
-        <Tile label="Earned to date" value={show(s.earned)} def="Their profit share across every month so far." />
-        <Tile label="Paid out" value={show(s.paid)} def="Profit share actually paid to them." />
-        <Tile label="Owed now" value={show(s.owed)} def="Earned minus paid: what the company owes them today." accent />
+        <Tile label="Total invested" value={m(s.invested, rs.invested)} def="All the money this investor has put in. Anything handed back shows underneath."
+          sub={s.returnedCapital ? `${m(s.returnedCapital, rs.returned)} returned` : undefined} />
+        <Tile label="Spent from investment" value={m(s.spent, rs.spent)}
+          def="Every cost booked to this investor's team so far, paid out of their money: seats, salaries, Zoom lines, email, rent, commissions and tax. Add them under Money in & out." />
+        <Tile label="Left in the pot" value={m(s.fundsLeft, rs.left)} accent={s.fundsLeft >= 0} danger={s.fundsLeft < 0}
+          def="Total invested, minus everything spent from it and any capital handed back. Goes down live as costs are added."
+          sub={s.fundsLeft < 0 ? 'Spent more than they put in' : s.runwayMonths != null ? `About ${fmtValue(s.runwayMonths, 'months')} left at ${m(s.monthlySpend)}/month` : undefined} />
+        <Tile label="Owed now" value={m(s.owed)} def="Their share earned minus what's been paid to them: what the company owes them today." accent />
+        <Tile label="Earned to date" value={m(s.earned)} def={`Their ${inv.share_pct}% of the team's ${BASIS_LABEL[inv.share_basis]} across every month so far.`} />
+        <Tile label="Paid out" value={m(s.paid)} def="Profit share actually paid to them." />
         <Tile label="ROI" value={fmtValue(s.roi, 'pct')} def="Profit share earned for every $1 invested." />
         <Tile label="Yearly ROI" value={fmtValue(s.annualRoi, 'pct')} def="ROI converted to a per-year rate."
           sub={s.vsTarget != null ? `${s.vsTarget >= 0 ? '+' : ''}${fmtValue(s.vsTarget, 'pct')} vs ${inv.target_return_pct}% target` : undefined} />
@@ -145,7 +185,7 @@ function InvestorDetail({ inv, onBack }: { inv: VInvestor; onBack: () => void })
             <ProgressBar className="flex-1" value={Math.min(1, s.paybackProgress ?? 0)} max={1} tone={inv.color ?? undefined} />
             <span className="tabular font-bold">{fmtValue(s.paybackProgress, 'pct')}</span>
           </div>
-          <div className="text-3 mt-1.5 text-[12px]">{s.monthsToPayback === 0 ? 'Fully paid back.' : s.monthsToPayback != null ? `About ${fmtValue(s.monthsToPayback, 'months')} to full payback at the recent pace (${show(s.avgMonthlyShare)}/month).` : 'Not enough history to estimate payback yet.'}</div>
+          <div className="text-3 mt-1.5 text-[12px]">{s.monthsToPayback === 0 ? 'Fully paid back.' : s.monthsToPayback != null ? `About ${fmtValue(s.monthsToPayback, 'months')} to full payback at the recent pace (${m(s.avgMonthlyShare)}/month).` : 'Not enough history to estimate payback yet.'}</div>
         </div>
       </div>
 
@@ -205,11 +245,11 @@ function InvestorDetail({ inv, onBack }: { inv: VInvestor; onBack: () => void })
   );
 }
 
-function Tile({ label, value, def, sub, accent }: { label: string; value: string; def: string; sub?: string; accent?: boolean }) {
+function Tile({ label, value, def, sub, accent, danger }: { label: string; value: string; def: string; sub?: string; accent?: boolean; danger?: boolean }) {
   return (
     <div className="glass rounded-[22px] p-4">
       <div className="text-2 flex items-center gap-1 text-[12px] font-semibold uppercase tracking-wide">{label}<Def text={def} /></div>
-      <div className={clsx('tabular mt-2 font-display text-[24px] font-extrabold leading-none', accent && 'text-iris')}>{value}</div>
+      <div className={clsx('tabular mt-2 font-display text-[24px] font-extrabold leading-none', accent && 'text-iris', danger && 'text-bad')}>{value}</div>
       {sub && <div className="text-3 mt-1.5 text-[12px]">{sub}</div>}
     </div>
   );
@@ -220,6 +260,8 @@ const Term = ({ k, v }: { k: string; v: string }) => (
 
 /** The month the investor asks about, in the words they use. */
 function MonthCard({ inv, row }: { inv: VInvestor; row: InvestorMonth | undefined }) {
+  const { m } = useMoney();
+  const show = (v: number) => m(v);
   if (!row) return <Panel><Empty title="Nothing in this month yet" body="Add this team's revenue and costs for the month in Money in & out." /></Panel>;
   const k = row.kinds; const p = row.pnl;
   const items: [string, string, string][] = [
@@ -258,6 +300,9 @@ function MonthCard({ inv, row }: { inv: VInvestor; row: InvestorMonth | undefine
           <Row l="Their share this month" v={show(row.share)} big />
           <Row l="Paid this month" v={show(row.paid)} />
           <Row l="Owed after this month" v={show(row.owedToDate)} big />
+          <div className="border-t border-[color:var(--hairline,rgba(127,127,127,.2))] pt-2" />
+          <Row l="Spent from their investment this month" v={show(row.spent)} />
+          <Row l="Left in the pot after this month" v={show(row.fundsLeft)} big />
         </div>
       </Panel>
     </div>
@@ -268,16 +313,18 @@ const Row = ({ l, v, big }: { l: string; v: string; big?: boolean }) => (
 );
 
 function Statement({ inv, rows }: { inv: VInvestor; rows: InvestorMonth[] }) {
+  const { m } = useMoney();
+  const show = (v: number) => m(v);
   return (
     <Panel padded={false}>
       <div className="p-5 pb-2"><PanelHeader title="Month by month" sub={`Newest first · share = ${inv.share_pct}% of ${BASIS_LABEL[inv.share_basis]}${inv.carry_losses ? ' after earlier losses' : ''}`} /></div>
       {!rows.length ? <Empty title="No months yet" /> : (
         <div className="scroll-x">
-          <table className="w-full min-w-[1100px] text-[13px]">
+          <table className="w-full min-w-[1300px] text-[13px]">
             <thead className="text-3 text-right text-[11px] font-bold uppercase tracking-wide">
               <tr>
                 <th className="px-5 py-2 text-left">Month</th><th>Revenue</th><th>Gross profit</th><th>Commissions</th><th>Salaries</th><th>Rent</th>
-                <th>Other costs</th><th>Tax</th><th>Net profit</th><th>Agents</th><th>Clients</th><th>Their share</th><th>Paid</th><th className="px-5">Owed</th>
+                <th>Other costs</th><th>Tax</th><th>Net profit</th><th>Agents</th><th>Clients</th><th>Their share</th><th>Paid</th><th>Owed</th><th>Spent from pot</th><th className="px-5">Left in pot</th>
               </tr>
             </thead>
             <tbody>
@@ -288,7 +335,8 @@ function Statement({ inv, rows }: { inv: VInvestor; rows: InvestorMonth[] }) {
                   <td>{show(r.kinds.rent)}</td><td>{show(r.kinds.direct_cost + r.kinds.marketing + r.kinds.software + r.kinds.expense + r.kinds.depreciation + r.kinds.interest)}</td>
                   <td>{show(r.kinds.tax)}</td><td className={clsx('font-bold', r.pnl.netProfit < 0 && 'text-bad')}>{show(r.pnl.netProfit)}</td>
                   <td>{r.agents ?? '—'}</td><td>{r.clientsClosed ?? '—'}</td>
-                  <td className="font-bold text-iris">{show(r.share)}</td><td>{show(r.paid)}</td><td className="px-5 font-bold">{show(r.owedToDate)}</td>
+                  <td className="font-bold text-iris">{show(r.share)}</td><td>{show(r.paid)}</td><td className="font-bold">{show(r.owedToDate)}</td>
+                  <td>{show(r.spent)}</td><td className={clsx('px-5 font-bold', r.fundsLeft < 0 && 'text-bad')}>{show(r.fundsLeft)}</td>
                 </tr>
               ))}
             </tbody>
