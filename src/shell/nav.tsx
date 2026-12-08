@@ -62,6 +62,7 @@ export function navFor(role: Role, ctx: NavContext = {}): NavGroup[] {
   }
   if (role === 'sales' && ctx.salesLead) {
     groups[0].items.push({ to: '/team', label: 'Team', icon: i(Users) });
+    groups[0].items.push({ to: '/outreach/email', label: 'Outreach department', short: 'Email', icon: i(Megaphone) });
   }
   if (ctx.techManager && role !== 'client' && role !== 'setter') {
     groups[0].items.push({ to: '/meetings/tech', label: 'Client meetings', short: 'Meetings', icon: i(Video) });

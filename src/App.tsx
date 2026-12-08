@@ -48,9 +48,11 @@ const VaultPage = lazy(() => import('@/pages/admin/vault/VaultPage'));
 
 export const HOME: Record<Role, string> = { admin: '/admin', sales: '/sales', production: '/work', client: '/portal', setter: '/outreach' };
 
-function Only({ roles, children }: { roles: Role[]; children: ReactNode }) {
+/** `salesLead`: salespeople only get in if they're marked as a sales lead (admins always do). */
+function Only({ roles, salesLead, children }: { roles: Role[]; salesLead?: boolean; children: ReactNode }) {
   const { profile } = useAuth();
-  if (!profile || !roles.includes(profile.role)) return <Navigate to={profile ? HOME[profile.role] : '/login'} replace />;
+  const ok = !!profile && roles.includes(profile.role) && (!salesLead || profile.role === 'admin' || !!profile.is_sales_lead);
+  if (!ok) return <Navigate to={profile ? HOME[profile.role] : '/login'} replace />;
   return <>{children}</>;
 }
 
@@ -118,7 +120,7 @@ export default function App() {
             <Route path="/payments" element={<Only roles={STAFF}><PaymentsPage /></Only>} />
             <Route path="/outreach" element={<Only roles={['setter', 'admin', 'sales']}><OutreachPage /></Only>} />
             <Route path="/outreach/list" element={<Only roles={['setter', 'admin', 'sales']}><OutreachList /></Only>} />
-            <Route path="/outreach/email" element={<Only roles={A}><EmailOutreachPage /></Only>} />
+            <Route path="/outreach/email" element={<Only roles={['sales', 'admin']} salesLead><EmailOutreachPage /></Only>} />
             <Route path="/admin/leads" element={<Only roles={A}><AdminLeads /></Only>} />
             <Route path="/admin/scripts" element={<Only roles={A}><ScriptsPage /></Only>} />
             <Route path="/admin/people" element={<Only roles={A}><AdminPeople /></Only>} />
