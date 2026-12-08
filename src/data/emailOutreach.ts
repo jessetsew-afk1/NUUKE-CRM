@@ -140,7 +140,9 @@ export function useEmailMutations() {
     /** Approve, edit or reject a draft; the server sends it within 10 minutes. */
     async act(d: EmailMessage, action: 'approve' | 'edit' | 'reject', body?: string, by?: string) {
       must(await db.from('email_actions').insert({
-        pod: d.pod, outbox_id: d.ext_id.replace(/^draft:/, ''), action, body: action === 'edit' ? body ?? '' : null, requested_by: by ?? 'crm',
+        pod: d.pod, outbox_id: d.ext_id.replace(/^draft:/, ''), action,
+        // The column can't be empty-valued (null): approve and reject send '' and the server uses the draft as written.
+        body: action === 'edit' ? body ?? '' : '', requested_by: by ?? 'crm',
       }).select('id'));
       await refresh();
     },
