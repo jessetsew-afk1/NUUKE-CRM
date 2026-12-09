@@ -24,6 +24,7 @@ import { useCanTakePayments, useDecideCount } from '@/data/payments';
 import { dueCount, useProspects } from '@/data/outreach';
 import { useSettings } from '@/data/common';
 import { useTextKit } from '@/data/textKit';
+import { useClipBadge } from '@/data/clips';
 import { Logo } from './Logo';
 
 const ROLE_LABEL = { admin: 'Admin', sales: 'Sales', production: 'Production', client: 'Client', setter: 'Appointment setter' } as const;
@@ -55,8 +56,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const texts = kit.length > 0;
   const textsToSend = role === 'sales' || role === 'setter' ? kit.filter((t) => t.status === 'to_text').length : 0;
   const vault = !!useVaultStatus(role === 'admin').data?.owner;
-  const groups = useMemo(() => navFor(role, { projectId, reviews, unread: unreadCount, techManager, games, projects: onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, salesLead: !!profile?.is_sales_lead, vault }),
-    [role, projectId, reviews, unreadCount, techManager, games, onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, profile?.is_sales_lead, vault]);
+  const clips = useClipBadge(role === 'admin' || (role === 'sales' && !!profile?.is_sales_lead)).data ?? 0;
+  const groups = useMemo(() => navFor(role, { projectId, reviews, unread: unreadCount, techManager, games, projects: onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, salesLead: !!profile?.is_sales_lead, vault, clips }),
+    [role, projectId, reviews, unreadCount, techManager, games, onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, profile?.is_sales_lead, vault, clips]);
 
   return (
     <div className="relative z-10 min-h-dvh">
