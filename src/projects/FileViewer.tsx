@@ -158,9 +158,9 @@ function ReviewBar({ file, isClient, canEdit }: { file: ProjectFile; isClient: b
     );
   }
 
-  const meta = REVIEW_META[file.review_status];
+  const meta = REVIEW_META[file.review_status] ?? REVIEW_META.none;
   const by = file.reviewed_by ? people.get(file.reviewed_by) : null;
-  if (file.review_status === 'approved' || file.review_status === 'changes_requested') {
+  if (file.review_status === 'approved' || file.review_status === 'changes_requested' || file.review_status === 'rejected') {
     const ok = file.review_status === 'approved';
     return (
       <div className={clsx('mb-5 flex flex-wrap items-center gap-3 rounded-[22px] px-5 py-4', ok ? 'bg-ok/12' : 'bg-warn/12')}>

@@ -8,6 +8,9 @@ import { AuthProvider } from '@/app/auth';
 import App from '@/App';
 import { ErrorBoundary, UpdateBanner, reloadOnce } from '@/app/recovery';
 import './index.css';
+import { registerServiceWorker } from '@/app/push';
+
+registerServiceWorker();
 
 // A tab left open across an update asks for page files that no longer exist: reload onto the new version.
 window.addEventListener('vite:preloadError', (event) => {

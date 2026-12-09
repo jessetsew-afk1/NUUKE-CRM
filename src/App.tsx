@@ -26,6 +26,7 @@ const ProjectPage = lazy(() => import('@/projects/ProjectPage'));
 const FileViewer = lazy(() => import('@/projects/FileViewer'));
 const WorkspacePage = lazy(() => import('@/pages/work/WorkspacePage'));
 const MyTasksPage = lazy(() => import('@/pages/work/MyTasksPage'));
+const TodayPage = lazy(() => import('@/pages/work/TodayPage'));
 const WorkCalendarPage = lazy(() => import('@/pages/work/WorkCalendarPage'));
 const PortalPage = lazy(() => import('@/pages/portal/PortalPage'));
 const AdminMeetingsPage = lazy(() => import('@/pages/admin/AdminMeetingsPage'));
@@ -47,7 +48,9 @@ const AdminAudit = lazy(() => import('@/pages/admin/AdminAudit'));
 const AdminSettings = lazy(() => import('@/pages/admin/AdminSettings'));
 const VaultPage = lazy(() => import('@/pages/admin/vault/VaultPage'));
 
-export const HOME: Record<Role, string> = { admin: '/admin', sales: '/sales', production: '/work', client: '/portal', setter: '/outreach' };
+export const HOME: Record<Role, string> = { admin: '/admin', sales: '/sales', production: '/today', client: '/portal', setter: '/outreach' };
+/** Ashar makes the clips: he starts his day on Today, not the admin overview. */
+const homeFor = (p: { role: Role; full_name?: string | null }) => (p.role === 'admin' && /^ashar/i.test(p.full_name ?? '') ? '/today' : HOME[p.role]);
 
 /** `salesLead`: salespeople only get in if they're marked as a sales lead (admins always do). */
 function Only({ roles, salesLead, children }: { roles: Role[]; salesLead?: boolean; children: ReactNode }) {
@@ -89,7 +92,7 @@ export default function App() {
       <Shell>
         <Suspense fallback={<Splash inline />}>
           <Routes>
-            <Route path="/" element={<Navigate to={HOME[profile.role]} replace />} />
+            <Route path="/" element={<Navigate to={homeFor(profile)} replace />} />
             <Route path="/login" element={<Navigate to={HOME[profile.role]} replace />} />
 
             <Route path="/sales" element={<Only roles={S}><DialerPage /></Only>} />
@@ -107,6 +110,7 @@ export default function App() {
 
             <Route path="/work" element={<Only roles={['production']}><WorkspacePage /></Only>} />
             <Route path="/work/tasks" element={<Only roles={['production', 'admin', 'sales']}><MyTasksPage /></Only>} />
+            <Route path="/today" element={<Only roles={['production', 'admin', 'sales']}><TodayPage /></Only>} />
             <Route path="/work/calendar" element={<Only roles={['production', 'admin', 'sales']}><WorkCalendarPage /></Only>} />
             <Route path="/projects" element={<Only roles={['production', 'admin', 'sales']}><ProjectsPage /></Only>} />
             <Route path="/projects/:id/files/:fileId" element={<FileViewer />} />

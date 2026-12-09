@@ -108,7 +108,7 @@ export function FileThumb({ file, className }: { file: ProjectFile; className?: 
 }
 
 function FileCard({ file, versions, index, isClient, onOpen }: { file: ProjectFile; versions: number; index: number; isClient: boolean; onOpen: () => void }) {
-  const review = REVIEW_META[file.review_status];
+  const review = REVIEW_META[file.review_status] ?? REVIEW_META.none;
   const pending = file.review_status === 'pending';
   return (
     <motion.button

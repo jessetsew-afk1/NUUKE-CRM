@@ -49,6 +49,7 @@ export const REVIEW_META: Record<string, { label: string; tone: 'neutral' | 'bad
   pending: { label: 'Waiting for review', tone: 'bad' },
   approved: { label: 'Approved', tone: 'good' },
   changes_requested: { label: 'Changes requested', tone: 'warn' },
+  rejected: { label: 'Not usable', tone: 'bad' },
 };
 
 export const PLATFORMS: { key: string; label: string; color: string }[] = [
@@ -336,7 +337,7 @@ export function useUnread(enabled = true) {
     queryKey: ['project-unread'],
     enabled,
     refetchInterval: 20_000,
-    queryFn: () => rpc<{ project_id: number; unread: number; last_at: string }[]>('project_unread'),
+    queryFn: () => rpc<{ project_id: number; unread: number; last_at: string; team_unread?: number }[]>('project_unread'),
   });
 }
 

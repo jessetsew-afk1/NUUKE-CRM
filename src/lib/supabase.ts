@@ -75,3 +75,10 @@ export async function adminUsers<T = unknown>(body: Record<string, unknown>): Pr
   if (!res.ok) throw new Error(json.error ?? `Request failed (${res.status})`);
   return json as T;
 }
+
+/** For database functions newer than the generated types (same errors as rpc). */
+export async function call<T = unknown>(name: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await (supabase.rpc as unknown as (n: string, a?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)(name, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
