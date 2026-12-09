@@ -15,6 +15,16 @@ interface Value {
 const Ctx = createContext<Value>({ items: [], unread: 0, markAllRead: async () => {}, markRead: async () => {} });
 export const useNotifications = () => useContext(Ctx);
 
+/** A system notification on the computer (or phone) when the CRM isn't the window in front. */
+function desktopAlert(n: Notification) {
+  if (typeof window === 'undefined' || !('Notification' in window) || window.Notification.permission !== 'granted') return;
+  if (document.visibilityState === 'visible' && document.hasFocus()) return;
+  try {
+    const note = new window.Notification(n.title, { body: n.body ?? undefined, tag: `nuuke-${n.id}`, icon: '/icon-192.png', requireInteraction: n.tone === 'danger' });
+    note.onclick = () => { window.focus(); if (n.link) window.location.assign(n.link); note.close(); };
+  } catch { /* some browsers only allow this from a service worker */ }
+}
+
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const uid = session?.user.id;
@@ -42,6 +52,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       seen.current.add(n.id);
       toast({ title: n.title, body: n.body, tone: n.tone as never });
       if (n.tone === 'celebrate') celebrate('big');
+      desktopAlert(n);
     }
   }, [query.data, toast]);
 

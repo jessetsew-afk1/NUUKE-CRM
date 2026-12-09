@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   BarChart3, CalendarDays, ScrollText, ClipboardList, Columns3, Eye, FileSpreadsheet, FolderKanban, Gauge, Headphones, History, Kanban,
-  CreditCard, Landmark, LayoutDashboard, ListTodo, Mic, ListChecks, Megaphone, MessagesSquare, MessageSquareText, Rocket, Settings, Shirt, Trophy, Users, Video, Wallet, Clock, Inbox, Sparkles, Gamepad2,
+  Clapperboard, CreditCard, Landmark, LayoutDashboard, ListTodo, Mic, ListChecks, Megaphone, MessagesSquare, MessageSquareText, Rocket, Settings, Shirt, Trophy, Users, Video, Wallet, Clock, Inbox, Sparkles, Gamepad2,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 
@@ -24,6 +24,8 @@ export interface NavContext {
   salesLead?: boolean;
   /** The company owner's account: gets the private finance vault. */
   vault?: boolean;
+  /** Free clips for prospects who said yes: what's waiting on this person (admins and sales leads). */
+  clips?: number;
 }
 export interface NavGroup { label: string; items: NavItem[] }
 
@@ -62,6 +64,7 @@ export function navFor(role: Role, ctx: NavContext = {}): NavGroup[] {
   }
   if (role === 'sales' && ctx.salesLead) {
     groups[0].items.push({ to: '/team', label: 'Team', icon: i(Users) });
+    groups[0].items.push({ to: '/outreach/clips', label: 'Clips', icon: i(Clapperboard), badge: ctx.clips, mobile: true });
     groups[0].items.push({ to: '/outreach/email', label: 'Outreach department', short: 'Email', icon: i(Megaphone) });
   }
   if (ctx.techManager && role !== 'client' && role !== 'setter') {
@@ -114,6 +117,7 @@ function baseNav(role: Role, ctx: NavContext): NavGroup[] {
             { to: '/admin/scripts', label: 'Scripts', icon: i(ScrollText) },
             { to: '/payments', label: 'Payments', icon: i(CreditCard), badge: ctx.payDecide },
             { to: '/outreach', label: 'Outreach', icon: i(Mic), end: true },
+            { to: '/outreach/clips', label: 'Clips', icon: i(Clapperboard), badge: ctx.clips },
             { to: '/outreach/email', label: 'Outreach department', short: 'Email', icon: i(Megaphone) },
             { to: '/leaderboard', label: 'Leaderboard', icon: i(Trophy) },
           ],
