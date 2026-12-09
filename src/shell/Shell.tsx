@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
 import {
-  AlertTriangle, Bell, CheckCheck, ChevronRight, Coffee, LogOut, MoreHorizontal, Moon, Play, Shirt, Sun, Wallet,
+  AlertTriangle, Bell, CheckCheck, ChevronRight, Coffee, LogOut, UserX, MoreHorizontal, Moon, Play, Shirt, Sun, Wallet,
 } from 'lucide-react';
 import { STAFF_ROLES, useAuth } from '@/app/auth';
 import { useAttendance, useLiveClock } from '@/app/attendance';
@@ -78,7 +78,8 @@ export function Shell({ children }: { children: ReactNode }) {
           </motion.div>
         </main>
       </div>
-      <TabBar groups={groups} />
+      {/* Clients move around with their project's own Home / Chat / Files tabs, so no second bar. */}
+      {role !== 'client' && <TabBar groups={groups} />}
       <ShiftGate />
     </div>
   );
@@ -204,6 +205,11 @@ function UserMenu({ onClose, placement }: { onClose: () => void; placement: 'up'
       <MenuItem icon={theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />} onClick={toggle}>
         {theme === 'dark' ? 'Light mode' : 'Dark mode'}
       </MenuItem>
+      {profile?.role === 'client' && (
+        <MenuItem icon={<UserX className="size-4" />} onClick={() => { window.location.href = 'mailto:billing@nuuke.us?subject=Please%20delete%20my%20NUUKE%20account'; }}>
+          Delete my account
+        </MenuItem>
+      )}
       <div className="hairline my-1 border-t" />
       <MenuItem
         icon={<LogOut className="size-4" />}
