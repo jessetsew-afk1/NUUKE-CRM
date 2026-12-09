@@ -17,7 +17,7 @@ import { firstName } from '@/lib/format';
 import { Button, Panel, Pill } from '@/ui/kit';
 import { SwipeReview, type SwipeItem } from '@/ui/SwipeReview';
 import { useToast } from '@/ui/toast';
-import { PushToggle } from '@/app/push';
+import { isNativeApp, PushToggle } from '@/app/push';
 
 const isMedia = (m?: string | null) => !!m && (m.startsWith('video/') || m.startsWith('image/'));
 
@@ -168,7 +168,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function GetTheApp() {
   const standalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone);
   const ios = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (standalone || !ios) return <PushToggle variant="card" />;
+  if (standalone || !ios || isNativeApp()) return <PushToggle variant="card" />;
   return (
     <Panel className="!p-4">
       <div className="flex items-center gap-2 text-[15px] font-extrabold"><Sparkles className="size-4 text-iris" />Get the NUUKE app</div>

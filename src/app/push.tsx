@@ -1,7 +1,8 @@
 /**
  * Push notifications: the phone or computer shows CRM alerts even when the CRM is closed.
  * One tap on "Turn on notifications" asks the browser, saves the device, and that's it.
- * On an iPhone this works once NUUKE is added to the Home Screen (iOS 16.4 or newer).
+ * On an iPhone this works once NUUKE is added to the Home Screen (iOS 16.4 or newer),
+ * or in the NUUKE iPhone app, where it uses Apple's own push (APNs) instead of web push.
  */
 import { useEffect, useState } from 'react';
 import { Bell, BellOff, BellRing } from 'lucide-react';
@@ -13,10 +14,16 @@ import { useToast } from '@/ui/toast';
 const VAPID_PUBLIC = 'BGJeNeHZ8-X_jesxvis3qx3Faf-xm0Dyk6aC0n6OargeHzsgpL1xYBWCpMc0Dqol0QdBIzKCI3tMrVUnwrdvuKU';
 const ON_KEY = 'nuuke.push';
 
+/** Running inside the NUUKE iPhone app (the native shell around nuuke.space), not a browser. */
+export const isNativeApp = () =>
+  typeof window !== 'undefined' && !!(window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
+
 export const pushSupported = () =>
   typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 /** True once this device sends alerts through push (then the in-page desktop alert stays quiet). */
-export const pushOn = () => { try { return localStorage.getItem(ON_KEY) === '1' && Notification.permission === 'granted'; } catch { return false; } };
+export const pushOn = () => {
+  try { return localStorage.getItem(ON_KEY) === '1' && (isNativeApp() || Notification.permission === 'granted'); } catch { return false; }
+};
 
 export function registerServiceWorker() {
   if (!pushSupported() || import.meta.env.DEV) return;
@@ -46,33 +53,90 @@ export async function enablePush() {
   try { localStorage.setItem(ON_KEY, '1'); } catch { /* private mode */ }
 }
 
+type Perm = 'granted' | 'denied' | 'prompt';
+const nativePush = () => import('@capacitor/push-notifications').then((m) => m.PushNotifications);
+let nativeWired = false;
+
+/** iPhone app: asks iOS (only when `ask`), registers with Apple, saves this phone's token. Taps open the alert's page. */
+async function enableNativePush(ask: boolean): Promise<Perm> {
+  const P = await nativePush();
+  let perm = (await P.checkPermissions()).receive;
+  if (perm !== 'granted' && perm !== 'denied' && ask) perm = (await P.requestPermissions()).receive;
+  if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'prompt';
+  if (!nativeWired) {
+    nativeWired = true;
+    await P.addListener('registration', ({ value }) => {
+      void call('save_apns_token', { p_token: value, p_device: `${deviceName()} app` })
+        .then(() => { try { localStorage.setItem(ON_KEY, '1'); } catch { /* private mode */ } })
+        .catch(() => {});
+    });
+    await P.addListener('pushNotificationActionPerformed', ({ notification }) => {
+      const link = (notification.data as { link?: unknown } | undefined)?.link;
+      if (typeof link === 'string' && link.startsWith('/')) {
+        window.history.pushState({}, '', link);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }
+    });
+  }
+  await P.register();
+  return 'granted';
+}
+
 /** Already allowed on this device (e.g. after signing in again): quietly make sure it's saved. */
 export function useKeepPushSaved(signedIn: boolean) {
   useEffect(() => {
-    if (!signedIn || !pushSupported() || Notification.permission !== 'granted') return;
+    if (!signedIn) return;
+    if (isNativeApp()) { void enableNativePush(false).catch(() => {}); return; }
+    if (!pushSupported() || Notification.permission !== 'granted') return;
     void enablePush().catch(() => {});
   }, [signedIn]);
 }
 
 /** "Turn on notifications": a small button for headers, or a card for home screens. */
 export function PushToggle({ variant = 'button' }: { variant?: 'button' | 'card' }) {
+  return isNativeApp() ? <NativeToggle variant={variant} /> : pushSupported() ? <WebToggle variant={variant} /> : null;
+}
+
+function WebToggle({ variant }: { variant: 'button' | 'card' }) {
+  const [perm, setPerm] = useState<Perm>(Notification.permission === 'default' ? 'prompt' : Notification.permission);
+  return <ToggleView variant={variant} perm={perm} turnOn={async () => {
+    const p = await Notification.requestPermission();
+    setPerm(p === 'default' ? 'prompt' : p);
+    if (p === 'granted') await enablePush();
+    return p === 'granted';
+  }} />;
+}
+
+function NativeToggle({ variant }: { variant: 'button' | 'card' }) {
+  const [perm, setPerm] = useState<Perm | null>(null);
+  useEffect(() => {
+    let live = true;
+    void nativePush().then((P) => P.checkPermissions())
+      .then(({ receive }) => { if (live) setPerm(receive === 'granted' || receive === 'denied' ? receive : 'prompt'); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (!perm) return null;
+  return <ToggleView variant={variant} perm={perm} turnOn={async () => {
+    const p = await enableNativePush(true);
+    setPerm(p);
+    return p === 'granted';
+  }} />;
+}
+
+function ToggleView({ variant, perm, turnOn }: { variant: 'button' | 'card'; perm: Perm; turnOn: () => Promise<boolean> }) {
   const toast = useToast();
-  const supported = pushSupported();
-  const [perm, setPerm] = useState<NotificationPermission>(supported ? Notification.permission : 'denied');
   const [busy, setBusy] = useState(false);
-  if (!supported) return null;
   if (perm === 'granted') return variant === 'button' ? <span className="text-3 hidden items-center gap-1 text-[12px] font-semibold sm:inline-flex"><BellRing className="size-3.5 text-ok" />Notifications on</span> : null;
   if (perm === 'denied') {
     return variant === 'button'
-      ? <span className="text-3 hidden items-center gap-1 text-[12px] sm:inline-flex" title="Allow notifications for this site in your browser settings"><BellOff className="size-3.5" />Notifications blocked</span>
+      ? <span className="text-3 hidden items-center gap-1 text-[12px] sm:inline-flex" title="Allow notifications for NUUKE in your settings"><BellOff className="size-3.5" />Notifications blocked</span>
       : <Panel className="!p-4 text-[13.5px]"><b>Notifications are blocked.</b> <span className="text-2">Turn them on for NUUKE in your phone or browser settings to hear when clips are ready.</span></Panel>;
   }
-  const turnOn = async () => {
+  const onClick = async () => {
     setBusy(true);
     try {
-      const p = await Notification.requestPermission();
-      setPerm(p);
-      if (p === 'granted') { await enablePush(); toast({ title: 'Notifications on', body: 'You\'ll hear about new work even with NUUKE closed.', tone: 'success' }); }
+      if (await turnOn()) toast({ title: 'Notifications on', body: 'You\'ll hear about new work even with NUUKE closed.', tone: 'success' });
     } catch (e) { toast({ title: 'Couldn\'t turn them on', body: (e as Error).message, tone: 'danger' }); }
     finally { setBusy(false); }
   };
@@ -81,9 +145,9 @@ export function PushToggle({ variant = 'button' }: { variant?: 'button' | 'card'
       <Panel className="flex items-center gap-3 !p-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-iris/15 text-iris"><Bell className="size-5" /></span>
         <div className="min-w-0 flex-1"><div className="text-[15px] font-extrabold">Get notified</div><div className="text-3 text-[12.5px]">Know the moment new clips are ready.</div></div>
-        <Button variant="iris" size="sm" loading={busy} onClick={turnOn}>Turn on</Button>
+        <Button variant="iris" size="sm" loading={busy} onClick={onClick}>Turn on</Button>
       </Panel>
     );
   }
-  return <Button size="sm" variant="glass" loading={busy} icon={<Bell className="size-3.5" />} onClick={turnOn}>Turn on notifications</Button>;
+  return <Button size="sm" variant="glass" loading={busy} icon={<Bell className="size-3.5" />} onClick={onClick}>Turn on notifications</Button>;
 }
