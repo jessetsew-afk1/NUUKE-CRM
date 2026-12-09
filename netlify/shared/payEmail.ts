@@ -124,14 +124,14 @@ ${button(l.brand, url, 'View your receipt')}`;
 
 export const emailReady = () => Boolean(process.env.RESEND_API_KEY?.trim());
 
-export async function sendEmail(brand: BrandKey, to: string, mail: { subject: string; html: string; text: string }) {
+export async function sendEmail(brand: BrandKey, to: string, mail: { subject: string; html: string; text: string; from?: string }) {
   const key = process.env.RESEND_API_KEY?.trim().replace(/^['"]+|['"]+$/g, '');
   if (!key) return { sent: false, error: 'Email sending isn\'t set up yet (RESEND_API_KEY in Netlify).' };
   const b = BRANDS[brand];
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: b.from, to: [to], reply_to: b.replyTo, subject: mail.subject, html: mail.html, text: mail.text }),
+    body: JSON.stringify({ from: mail.from ?? b.from, to: [to], reply_to: b.replyTo, subject: mail.subject, html: mail.html, text: mail.text }),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { message?: string };

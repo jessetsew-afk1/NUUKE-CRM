@@ -1,15 +1,30 @@
 import { useRef, useState } from 'react';
 import { motion, useAnimationControls } from 'framer-motion';
-import { Eye, EyeOff, Lock, Mail, MousePointer2 } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Lock, Mail, MousePointer2 } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import { Button, Input } from '@/ui/kit';
 import { Logo } from '@/shell/Logo';
 import { OrbCanvas, type OrbHandle } from '@/scene/OrbCanvas';
+import { isNativeApp } from '@/app/push';
+
+/** 'password', or the emailed-code flow: ask for the email, then enter the 6-digit code. */
+type Mode = 'password' | 'code' | 'enter';
+
+async function sendCode(email: string) {
+  const res = await fetch('/.netlify/functions/login-code', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: email.trim() }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(body.error ?? 'Couldn\'t send a code right now. Try again.');
+}
 
 export default function LoginPage() {
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // Clients in the iPhone app sign in with an emailed code; the team keeps passwords (either works for anyone).
+  const [mode, setMode] = useState<Mode>(() => (isNativeApp() ? 'code' : 'password'));
+  const [code, setCode] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,13 +32,29 @@ export default function LoginPage() {
   const shake = useAnimationControls();
   const orb = useRef<OrbHandle>(null);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const fail = (err: unknown) => {
+    orb.current?.error();
+    setError((err as Error).message);
+    void shake.start({ x: [0, -10, 10, -7, 7, -3, 0], transition: { duration: 0.45 } });
+  };
+
+  const askForCode = async () => {
+    setError(null);
+    setBusy(true);
+    try { await sendCode(email); setCode(''); setMode('enter'); }
+    catch (err) { fail(err); }
+    finally { setBusy(false); }
+  };
+
+  const submit = async (e?: React.FormEvent, typed = code) => {
+    e?.preventDefault();
+    if (mode === 'code') return askForCode();
     setError(null);
     setBusy(true);
     orb.current?.charge(true);
     try {
-      await signIn(email, password, {
+      await signIn(email, mode === 'enter' ? typed : password, {
+        code: mode === 'enter',
         beforeEnter: async () => {
           setLeaving(true);
           await orb.current?.warp();
@@ -31,9 +62,7 @@ export default function LoginPage() {
       });
     } catch (err) {
       setLeaving(false);
-      orb.current?.error();
-      setError((err as Error).message);
-      void shake.start({ x: [0, -10, 10, -7, 7, -3, 0], transition: { duration: 0.45 } });
+      fail(err);
     } finally {
       setBusy(false);
       orb.current?.charge(false);
@@ -85,41 +114,69 @@ export default function LoginPage() {
               <Logo className="h-6" />
             </div>
             <h2 className="text-[28px] font-extrabold">Sign in</h2>
-            <p className="text-2 mt-1 text-[14px]">Use the email and password your admin gave you.</p>
+            <p className="text-2 mt-1 text-[14px]">
+              {mode === 'password' ? 'Use the email and password your admin gave you.'
+                : mode === 'code' ? 'Enter your email and we\'ll send you a 6-digit code.'
+                : <>We sent a code to <b className="text-[color:var(--text)]">{email.trim()}</b>. It can take a minute.</>}
+            </p>
 
             <div className="mt-7 space-y-4">
-              <Input
-                label="Email"
-                type="email"
-                autoComplete="username"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@nuuke.com"
-                leading={<Mail className="size-4" />}
-                className="[&_.field]:h-12"
-              />
-              <div>
+              {mode !== 'enter' && (
                 <Input
-                  label="Password"
-                  type={show ? 'text' : 'password'}
-                  autoComplete="current-password"
+                  label="Email"
+                  type="email"
+                  autoComplete="username"
+                  inputMode="email"
                   required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  leading={<Lock className="size-4" />}
-                  className="[&_.field]:h-12 [&_.field]:pr-12"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@company.com"
+                  leading={<Mail className="size-4" />}
+                  className="[&_.field]:h-12"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShow((s) => !s)}
-                  className="text-3 relative float-right -mt-[38px] mr-3 hover:text-[color:var(--text)]"
-                  aria-label={show ? 'Hide password' : 'Show password'}
-                >
-                  {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
+              )}
+              {mode === 'password' && (
+                <div>
+                  <Input
+                    label="Password"
+                    type={show ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    leading={<Lock className="size-4" />}
+                    className="[&_.field]:h-12 [&_.field]:pr-12"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShow((s) => !s)}
+                    className="text-3 relative float-right -mt-[38px] mr-3 hover:text-[color:var(--text)]"
+                    aria-label={show ? 'Hide password' : 'Show password'}
+                  >
+                    {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+              )}
+              {mode === 'enter' && (
+                <Input
+                  label="Code"
+                  autoFocus
+                  required
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/\D/g, '').slice(0, 6);
+                    setCode(v);
+                    if (v.length === 6 && !busy) void submit(undefined, v);
+                  }}
+                  placeholder="123456"
+                  leading={<KeyRound className="size-4" />}
+                  className="[&_.field]:h-12 [&_input]:text-[20px] [&_input]:font-bold [&_input]:tracking-[0.35em]"
+                />
+              )}
             </div>
 
             {error && (
@@ -129,9 +186,16 @@ export default function LoginPage() {
             )}
 
             <Button type="submit" variant="primary" size="lg" block loading={busy} className="mt-7">
-              Sign in
+              {mode === 'code' ? 'Email me a code' : 'Sign in'}
             </Button>
-            <p className="text-3 mt-5 text-center text-[13px]">Forgot your password? Your admin can reset it.</p>
+            <div className="text-3 mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 text-center text-[13px] font-semibold">
+              {mode === 'password' && <button type="button" className="hover:text-[color:var(--text)]" onClick={() => { setError(null); setMode('code'); }}>Email me a code instead</button>}
+              {mode === 'code' && <button type="button" className="hover:text-[color:var(--text)]" onClick={() => { setError(null); setMode('password'); }}>Use a password instead</button>}
+              {mode === 'enter' && <>
+                <button type="button" className="hover:text-[color:var(--text)]" disabled={busy} onClick={() => void askForCode()}>Send a new code</button>
+                <button type="button" className="hover:text-[color:var(--text)]" onClick={() => { setError(null); setMode('code'); }}>Change email</button>
+              </>}
+            </div>
           </motion.form>
         </div>
       </motion.div>

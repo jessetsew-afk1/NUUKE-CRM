@@ -34,6 +34,17 @@
   status = 200
 
 # Single-page app: every route is served by index.html.
+# App Store pages (plain HTML, readable without signing in).
+[[redirects]]
+  from = "/privacy"
+  to = "/privacy.html"
+  status = 200
+
+[[redirects]]
+  from = "/support"
+  to = "/support.html"
+  status = 200
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
