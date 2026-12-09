@@ -17,8 +17,8 @@ interface AuthValue {
   isStaff: boolean;
   tracksAttendance: boolean;
   refresh: () => Promise<void>;
-  /** `beforeEnter` runs after the password is accepted and before the app replaces the sign-in page. */
-  signIn: (email: string, password: string, opts?: { beforeEnter?: () => Promise<void> }) => Promise<void>;
+  /** `beforeEnter` runs after the password (or emailed code, with `code: true`) is accepted and before the app replaces the sign-in page. */
+  signIn: (email: string, password: string, opts?: { beforeEnter?: () => Promise<void>; code?: boolean }) => Promise<void>;
   signOut: () => Promise<void>;
   patchProfile: (p: Partial<Profile>) => void;
 }
@@ -85,11 +85,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [load]);
 
-  const signIn = useCallback(async (email: string, password: string, opts?: { beforeEnter?: () => Promise<void> }) => {
+  const signIn = useCallback(async (email: string, password: string, opts?: { beforeEnter?: () => Promise<void>; code?: boolean }) => {
     signingIn.current = true;
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (error) throw new Error(signInMessage(error.message));
+      const { data, error } = opts?.code
+        ? await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: password.replace(/\D/g, ''), type: 'email' })
+        : await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw new Error(opts?.code ? 'That code didn\'t work. Check it, or ask for a new one.' : signInMessage(error.message));
+      if (!data.session || !data.user) throw new Error('Couldn\'t sign you in. Try again.');
       void rpc('record_login', { p_kind: 'login', p_user_agent: navigator.userAgent }).catch(() => {});
       // Signing in starts the shift clock for anyone whose attendance is tracked.
       const { data: emp } = await supabase.from('employment').select('tracks_attendance').eq('profile_id', data.user.id).maybeSingle();
