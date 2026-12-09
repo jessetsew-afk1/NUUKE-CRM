@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import clsx from 'clsx';
 import {
-  CalendarDays, Columns3, Flag, LayoutDashboard, Megaphone, MessagesSquare, Paperclip, Pencil, Rocket, Users,
+  CalendarDays, CalendarRange, Columns3, Flag, Home, LayoutDashboard, Megaphone, MessagesSquare, Paperclip, Pencil, Rocket, Users,
 } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import {
@@ -21,6 +21,8 @@ import { Overview } from './Overview';
 import { ProjectSheet } from './ProjectSheet';
 import { Sprints } from './Sprints';
 import { Team } from './Team';
+import { ClientHome } from './ClientHome';
+import { PlanSheet } from './PlanSheet';
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -33,6 +35,12 @@ const TABS = [
   { key: 'messages', label: 'Messages', icon: MessagesSquare },
 ] as const;
 export type ProjectTab = (typeof TABS)[number]['key'];
+/** Clients see three things: what needs them, the chat, and their files. */
+const CLIENT_TABS = [
+  { key: 'overview', label: 'Home', icon: Home },
+  { key: 'messages', label: 'Chat', icon: MessagesSquare },
+  { key: 'files', label: 'Files', icon: Paperclip },
+] as const;
 
 export default function ProjectPage() {
   const { id, tab = 'overview' } = useParams();
@@ -44,6 +52,10 @@ export default function ProjectPage() {
   const navigate = useNavigate();
   const [, setCurrent] = useCurrentProject();
   const [editing, setEditing] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [planning, setPlanning] = useState(false);
+  const isNew = params.get('new') === '1';
+  useEffect(() => { if (isNew) setPlanning(true); }, [isNew]);
 
   const isClient = profile?.role === 'client';
   const isAdmin = profile?.role === 'admin';
@@ -95,12 +107,13 @@ export default function ProjectPage() {
             options={mine.map((p) => ({ value: String(p.id), label: p.name, hint: p.client_name ?? undefined, dot: p.color }))}
           />
         )}
+        {!isClient && <Button variant="iris" icon={<CalendarRange className="size-4" />} onClick={() => setPlanning(true)}>Plan</Button>}
         {canManage && <Button variant="glass" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Edit project</Button>}
       </div>
 
       <nav className="no-scrollbar -mx-4 mb-5 flex gap-1 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
         <div className="glass flex gap-1 rounded-[20px] p-1.5">
-          {TABS.map((t) => {
+          {(isClient ? CLIENT_TABS : TABS).map((t) => {
             const on = t.key === active;
             const Icon = t.icon;
             const badge = t.key === 'files' && pending ? 'review' : t.key === 'messages' && unreadHere ? unreadHere : null;
@@ -110,7 +123,7 @@ export default function ProjectPage() {
                   on ? 'text-[color:var(--btn-text)]' : 'text-2 hover:text-[color:var(--text)]')}>
                 {on && <motion.span layoutId="project-tab" transition={spring} className="absolute inset-0 rounded-[14px] bg-[var(--btn)]" />}
                 <Icon className="relative size-4" />
-                <span className="relative">{isClient && 'clientLabel' in t ? t.clientLabel : t.label}</span>
+                <span className="relative">{t.label}</span>
                 {badge === 'review' ? <ReviewDot size="sm" className="relative" />
                   : badge ? <span className="relative grid min-w-[18px] place-items-center rounded-full bg-iris px-1 text-[10px] leading-[18px] text-white">{badge}</span> : null}
               </button>
@@ -120,7 +133,7 @@ export default function ProjectPage() {
       </nav>
 
       <motion.div key={active} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}>
-        {active === 'overview' && <Overview project={project} isClient={isClient} />}
+        {active === 'overview' && (isClient ? <ClientHome project={project} /> : <Overview project={project} isClient={isClient} />)}
         {active === 'board' && <Board project={project} canEdit={canEdit} />}
         {active === 'sprints' && <Sprints project={project} canEdit={canEdit} />}
         {active === 'calendar' && <ProjectCalendar project={project} canEdit={canEdit} />}
@@ -131,6 +144,8 @@ export default function ProjectPage() {
       </motion.div>
 
       {canManage && <ProjectSheet project={editing ? project : null} onClose={() => setEditing(false)} />}
+      {!isClient && <PlanSheet project={project} open={planning} isNew={isNew}
+        onClose={() => { setPlanning(false); if (isNew) setParams((p) => { p.delete('new'); return p; }, { replace: true }); }} />}
     </>
   );
 }

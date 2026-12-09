@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  BarChart3, CalendarDays, ScrollText, ClipboardList, Columns3, Eye, FileSpreadsheet, FolderKanban, Gauge, Headphones, History, Kanban,
+  BarChart3, CalendarCheck, CalendarDays, ScrollText, ClipboardList, Columns3, Eye, FileSpreadsheet, FolderKanban, Gauge, Headphones, History, Kanban,
   Clapperboard, CreditCard, Landmark, LayoutDashboard, ListTodo, Mic, ListChecks, Megaphone, MessagesSquare, MessageSquareText, Rocket, Settings, Shirt, Trophy, Users, Video, Wallet, Clock, Inbox, Sparkles, Gamepad2,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
@@ -63,6 +63,7 @@ export function navFor(role: Role, ctx: NavContext = {}): NavGroup[] {
     groups.splice(groups.length - 1, 0, { label: 'Private', items: [{ to: '/admin/vault', label: 'Finance vault', short: 'Vault', icon: i(Landmark) }] });
   }
   if (role === 'sales' && ctx.salesLead) {
+    groups[0].items.push({ to: '/today', label: 'Today', icon: i(CalendarCheck) });
     groups[0].items.push({ to: '/team', label: 'Team', icon: i(Users) });
     groups[0].items.push({ to: '/outreach/clips', label: 'Clips', icon: i(Clapperboard), badge: ctx.clips, mobile: true });
     groups[0].items.push({ to: '/outreach/email', label: 'Outreach department', short: 'Email', icon: i(Megaphone) });
@@ -109,6 +110,7 @@ function baseNav(role: Role, ctx: NavContext): NavGroup[] {
           label: 'Company',
           items: [
             { to: '/admin', label: 'Overview', icon: i(LayoutDashboard), end: true, mobile: true },
+            { to: '/today', label: 'Today', icon: i(CalendarCheck), mobile: true },
             { to: '/admin/sales', label: 'Sales floor', short: 'Sales', icon: i(Gauge), mobile: true },
             { to: '/team', label: 'Calls & texts', icon: i(Users) },
             { to: '/admin/meetings', label: 'Meetings calendar', short: 'Meetings', icon: i(CalendarDays) },
@@ -150,7 +152,8 @@ function baseNav(role: Role, ctx: NavContext): NavGroup[] {
         {
           label: 'Production',
           items: [
-            { to: '/work', label: 'My workspace', short: 'Home', icon: i(Sparkles), end: true, mobile: true },
+            { to: '/today', label: 'Today', icon: i(CalendarCheck), mobile: true },
+            { to: '/work', label: 'My workspace', short: 'Home', icon: i(Sparkles), end: true },
             { to: '/projects', label: 'Projects', icon: i(FolderKanban), mobile: true, badge: ctx.unread },
             { to: '/work/tasks', label: 'My tasks', short: 'Tasks', icon: i(ListTodo), mobile: true },
             { to: '/work/calendar', label: 'Calendar', icon: i(CalendarDays), mobile: true },

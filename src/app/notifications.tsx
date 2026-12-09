@@ -5,6 +5,7 @@ import type { Notification } from '@/lib/types';
 import { useToast } from '@/ui/toast';
 import { celebrate } from '@/lib/celebrate';
 import { useAuth } from './auth';
+import { pushOn, useKeepPushSaved } from './push';
 
 interface Value {
   items: Notification[];
@@ -19,6 +20,7 @@ export const useNotifications = () => useContext(Ctx);
 function desktopAlert(n: Notification) {
   if (typeof window === 'undefined' || !('Notification' in window) || window.Notification.permission !== 'granted') return;
   if (document.visibilityState === 'visible' && document.hasFocus()) return;
+  if (pushOn()) return; // the device's push notification shows it instead
   try {
     const note = new window.Notification(n.title, { body: n.body ?? undefined, tag: `nuuke-${n.id}`, icon: '/icon-192.png', requireInteraction: n.tone === 'danger' });
     note.onclick = () => { window.focus(); if (n.link) window.location.assign(n.link); note.close(); };
@@ -31,6 +33,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const toast = useToast();
   const seen = useRef<Set<number> | null>(null);
+  useKeepPushSaved(!!uid);
 
   const query = useQuery({
     queryKey: ['notifications', uid],
