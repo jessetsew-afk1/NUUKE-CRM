@@ -53,7 +53,46 @@ export default function AdminSales() {
         <Stat label="Closed" value={usdShort(sum('won_usd'))} sub={`${count(sum('won_count'))} deals`} icon={<Trophy className="size-4" />} accent="#30C46C" />
       </div>
 
-      <Panel padded={false} className="overflow-hidden">
+      {/* Phone: a ranked list, one card per rep, with a sort switch instead of table headers. */}
+      <div className="mb-3 md:hidden">
+        <Segmented size="sm" value={sort} onChange={setSort} options={[
+          { value: 'won_usd', label: 'Closed' }, { value: 'dials', label: 'Dials' }, { value: 'connected', label: 'Connected' },
+          { value: 'meetings', label: 'Meetings' }, { value: 'prospects', label: 'Prospects' }, { value: 'open_pipeline_usd', label: 'Pipeline' },
+        ]} />
+      </div>
+      <Panel padded={false} className="overflow-hidden md:hidden">
+        <div className="divide-y divide-[var(--hairline)]">
+          {team.isLoading && Array.from({ length: 5 }, (_, i) => <div key={i} className="px-4 py-3"><Skeleton className="h-12" /></div>)}
+          {rows.map((r, i) => {
+            const ratio = r.target_usd ? Number(r.won_usd) / Number(r.target_usd) : 0;
+            return (
+              <button key={r.profile_id} type="button" onClick={() => setOpen(r)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-[var(--fill)]">
+                <span className="text-3 tabular w-5 shrink-0 text-center text-[13px] font-extrabold">{i + 1}</span>
+                <Agent config={normaliseAgent(r.avatar, r.profile_id)} size={40} animated={false} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-[15px] font-bold">{r.full_name}</span>
+                    <span className="tabular shrink-0 text-[15px] font-extrabold">{usd(r.won_usd)}</span>
+                  </div>
+                  <div className="text-3 mt-0.5 flex flex-wrap gap-x-2 text-[12px]">
+                    <span className="tabular">{count(r.dials)} dials</span>
+                    <span className="tabular">{count(r.connected)} connected{r.dials ? ` · ${pct(r.connected / r.dials)}` : ''}</span>
+                    <span className="tabular">{count(r.meetings)} meetings</span>
+                    <span className="tabular">{usdShort(r.open_pipeline_usd)} pipeline</span>
+                  </div>
+                  {r.target_usd > 0 && (
+                    <div className="fill mt-2 h-1 overflow-hidden rounded-full">
+                      <div className="h-full rounded-full" style={{ width: `${Math.min(100, ratio * 100)}%`, background: ratio >= 1 ? '#30C46C' : ratio <= 0.3 ? '#FF9F0A' : 'var(--viz-1)' }} />
+                    </div>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </Panel>
+
+      <Panel padded={false} className="hidden overflow-hidden md:block">
         <div className="scroll-x">
           <table className="w-full min-w-[980px] text-left text-[13px]">
             <thead className="text-3 text-[11px] font-bold uppercase tracking-wide">

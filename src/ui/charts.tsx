@@ -3,7 +3,7 @@
  * hairline grids, a hover layer on every mark, and values that are always also
  * readable without hovering (tip labels or the tooltip-free summary beside them).
  */
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import clsx from 'clsx';
 
@@ -39,10 +39,21 @@ export function ColumnChart({
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
   const plotH = height - 26;
   const y = (v: number) => plotH - (v / max) * plotH;
-  const labelEvery = Math.ceil(data.length / 10);
+  // Day labels need ~48px each: on a phone show fewer of them instead of cutting each one short.
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const slots = Math.max(2, Math.floor((width || 640) / 48));
+  const labelEvery = Math.max(1, Math.ceil(data.length / Math.min(10, slots)));
 
   return (
-    <div className="relative" style={{ height }} role="img" aria-label={ariaLabel}>
+    <div ref={box} className="relative" style={{ height }} role="img" aria-label={ariaLabel}>
       <div className="absolute inset-0 left-10">
         {ticks.map((t) => (
           <div key={t} className="absolute inset-x-0 border-t" style={{ top: y(t), borderColor: 'var(--viz-grid)' }} />
@@ -89,7 +100,7 @@ export function ColumnChart({
         </div>
         <div className="absolute inset-x-0 bottom-0 flex h-[20px]">
           {data.map((d, i) => (
-            <div key={d.key} className="text-3 flex-1 truncate text-center text-[11px] font-medium">
+            <div key={d.key} className="text-3 flex flex-1 justify-center overflow-visible whitespace-nowrap text-[11px] font-medium">
               {i % labelEvery === 0 ? d.label.split(' ').slice(0, 2).join(' ') : ''}
             </div>
           ))}

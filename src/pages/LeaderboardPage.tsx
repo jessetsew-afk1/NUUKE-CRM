@@ -162,9 +162,9 @@ function Row({ r, rank, metric, leader, me, unit }: { r: LeaderRow; rank: number
     <motion.div
       layout
       transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-      className={clsx('flex items-center gap-4 border-b border-[var(--hairline)] px-5 py-3 last:border-b-0', me && 'bg-iris/8')}
+      className={clsx('flex items-center gap-3 border-b border-[var(--hairline)] px-4 py-3 last:border-b-0 sm:gap-4 sm:px-5', me && 'bg-iris/8')}
     >
-      <div className="grid w-8 shrink-0 place-items-center">
+      <div className="grid w-6 shrink-0 place-items-center sm:w-8">
         {rank <= 3 ? <Medal className="size-6" style={{ color: ['#F5B91F', '#AAB1C6', '#D98D57'][rank - 1] }} /> : <span className="text-3 tabular text-[15px] font-extrabold">{rank}</span>}
       </div>
       <Agent config={normaliseAgent(r.avatar, r.profile_id)} size={46} animated={false} />
@@ -177,7 +177,7 @@ function Row({ r, rank, metric, leader, me, unit }: { r: LeaderRow; rank: number
           <span className="text-3 hidden text-[12px] md:inline">{count(r.dials)} dials · {count(r.connected)} connects · {count(r.meetings)} appts · {usd(r.won_usd)}</span>
         </div>
       </div>
-      <div className="tabular w-[110px] shrink-0 text-right font-display text-[20px] font-black">{unit(v)}</div>
+      <div className="tabular min-w-[2.5rem] shrink-0 text-right font-display text-[20px] font-black sm:w-[110px]">{unit(v)}</div>
     </motion.div>
   );
 }

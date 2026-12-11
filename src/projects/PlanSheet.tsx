@@ -52,9 +52,9 @@ export function PlanSheet({ project, open, onClose, isNew }: { project: ProjectW
       <div className="space-y-6">
         <section>
           <div className="mb-3 flex items-center gap-2 text-[15px] font-extrabold"><CalendarRange className="size-4 text-iris" />Clips</div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1.4fr_1fr]">
             <Input label="How many" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, '').slice(0, 3))} />
-            <Input label="First post" type="date" value={start} onChange={(e) => setStart(e.target.value || start)} />
+            <Input label="First post" className="order-last col-span-2 sm:order-none sm:col-span-1" type="date" value={start} onChange={(e) => setStart(e.target.value || start)} />
             <Input label="Every … days" inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value.replace(/\D/g, '').slice(0, 2))} />
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">

@@ -11,7 +11,7 @@ import { useNotifications } from '@/app/notifications';
 import { useTheme } from '@/app/theme';
 import { useToday } from '@/data/sales';
 import { Agent } from '@/agent/Agent';
-import { Button, IconButton, ProgressBar, Sheet, spring, useClickOutside } from '@/ui/kit';
+import { Button, Floating, IconButton, ProgressBar, Sheet, spring, useClickOutside } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { ago, clock, duration, firstName, greeting, time } from '@/lib/format';
 import { defaultProject, usePendingReviews, useProjects, useUnread, useCurrentProject } from '@/data/projects';
@@ -66,7 +66,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="lg:pl-[288px]">
         <TopBar />
         <SignOutReminder />
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-32 pt-2 sm:px-6 lg:px-8 lg:pb-12">
+        <main className="mx-auto w-full max-w-[1440px] px-4 pb-32 pt-0 sm:px-6 lg:px-8 lg:pb-12 lg:pt-2">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 10 }}
@@ -196,7 +196,8 @@ function UserMenu({ onClose, placement }: { onClose: () => void; placement: 'up'
       exit={{ opacity: 0, y: placement === 'up' ? 8 : -8, scale: 0.96 }}
       transition={{ duration: 0.18 }}
       className={clsx(
-        'glass-strong absolute z-50 w-[240px] rounded-[22px] p-1.5',
+        // Nearly solid: inside the glass pill its own blur can't reach the page, so see-through glass showed text behind it.
+        'glass-strong absolute z-50 w-[240px] rounded-[22px] !bg-[color-mix(in_srgb,var(--glass-strong)_35%,var(--canvas))] p-1.5 shadow-2xl',
         placement === 'up' ? 'bottom-[calc(100%+8px)] left-0 origin-bottom-left' : 'right-0 top-[calc(100%+8px)] origin-top-right',
       )}
     >
@@ -242,9 +243,19 @@ function TopBar() {
   const [panel, setPanel] = useState(false);
   const [menu, setMenu] = useState(false);
   const ref = useClickOutside<HTMLDivElement>(() => setMenu(false), menu);
+  // Like an iOS navigation bar: clear at the top of the page, frosted once content scrolls under it
+  // (and under the clock in the iPhone app), so nothing ever shows through the logo and buttons.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled((window.scrollY || document.scrollingElement?.scrollTop || 0) > 4);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
 
   return (
-    <header className="sticky top-0 z-20 px-4 pt-4 sm:px-6 lg:px-8">
+    <header className={clsx('sticky top-0 z-20 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+1rem)] transition-[background-color,backdrop-filter,box-shadow] duration-300 sm:px-6 lg:px-8 lg:pb-0',
+      scrolled && 'bg-[color-mix(in_srgb,var(--canvas)_80%,transparent)] shadow-[0_1px_0_var(--hairline)] backdrop-blur-xl lg:bg-transparent lg:shadow-none lg:backdrop-blur-none')}>
       <div className="mx-auto flex max-w-[1440px] items-center gap-2">
         <div className="lg:hidden"><Logo /></div>
         <div className="flex-1" />
@@ -436,7 +447,7 @@ function TabBar({ groups }: { groups: ReturnType<typeof navFor> }) {
   const navigate = useNavigate();
   return (
     <>
-      <nav className="glass fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-[26px] px-2 py-1.5 lg:hidden" style={{ paddingBottom: 'max(6px, env(safe-area-inset-bottom))' }}>
+      <nav className="glass fixed inset-x-3 z-30 flex items-center justify-around rounded-[26px] px-2 py-1.5 lg:hidden" style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}>
         {items.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className="flex-1">
             {({ isActive }) => (
@@ -478,7 +489,9 @@ const TONE_DOT: Record<string, string> = { info: '#0A84FF', success: '#30C46C', 
 function NotificationsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { items, unread, markAllRead, markRead } = useNotifications();
   const navigate = useNavigate();
+  // Portalled to <body>: inside the sticky header it could never rise above the bottom tab bar.
   return (
+    <Floating>
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[80]">
@@ -488,7 +501,7 @@ function NotificationsPanel({ open, onClose }: { open: boolean; onClose: () => v
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 40, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-            className="glass-strong absolute bottom-3 right-3 top-3 flex w-[min(420px,calc(100vw-24px))] flex-col rounded-[30px]"
+            className="glass-strong absolute bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] flex w-[min(420px,calc(100vw-24px))] flex-col rounded-[30px]"
           >
             <div className="flex items-center justify-between px-5 pb-3 pt-5">
               <div>
@@ -527,5 +540,6 @@ function NotificationsPanel({ open, onClose }: { open: boolean; onClose: () => v
         </div>
       )}
     </AnimatePresence>
+    </Floating>
   );
 }

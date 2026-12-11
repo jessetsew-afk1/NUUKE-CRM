@@ -179,7 +179,7 @@ function TextCard({ msg }: { msg: TextMsg }) {
     <div className={clsx('rounded-[20px] p-4', msg.suggested ? 'bg-iris/10 ring-1 ring-iris/30' : 'fill')}>
       <div className="mb-1.5 flex items-center gap-2">
         <span className="text-[12px] font-bold">{msg.label}</span>
-        {msg.suggested && <span className="inline-flex items-center gap-1 rounded-full bg-iris px-2 py-0.5 text-[10px] font-bold text-white"><Star className="size-3" />Good fit now</span>}
+        {msg.suggested && <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-iris px-2 py-0.5 text-[10px] font-bold text-white"><Star className="size-3" />Good fit now</span>}
         <span className={clsx('tabular ml-auto text-[11px] font-semibold', long ? 'text-warn' : 'text-3')}>{text.length} chars{long && ' · may split into 2 texts'}</span>
       </div>
       <Editable value={text} onChange={setText} />
@@ -198,7 +198,7 @@ function EmailCard({ msg, to }: { msg: EmailMsg; to: string | null }) {
     <div className={clsx('rounded-[20px] p-4', msg.suggested ? 'bg-iris/10 ring-1 ring-iris/30' : 'fill')}>
       <div className="mb-2 flex items-center gap-2">
         <span className="text-[12px] font-bold">{msg.label}</span>
-        {msg.suggested && <span className="inline-flex items-center gap-1 rounded-full bg-iris px-2 py-0.5 text-[10px] font-bold text-white"><Star className="size-3" />Good fit now</span>}
+        {msg.suggested && <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-iris px-2 py-0.5 text-[10px] font-bold text-white"><Star className="size-3" />Good fit now</span>}
       </div>
       <div className="mb-2 flex items-center gap-2 border-b border-[var(--hairline)] pb-2">
         <span className="text-3 text-[12px] font-bold">Subject</span>

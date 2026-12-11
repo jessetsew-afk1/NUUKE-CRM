@@ -187,12 +187,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .field:focus { background: var(--glass-strong); border-color: color-mix(in srgb, var(--color-iris) 55%, transparent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-iris) 16%, transparent); }
 .field::placeholder { color: var(--text-3); }
+/* Phones and tablets: text boxes at 16px, the size at which iOS doesn't zoom in on tap. */
+@media (pointer: coarse) { .field { font-size: 16px; } }
 textarea.field { resize: vertical; min-height: 96px; line-height: 1.5; }
 .label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 6px; letter-spacing: 0.01em; }
 
 }
 
 @layer components {
+/* ------------------------------------------------------------------ grid columns */
+/* A grid with no column template of its own (“grid gap-4 lg:grid-cols-2” on a phone) gets one column that
+   fits its container, instead of an auto column that grows to its widest content and pushes the screen, or a
+   sheet, wider than the phone. Any grid-cols-* utility still wins: utilities sit above this layer.
+   Grids that position their column themselves (justify- or place-content- classes, e.g. a centred podium number) keep
+   the browser's auto column. */
+.grid:not([class*="justify-"]):not([class*="place-content-"]) { grid-template-columns: minmax(0, 1fr); }
+
 /* -------------------------------------------------------------------- scrollers */
 .scroll-y { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--fill-2) transparent; }
 .scroll-x { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--fill-2) transparent; }

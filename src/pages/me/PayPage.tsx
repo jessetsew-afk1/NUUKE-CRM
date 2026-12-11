@@ -8,7 +8,7 @@ import { useAttendance, useLiveClock } from '@/app/attendance';
 import { usePayroll } from '@/data/pay';
 import { useSettings } from '@/data/common';
 import type { Payroll, PayrollDay } from '@/lib/types';
-import { PageHeader, Panel, PanelHeader, Picker, Pill, Skeleton } from '@/ui/kit';
+import { Empty, PageHeader, Panel, PanelHeader, Picker, Pill, Skeleton } from '@/ui/kit';
 import { duration, localISO, payPeriod, pkr, time, usd } from '@/lib/format';
 
 export const DAY_STYLE: Record<PayrollDay['status'], { label: string; bg: string; fg: string }> = {
@@ -47,7 +47,9 @@ export default function PayPage() {
         sub="Pay runs from the 20th to the 20th. This is a live estimate until your admin releases the payslip."
         right={<Picker className="w-[250px]" align="right" value={period} onChange={setPeriod} options={options} />}
       />
-      {!pay.data ? <Skeleton className="h-[480px] rounded-[30px]" /> : <PayView p={pay.data} showToday={period === options[0].value} />}
+      {pay.isLoading ? <Skeleton className="h-[480px] rounded-[30px]" />
+        : !pay.data ? <Panel><Empty title="No pay set up yet" body="Your admin hasn't added your salary and shift yet. Once they do, your pay and attendance show up here." /></Panel>
+        : <PayView p={pay.data} showToday={period === options[0].value} />}
     </>
   );
 }

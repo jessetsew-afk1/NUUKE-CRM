@@ -85,7 +85,29 @@ export default function AdminPayroll() {
       </div>
 
       <Panel padded={false} className="overflow-hidden">
-        <div className="scroll-x">
+        {/* Phone: one clean row per person (the full table needs a desk-sized screen). */}
+        <div className="divide-y divide-[var(--hairline)] md:hidden">
+          {data.isLoading && Array.from({ length: 5 }, (_, i) => <div key={i} className="px-4 py-3"><Skeleton className="h-11" /></div>)}
+          {rows.map((r) => (
+            <button key={r.profile_id} type="button" onClick={() => setOpen(r)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-[var(--fill)]">
+              <Agent config={normaliseAgent(r.avatar, r.profile_id)} size={40} animated={false} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15px] font-bold">{r.full_name}</div>
+                <div className="text-3 mt-0.5 flex flex-wrap gap-x-2 text-[12px]">
+                  <span className="tabular">{pkr(r.monthly_salary_pkr)}</span>
+                  {r.deduction_days > 0 && <span className="tabular font-semibold text-bad">−{pkr(r.deduction_pkr)} · {r.deduction_days}d</span>}
+                  {!!r.sales?.commission_pkr && <span className="tabular font-semibold text-ok">+{pkr(r.sales.commission_pkr)}</span>}
+                  {r.sales && <span>{TIER[r.sales.tier].label}</span>}
+                </div>
+              </div>
+              <div className="shrink-0 text-right">
+                <div className="tabular text-[15px] font-extrabold">{pkr(r.net_pkr)}</div>
+                <div className="text-3 text-[11px]">net pay</div>
+              </div>
+            </button>
+          ))}
+        </div>
+        <div className="scroll-x hidden md:block">
           <table className="w-full min-w-[900px] text-left text-[13px]">
             <thead className="text-3 text-[11px] font-bold uppercase tracking-wide">
               <tr className="border-b border-[var(--hairline)]">

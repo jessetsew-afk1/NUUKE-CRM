@@ -105,10 +105,10 @@ function Priorities({ leads, loading, byEmail, onOpen }: { leads: EmailLead[]; l
   ];
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
         {cols.map(({ key, ...c }) => <Column key={key} {...c} byEmail={byEmail} onOpen={onOpen} />)}
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {after.map(({ key, ...c }) => <Column key={key} {...c} byEmail={byEmail} onOpen={onOpen} />)}
       </div>
     </div>
@@ -117,7 +117,7 @@ function Priorities({ leads, loading, byEmail, onOpen }: { leads: EmailLead[]; l
 
 function Column({ title, sub, tone, rows, byEmail, onOpen }: { title: string; sub: string; tone: string; rows: EmailLead[]; byEmail: Map<string, QueueRow>; onOpen: (id: number) => void }) {
   return (
-    <Panel className="flex min-h-[220px] flex-col">
+    <Panel className="flex min-h-[220px] min-w-0 flex-col">
       <PanelHeader
         title={<span className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: tone }} />{title}<span className="text-3 tabular">{rows.length}</span></span>}
         sub={sub}
@@ -144,7 +144,7 @@ function LeadCard({ l, q, onOpen }: { l: EmailLead; q?: QueueRow; onOpen: () => 
   };
   const due = l.deadline ? differenceInCalendarDays(parseISO(l.deadline), parseISO(todayPk())) : null;
   return (
-    <div className="fill rounded-2xl p-3">
+    <div className="fill min-w-0 rounded-2xl p-3 [overflow-wrap:anywhere]">
       <button type="button" onClick={onOpen} className="block w-full text-left">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">

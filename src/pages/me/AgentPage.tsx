@@ -83,12 +83,12 @@ export default function AgentPage() {
       <PageHeader title="My agent" sub={`Dress up your little agent, ${firstName(profile?.full_name)}. Everyone sees it next to your name.`} />
       {profile && profile.role !== 'client' && <CallbackNumber />}
 
-      <div className="grid gap-5 lg:grid-cols-[400px_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[400px_1fr]">
         {/* the stage */}
-        <div className="lg:sticky lg:top-24 lg:self-start">
-          <Panel strong className="relative overflow-hidden !p-6 text-center">
+        <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+          <Panel strong className="relative overflow-hidden !p-4 text-center sm:!p-6">
             <motion.div key={JSON.stringify(draft)} initial={{ scale: 0.96 }} animate={{ scale: 1 }} transition={spring} className="mx-auto w-fit">
-              <Agent config={draft} size={300} mood={mood} />
+              <Agent config={draft} size={stageSize()} mood={mood} />
             </motion.div>
             <div className="mt-4 flex flex-wrap justify-center gap-1.5">
               {MOODS.map((m) => (
@@ -98,10 +98,10 @@ export default function AgentPage() {
                 </button>
               ))}
             </div>
-            <div className="mt-5 grid grid-cols-[auto_auto_1fr] gap-2">
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-[auto_auto_1fr]">
               <Button variant="glass" icon={<Dice5 className="size-4" />} onClick={randomize}>Surprise me</Button>
               <Button variant="glass" icon={<RotateCcw className="size-4" />} onClick={() => setDraft(agent)} disabled={!dirty}>Undo</Button>
-              <Button variant="primary" icon={<Save className="size-4" />} onClick={save} loading={busy} disabled={!dirty}>
+              <Button variant="primary" className="col-span-2 sm:col-span-1" icon={<Save className="size-4" />} onClick={save} loading={busy} disabled={!dirty}>
                 {dirty ? 'Save look' : 'Saved'}
               </Button>
             </div>
@@ -271,4 +271,10 @@ function CallbackNumber() {
       </form>
     </Panel>
   );
+}
+
+/** The big preview: 300px, smaller on narrow phones so the card fits the screen. */
+function stageSize() {
+  if (typeof window === 'undefined') return 300;
+  return Math.max(220, Math.min(300, window.innerWidth - 32 - 32 - 16));
 }

@@ -358,8 +358,19 @@ export function Segmented<V extends string>({
   className?: string;
   size?: 'sm' | 'md';
 }) {
+  // Never wider than its space: on a phone a long row scrolls sideways inside itself (like iOS chips)
+  // instead of pushing the whole page wider than the screen. The chosen tab is kept in view.
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!el || !on || el.scrollWidth <= el.clientWidth) return;
+    const left = on.offsetLeft - 8, right = on.offsetLeft + on.offsetWidth + 8;
+    if (left < el.scrollLeft) el.scrollTo({ left, behavior: 'smooth' });
+    else if (right > el.scrollLeft + el.clientWidth) el.scrollTo({ left: right - el.clientWidth, behavior: 'smooth' });
+  }, [value]);
   return (
-    <div className={clsx('fill inline-flex rounded-[14px] p-1', className)} role="tablist">
+    <div ref={row} className={clsx('fill no-scrollbar inline-flex max-w-full overflow-x-auto rounded-[14px] p-1', className)} role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
@@ -368,7 +379,7 @@ export function Segmented<V extends string>({
           aria-selected={o.value === value}
           onClick={() => onChange(o.value)}
           className={clsx(
-            'relative rounded-[11px] font-semibold transition-colors',
+            'relative shrink-0 whitespace-nowrap rounded-[11px] font-semibold transition-colors',
             size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-1.5 text-[13px]',
             o.value === value ? 'text-[color:var(--text)]' : 'text-2 hover:text-[color:var(--text)]',
           )}
@@ -494,7 +505,7 @@ export function Sheet({
             transition={softSpring}
             style={{ maxWidth: width }}
             className={clsx(
-              'glass-strong relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[30px] sm:rounded-[30px]',
+              'glass-strong relative flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-1rem))] w-full flex-col overflow-hidden rounded-t-[30px] pb-[env(safe-area-inset-bottom)] sm:rounded-[30px] sm:pb-0',
               className,
             )}
           >
