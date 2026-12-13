@@ -108,7 +108,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (employment?.tracks_attendance) await rpc('clock_out').catch(() => {});
     await rpc('record_login', { p_kind: 'logout', p_user_agent: navigator.userAgent }).catch(() => {});
-    await supabase.auth.signOut();
+    // This device only: a global sign-out (the default) also ended the admin's session on every other
+    // device, so password resets there failed with "session expired".
+    await supabase.auth.signOut({ scope: 'local' });
     qc.clear();
   }, [employment, qc]);
 
