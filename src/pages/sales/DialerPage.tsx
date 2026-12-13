@@ -122,7 +122,7 @@ function Setup({ filters, setFilters, onStart }: { filters: QueueFilters; setFil
                 </div>
               </div>
               <div className="mt-6 grid grid-cols-3 gap-2">
-                <QueueTile icon={<Repeat className="size-4" />} label="Follow-ups due" value={summary.data?.due_followups} color="#FF9F0A" />
+                <QueueTile icon={<Repeat className="size-4" />} label="Follow-ups" value={summary.data?.due_followups} color="#FF9F0A" />
                 <QueueTile icon={<Sparkles className="size-4" />} label={filters.sheet ? 'Not called yet' : 'Fresh leads'} value={summary.data?.fresh} color="#7C5CFF" />
                 <QueueTile icon={<SkipForward className="size-4" />} label="Skipped" value={summary.data?.skipped} color="#8E8AA0" />
               </div>
@@ -146,7 +146,7 @@ function Setup({ filters, setFilters, onStart }: { filters: QueueFilters; setFil
               {ready === 0 && summary.data ? 'Nothing to dial' : 'Start dialing'}
             </Button>
             <div className="text-2 text-[13px]">
-              {summary.isLoading ? 'Counting cards…' : <><b className="text-[color:var(--text)]">{count(ready)}</b> cards ready{sheet ? ` on ${sheet.name}` : activeFilters ? ' with these filters' : ''} · <Kbd>↵</Kbd> to start</>}
+              {summary.isLoading ? 'Counting cards…' : <><b className="text-[color:var(--text)]">{count(ready)}</b> cards ready{sheet ? ` on ${sheet.name}` : activeFilters ? ' with these filters' : ''}<span className="hidden [@media(pointer:fine)]:inline"> · <Kbd>↵</Kbd> to start</span></>}
             </div>
           </div>
         </Panel>
@@ -232,7 +232,7 @@ function SheetChoice({ sheet }: { sheet: MySheet }) {
 function QueueTile({ icon, label, value, color }: { icon: React.ReactNode; label: string; value: number | undefined; color: string }) {
   return (
     <div className="fill rounded-2xl px-3 py-2.5 text-left">
-      <div className="flex items-center gap-1.5 text-[11px] font-bold" style={{ color }}>{icon}{label}</div>
+      <div className="flex items-start gap-1.5 text-[11px] font-bold leading-tight" style={{ color }}><span className="mt-px shrink-0">{icon}</span><span className="min-w-0 [hyphens:none]">{label}</span></div>
       <div className="tabular mt-1 text-[22px] font-extrabold leading-none">{value === undefined ? '–' : count(value)}</div>
     </div>
   );

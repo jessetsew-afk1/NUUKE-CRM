@@ -63,7 +63,8 @@ export function Messages({ project, isClient }: { project: ProjectWithTeam; isCl
     <Panel strong padded={false} className="flex h-[calc(100dvh-300px)] min-h-[460px] flex-col overflow-hidden">
       <div className={clsx('hairline flex flex-wrap items-center gap-3 border-b px-5 py-3.5', channel === 'team' && 'bg-[#FF9F0A]/10')}>
         {channel === 'team' ? <Lock className="size-5 text-[#FF9F0A]" /> : <MessagesSquare className="size-5 text-iris" />}
-        <div className="min-w-0 flex-1">
+        {/* 14rem basis: on a phone the Client chat / Team only switch drops below instead of squeezing the title. */}
+        <div className="min-w-0 flex-[1_1_14rem]">
           <div className="text-[15px] font-extrabold">{isClient ? 'Talk to the team' : channel === 'team' ? 'Team only' : `Chat with ${project.client_name ?? 'the client'}`}</div>
           <div className="text-3 text-[12px]">{isClient ? 'Questions, feedback, files: the whole team sees it.'
             : channel === 'team' ? `Only the NUUKE team on this project sees this. ${project.client_name ?? 'The client'} never does.`

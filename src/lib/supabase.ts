@@ -65,12 +65,23 @@ export function must<T>(res: { data: T | null; error: { message: string } | null
 
 /** Admin account actions run on Netlify with the secret key; see netlify/functions/admin-users.mts. */
 export async function adminUsers<T = unknown>(body: Record<string, unknown>): Promise<T> {
-  const { data } = await supabase.auth.getSession();
-  const res = await fetch('/.netlify/functions/admin-users', {
+  const send = (token: string) => fetch('/.netlify/functions/admin-users', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   });
+  const { data } = await supabase.auth.getSession();
+  let res = await send(data.session?.access_token ?? '');
+  if (res.status === 401) {
+    // The session ended on the server (e.g. signed out elsewhere) while this page still held a pass.
+    // Renew it once; if that fails too, go back to the sign-in screen instead of showing a dead end.
+    const renewed = await supabase.auth.refreshSession();
+    if (renewed.data.session) res = await send(renewed.data.session.access_token);
+    else {
+      await supabase.auth.signOut({ scope: 'local' });
+      throw new Error('Your sign-in ended. Sign in again, then try once more.');
+    }
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error ?? `Request failed (${res.status})`);
   return json as T;
