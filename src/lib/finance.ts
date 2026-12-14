@@ -14,7 +14,7 @@
 
 /* ===================================================================== types */
 export type Kind =
-  | 'revenue' | 'refund' | 'other_income' | 'direct_cost' | 'commission' | 'salary' | 'rent' | 'marketing' | 'software'
+  | 'revenue' | 'refund' | 'other_income' | 'fees' | 'direct_cost' | 'commission' | 'salary' | 'rent' | 'marketing' | 'software'
   | 'expense' | 'depreciation' | 'interest' | 'tax' | 'capital_in' | 'capital_out' | 'payout' | 'capex';
 
 export interface VEntry {
@@ -40,7 +40,8 @@ export type Section = 'income' | 'cost_of_sales' | 'operating' | 'below' | 'tax'
 export const KINDS: Record<Kind, { label: string; plain: string; section: Section; color: string }> = {
   revenue: { label: 'Revenue', plain: 'Money clients paid us for work (sales, projects, retainers, ebooks).', section: 'income', color: '#30C46C' },
   refund: { label: 'Refunds & chargebacks', plain: 'Money we gave back to clients. Taken off revenue.', section: 'income', color: '#FF6B6B' },
-  direct_cost: { label: 'Cost of delivery', plain: 'Costs of doing the client work itself: freelancers, client hosting, payment fees.', section: 'cost_of_sales', color: '#FF9F43' },
+  fees: { label: 'Payment & merchant fees', plain: 'What PayPal, card processors and the merchant take out of each client payment: processing fees and the merchant\'s commission.', section: 'cost_of_sales', color: '#FFC048' },
+  direct_cost: { label: 'Cost of delivery', plain: 'What it costs to do the client work itself: freelancers, ads run for clients, client hosting, stock assets.', section: 'cost_of_sales', color: '#FF9F43' },
   commission: { label: 'Commissions paid', plain: 'Commission paid to closers, setters and referrers for winning clients.', section: 'cost_of_sales', color: '#F368E0' },
   salary: { label: 'Salaries & wages', plain: 'Fixed monthly pay for the team.', section: 'operating', color: '#7C5CFF' },
   rent: { label: 'Rent & office', plain: 'Office rent, electricity, internet and other running costs of the space.', section: 'operating', color: '#54A0FF' },
@@ -56,7 +57,7 @@ export const KINDS: Record<Kind, { label: string; plain: string; section: Sectio
   payout: { label: 'Profit share paid out', plain: 'Profit share actually paid to an investor (a distribution).', section: 'capital', color: '#FF9FF3' },
   capex: { label: 'Equipment & assets bought', plain: 'Buying things that last over a year (laptops, furniture). Cash out, but not a monthly expense.', section: 'investing', color: '#48DBFB' },
 };
-export const KIND_ORDER: Kind[] = ['revenue', 'refund', 'direct_cost', 'commission', 'salary', 'rent', 'marketing', 'software', 'expense',
+export const KIND_ORDER: Kind[] = ['revenue', 'refund', 'fees', 'direct_cost', 'commission', 'salary', 'rent', 'marketing', 'software', 'expense',
   'depreciation', 'interest', 'other_income', 'tax', 'capex', 'capital_in', 'capital_out', 'payout'];
 /** Kinds that only make sense against one investor. */
 export const INVESTOR_ONLY: Kind[] = ['capital_in', 'capital_out', 'payout'];
@@ -129,7 +130,7 @@ export interface PnL {
 }
 export function pnl(t: KindTotals): PnL {
   const revenue = t.revenue - t.refund;
-  const costOfSales = t.direct_cost + t.commission;
+  const costOfSales = t.fees + t.direct_cost + t.commission;
   const grossProfit = revenue - costOfSales;
   const opex = t.salary + t.rent + t.marketing + t.software + t.expense;
   const ebitda = grossProfit - opex;
@@ -189,7 +190,7 @@ export const basisOf = (p: PnL, basis: ShareBasis) => (basis === 'revenue' ? p.r
 export const BASIS_LABEL: Record<ShareBasis, string> = { net_profit: 'net profit', gross_profit: 'gross profit', revenue: 'revenue' };
 
 /** Costs paid out of an investor's money: every cash cost booked to their team (not depreciation, which isn't cash). */
-export const SPEND_KINDS: Kind[] = ['direct_cost', 'commission', 'salary', 'rent', 'marketing', 'software', 'expense', 'interest', 'tax', 'capex'];
+export const SPEND_KINDS: Kind[] = ['fees', 'direct_cost', 'commission', 'salary', 'rent', 'marketing', 'software', 'expense', 'interest', 'tax', 'capex'];
 
 /** An entry in rupees: exactly what was entered in PKR, else dollars at `rate`. */
 export const pkrOf = (e: VEntry, rate: number) =>
@@ -358,9 +359,9 @@ export function buildReport(opts: {
   const lifetime = churn ? 1 / churn : null;
   const cac = newClients ? acquisition / newClients : null;
   const ltv = arpa != null && gm != null && lifetime != null ? arpa * gm * lifetime : null;
-  // Fixed costs don't move with sales; variable ones (delivery, commission, marketing) do. Tax is on profit, so it isn't in either.
+  // Fixed costs don't move with sales; variable ones (payment fees, delivery, commission, marketing) do. Tax is on profit, so it isn't in either.
   const fixedMonthly = (kinds.salary + kinds.rent + kinds.software + kinds.expense + kinds.interest + kinds.depreciation) / n;
-  const variableRatio = safe(kinds.direct_cost + kinds.commission + kinds.marketing, p.revenue);
+  const variableRatio = safe(kinds.fees + kinds.direct_cost + kinds.commission + kinds.marketing, p.revenue);
   const contribution = variableRatio != null ? 1 - variableRatio : null;
   const totalCosts = p.costOfSales + p.opex + kinds.depreciation + kinds.interest + kinds.tax;
   const cashCosts = p.costOfSales + p.opex + kinds.interest + kinds.tax;
@@ -430,7 +431,7 @@ export const METRICS: MetricDef[] = [
   { key: 'gross_revenue', name: 'Gross revenue', group: 'Profit & loss', fmt: 'usd', better: 'higher', def: 'Everything clients paid before refunds.', formula: 'Sum of revenue entries' },
   { key: 'refunds', name: 'Refunds & chargebacks', group: 'Profit & loss', fmt: 'usd', better: 'lower', def: 'Money handed back to clients.', formula: 'Sum of refund entries' },
   { key: 'revenue', name: 'Net revenue', abbr: 'Revenue', group: 'Profit & loss', fmt: 'usd', better: 'higher', simple: true, def: 'What we actually earned from clients after refunds: the "top line".', formula: 'Gross revenue − refunds' },
-  { key: 'cogs', name: 'Cost of sales', abbr: 'COGS', group: 'Profit & loss', fmt: 'usd', better: 'lower', def: 'Costs directly caused by doing and selling the work: freelancers, client hosting, payment fees, commissions.', formula: 'Cost of delivery + commissions' },
+  { key: 'cogs', name: 'Cost of sales', abbr: 'COGS', group: 'Profit & loss', fmt: 'usd', better: 'lower', def: 'Costs directly caused by getting paid, doing and selling the work: payment & merchant fees, freelancers, client hosting, commissions.', formula: 'Payment & merchant fees + cost of delivery + commissions' },
   { key: 'gross_profit', name: 'Gross profit', group: 'Profit & loss', fmt: 'usd', better: 'higher', simple: true, def: 'What is left from revenue after paying for the work itself, before running costs like salaries and rent.', formula: 'Net revenue − cost of sales' },
   { key: 'opex', name: 'Operating expenses', abbr: 'OPEX', group: 'Profit & loss', fmt: 'usd', better: 'lower', def: 'The cost of running the company: salaries, rent, marketing, software and other overheads.', formula: 'Salaries + rent + marketing + software + other expenses' },
   { key: 'ebitda', name: 'EBITDA', abbr: 'EBITDA', group: 'Profit & loss', fmt: 'usd', better: 'higher', def: 'Earnings Before Interest, Taxes, Depreciation and Amortisation: profit from day-to-day operations, the number buyers and investors compare companies on.', formula: 'Gross profit − operating expenses' },
@@ -447,7 +448,7 @@ export const METRICS: MetricDef[] = [
   { key: 'operating_margin', name: 'Operating margin', abbr: 'EBIT %', group: 'Margins', fmt: 'pct', better: 'higher', def: 'Of every $1 of revenue, how much is operating profit.', formula: 'EBIT ÷ net revenue', good: 'Agencies: 15–25% is strong' },
   { key: 'ebitda_margin', name: 'EBITDA margin', group: 'Margins', fmt: 'pct', better: 'higher', def: 'EBITDA as a share of revenue.', formula: 'EBITDA ÷ net revenue', good: 'Agencies: 15–30%' },
   { key: 'net_margin', name: 'Net profit margin', group: 'Margins', fmt: 'pct', better: 'higher', simple: true, def: 'Of every $1 of revenue, how much ends as real profit.', formula: 'Net profit ÷ net revenue', good: 'Agencies: 10–20% is good' },
-  { key: 'contribution_margin', name: 'Contribution margin', group: 'Margins', fmt: 'pct', better: 'higher', def: 'What each $1 of sales leaves to pay fixed costs, after costs that rise with sales (delivery, commission, marketing).', formula: '1 − (delivery + commission + marketing) ÷ revenue' },
+  { key: 'contribution_margin', name: 'Contribution margin', group: 'Margins', fmt: 'pct', better: 'higher', def: 'What each $1 of sales leaves to pay fixed costs, after costs that rise with sales (payment fees, delivery, commission, marketing).', formula: '1 − (payment fees + delivery + commission + marketing) ÷ revenue' },
   { key: 'cti', name: 'Cost-to-income ratio', abbr: 'CTI', group: 'Margins', fmt: 'pct', better: 'lower', simple: true, def: 'How many cents it costs to earn each $1 of income. Lower is more efficient.', formula: '(Cost of sales + OPEX) ÷ (revenue + other income)', good: 'Under 80% for an agency; under 60% is excellent' },
   { key: 'opex_ratio', name: 'Operating expense ratio', group: 'Margins', fmt: 'pct', better: 'lower', def: 'Running costs as a share of revenue.', formula: 'OPEX ÷ net revenue' },
   { key: 'payroll_ratio', name: 'Payroll ratio', group: 'Margins', fmt: 'pct', better: 'lower', def: 'Share of revenue spent on people (salaries + commissions).', formula: '(Salaries + commissions) ÷ net revenue', good: 'Agencies: 40–55%' },
@@ -546,7 +547,7 @@ export const money = (v: number | null | undefined) => fmtValue(v ?? 0, 'usd');
 export type PayCurrency = 'USD' | 'GBP';
 export type PayRoute = 'USD>GBP>PKR' | 'USD>PKR' | 'GBP>PKR';
 export interface PayDeduction {
-  id: string; name: string; kind: 'direct_cost' | 'tax' | 'expense'; category_id: number | null;
+  id: string; name: string; kind: 'fees' | 'direct_cost' | 'commission' | 'tax' | 'expense'; category_id: number | null;
   pct: number; fixed: number;
 }
 export interface PaymentDetails {
@@ -565,6 +566,11 @@ export interface PaymentResult {
   entries: { kind: Kind; category_id: number | null; label: string; amount: number; currency: 'USD' | 'PKR'; original_amount: number | null; fx: number | null; recurring?: boolean }[];
 }
 const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** The kind a payment deduction is filed under: its type's kind when it has one, else what was picked. */
+export function deductionKind(x: Pick<PayDeduction, 'kind' | 'category_id'>, cats: VCategory[]): Kind {
+  return (x.category_id != null ? cats.find((c) => c.id === x.category_id)?.kind : undefined) ?? x.kind;
+}
 
 export function computePayment(d: PaymentDetails, cats: VCategory[]): PaymentResult {
   const ref = Number(d.ref_usd_pkr) || 0;
@@ -622,7 +628,8 @@ export function computePayment(d: PaymentDetails, cats: VCategory[]): PaymentRes
     // A retainer's revenue line repeats monthly, so it counts toward MRR and ARR.
     { kind: 'revenue', category_id: d.revenue_category_id, label: (d.label || 'Client payment') + who, amount: grossUsd,
       currency: 'USD', original_amount: null, fx: null, recurring: !!d.recurring },
-    ...dedUsd.map((x) => ({ kind: x.kind as Kind, category_id: x.category_id, label: `${x.name}${who}`, amount: x.usd, currency: 'USD' as const, original_amount: null, fx: null })),
+    // A deduction's type (category) decides its kind, so an old saved form can't file a PayPal fee as delivery.
+    ...dedUsd.map((x) => ({ kind: deductionKind(x, cats), category_id: x.category_id, label: `${x.name}${who}`, amount: x.usd, currency: 'USD' as const, original_amount: null, fx: null })),
   ];
   if (fxCostUsd > 0) entries.push({ kind: 'expense', category_id: cat('expense', 'Currency conversion cost'), label: `Conversion cost${who}`, amount: fxCostUsd, currency: 'USD', original_amount: null, fx: null });
   if (fxCostUsd < 0) entries.push({ kind: 'other_income', category_id: cat('other_income', 'Currency gains'), label: `Conversion gain${who}`, amount: -fxCostUsd, currency: 'USD', original_amount: null, fx: null });

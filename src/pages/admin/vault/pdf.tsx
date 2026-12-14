@@ -171,7 +171,7 @@ function delta(now: number, before: number | null | undefined, higherIsBetter = 
   return { text: `${d >= 0 ? '+' : '-'}${f(Math.abs(d), 'pct')} vs previous`, good: higherIsBetter ? d >= 0 : d <= 0 };
 }
 const sumOf = (xs: VEntry[]) => xs.reduce((a, e) => a + Number(e.amount), 0);
-const COST_KINDS: Kind[] = ['direct_cost', 'commission', 'salary', 'rent', 'marketing', 'software', 'expense', 'depreciation', 'interest', 'tax'];
+const COST_KINDS: Kind[] = ['fees', 'direct_cost', 'commission', 'salary', 'rent', 'marketing', 'software', 'expense', 'depreciation', 'interest', 'tax'];
 const isInflow = (k: Kind) => k === 'revenue' || k === 'other_income' || k === 'capital_in';
 
 /** Trim leading empty months so a long "All time" or 12-month period doesn't start with blank rows. */
@@ -188,7 +188,7 @@ function InvestorDoc({ data, inv, month }: { data: VaultData; inv: VInvestor; mo
   const ytd = L.filter((x) => x.month.slice(0, 4) === month.slice(0, 4));
   const total = (pick: (x: InvestorMonth) => number) => ytd.reduce((a, x) => a + pick(x), 0);
   const k = r?.kinds; const p = r?.pnl;
-  const other = k ? k.direct_cost + k.marketing + k.software + k.expense + k.depreciation + k.interest : 0;
+  const other = k ? k.fees + k.direct_cost + k.marketing + k.software + k.expense + k.depreciation + k.interest : 0;
   return (
     <Document title={`${inv.name} - ${monthLabel(month, true)} investor statement`} author={company}>
       <Page size="A4" style={s.page}>
@@ -343,6 +343,7 @@ function OverallDoc({ data, months, team, detail }: { data: VaultData; months: s
             <KindLine kind="revenue" label="Revenue" cost={false} />
             {k.refund ? <KindLine kind="refund" label="Less refunds" /> : null}
             <Line l="Net revenue" v={f(p.revenue)} strong />
+            <KindLine kind="fees" label="Payment & merchant fees" />
             <KindLine kind="direct_cost" label="Cost of delivery" />
             <KindLine kind="commission" label="Commissions" />
             <Line l="Gross profit" v={f(p.grossProfit)} strong />

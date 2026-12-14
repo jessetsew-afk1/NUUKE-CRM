@@ -30,11 +30,11 @@ export function Overview() {
   }, [end, data]);
   const empty = !data.entries.length;
 
-  const spend: Kind[] = ['direct_cost', 'commission', 'salary', 'rent', 'marketing', 'software', 'expense', 'depreciation', 'interest', 'tax'];
+  const spend: Kind[] = ['fees', 'direct_cost', 'commission', 'salary', 'rent', 'marketing', 'software', 'expense', 'depreciation', 'interest', 'tax'];
   const p = r.pnl;
   const sentences = [
     `In ${periodLabel(months)} the company brought in ${show(p.revenue)} and spent ${show(m.total_costs)}, so it ${p.netProfit >= 0 ? 'made' : 'lost'} ${show(Math.abs(p.netProfit))}.`,
-    m.gross_margin != null ? `Of every $1 earned, ${Math.round((1 - (m.gross_margin ?? 0)) * 100)} cents went straight into doing and selling the work, and ${Math.round((m.net_margin ?? 0) * 100)} cents ended as profit.` : null,
+    m.gross_margin != null ? `Of every $1 earned, ${Math.round((1 - (m.gross_margin ?? 0)) * 100)} cents went on payment fees and doing and selling the work, and ${Math.round((m.net_margin ?? 0) * 100)} cents ended as profit.` : null,
     m.cti != null ? `It cost ${Math.round((m.cti ?? 0) * 100)} cents to earn each $1 (cost-to-income).` : null,
     m.cac != null ? `Each new client cost about ${show(m.cac)} to win${m.ltv != null ? ` and is worth about ${show(m.ltv)} in profit over their time with us` : ''}.` : null,
     r.investorShares ? `Investors earned ${show(r.investorShares)} from their teams; the company kept ${show(m.retained_profit)}.` : null,

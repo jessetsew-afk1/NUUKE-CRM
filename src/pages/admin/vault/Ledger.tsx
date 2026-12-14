@@ -308,7 +308,7 @@ export function CrmPull({ month, investorId }: { month: string; investorId: numb
                 {[
                   ['Payments received (PayPal links)', crm.payments_usd, `${crm.payments_count} paid`, () => add('revenue', crm.payments_usd, 'Payments received (CRM)'), 'Payments received (CRM)'],
                   ['Won deals value', crm.deals_won_usd, `${crm.deals_won} deals`, () => add('revenue', crm.deals_won_usd, 'Won deals (CRM)'), 'Won deals (CRM)'],
-                  ['PayPal fees', crm.paypal_fees_usd, 'cost of delivery', () => add('direct_cost', crm.paypal_fees_usd, 'PayPal fees (CRM)', 'Payment processing fees (PayPal)'), 'PayPal fees (CRM)'],
+                  ['PayPal fees', crm.paypal_fees_usd, 'payment fees', () => add('fees', crm.paypal_fees_usd, 'PayPal fees (CRM)', 'Payment processing fees (PayPal)'), 'PayPal fees (CRM)'],
                   ['Refunds', crm.refunds_usd, '', () => add('refund', crm.refunds_usd, 'Refunds (CRM)', 'Client refunds'), 'Refunds (CRM)'],
                   ['Commissions on paid links', crm.commission_usd, '', () => add('commission', crm.commission_usd, 'Commissions (CRM)', 'Closer commission'), 'Commissions (CRM)'],
                   ['Base salaries on file', crm.salaries_pkr / rate, `Rs ${Math.round(crm.salaries_pkr).toLocaleString()} @ ${rate}`, () => add('salary', crm.salaries_pkr / rate, 'Salaries on file (CRM)', undefined, crm.salaries_pkr), 'Salaries on file (CRM)'],
