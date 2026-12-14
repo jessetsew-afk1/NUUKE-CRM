@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown, Landmark, Plus, Trash2, X } from 'lucide-react';
 import { useVaultMutations } from '@/data/vault';
-import { computePayment, fmtValue, type PayDeduction, type PaymentDetails, type PayRoute, type VPayment } from '@/lib/finance';
+import { computePayment, deductionKind, fmtValue, type PayDeduction, type PaymentDetails, type PayRoute, type VPayment } from '@/lib/finance';
 import { Button, Input, Picker, Sheet, Switch, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { monthOptions, thisMonth, useV } from './parts';
@@ -13,6 +13,9 @@ const LAST = 'nuuke.vault.lastPayment';
 type Last = Pick<PaymentDetails, 'route' | 'usd_gbp' | 'gbp_pkr' | 'usd_pkr' | 'bank_fee_pkr' | 'deductions'>;
 const readLast = (): Partial<Last> => { try { return JSON.parse(localStorage.getItem(LAST) ?? '{}'); } catch { return {}; } };
 const uid = () => Math.random().toString(36).slice(2, 9);
+/** What can be taken off a payment before it lands, in the order the type picker lists them. */
+const DED_KINDS: PayDeduction['kind'][] = ['fees', 'direct_cost', 'commission', 'tax', 'expense'];
+const DED_LABEL: Record<PayDeduction['kind'], string> = { fees: 'Fee', direct_cost: 'Delivery cost', commission: 'Commission', tax: 'Tax', expense: 'Expense' };
 
 export interface PaymentDraft { payment?: VPayment; month?: string; investor_id?: number | null }
 
@@ -27,7 +30,8 @@ export function PaymentEditor({ draft, onClose }: { draft: PaymentDraft | null; 
   const { savePayment, remove } = useVaultMutations();
   const toast = useToast();
   const ref = Number(data.settings.pkr_rate) || 280;
-  const feeCats = data.categories.filter((c) => (c.kind === 'direct_cost' || c.kind === 'tax' || c.kind === 'expense') && !c.archived);
+  const feeCats = data.categories.filter((c) => (DED_KINDS as string[]).includes(c.kind) && !c.archived)
+    .sort((a, b) => DED_KINDS.indexOf(a.kind as PayDeduction['kind']) - DED_KINDS.indexOf(b.kind as PayDeduction['kind']));
   const catId = (kind: string, name: string) => data.categories.find((c) => c.kind === kind && c.name === name)?.id ?? null;
 
   const [d, setD] = useState<PaymentDetails | null>(null);
@@ -40,13 +44,15 @@ export function PaymentEditor({ draft, onClose }: { draft: PaymentDraft | null; 
     const p = draft.payment;
     setMonth(p?.month ?? draft.month ?? thisMonth());
     setInv(p ? p.investor_id : draft.investor_id ?? null);
-    if (p) { setD({ ...p.details, received_pkr: p.details.received_pkr ?? null }); return; }
+    // A deduction's type decides its kind (so older saves that filed fees as delivery show the right type).
+    const fix = (xs: PayDeduction[]) => xs.map((x) => ({ ...x, kind: deductionKind(x, data.categories) as PayDeduction['kind'] }));
+    if (p) { setD({ ...p.details, deductions: fix(p.details.deductions), received_pkr: p.details.received_pkr ?? null }); return; }
     const last = readLast();
     setD({
       client: '', label: '', revenue_category_id: catId('revenue', 'Website projects'), currency: 'USD', gross: 0,
-      deductions: (last.deductions?.length ? last.deductions.map((x) => ({ ...x, id: uid() })) : [
-        { id: uid(), name: 'PayPal fee', kind: 'direct_cost', category_id: catId('direct_cost', 'Payment processing fees (PayPal)'), pct: 0, fixed: 0 },
-        { id: uid(), name: 'Merchant fee', kind: 'direct_cost', category_id: catId('direct_cost', 'Merchant & gateway fees'), pct: 0, fixed: 0 },
+      deductions: (last.deductions?.length ? fix(last.deductions).map((x) => ({ ...x, id: uid() })) : [
+        { id: uid(), name: 'PayPal fee', kind: 'fees', category_id: catId('fees', 'Payment processing fees (PayPal)'), pct: 0, fixed: 0 },
+        { id: uid(), name: 'Merchant fee', kind: 'fees', category_id: catId('fees', 'Merchant & gateway fees'), pct: 0, fixed: 0 },
         { id: uid(), name: 'Tax', kind: 'tax', category_id: catId('tax', 'Withholding tax'), pct: 0, fixed: 0 },
       ]) as PayDeduction[],
       route: last.route ?? 'USD>GBP>PKR', usd_gbp: last.usd_gbp ?? 0, gbp_pkr: last.gbp_pkr ?? 0, usd_pkr: last.usd_pkr ?? 0,
@@ -130,14 +136,14 @@ export function PaymentEditor({ draft, onClose }: { draft: PaymentDraft | null; 
                   <button type="button" aria-label="Remove" onClick={() => set('deductions', d.deductions.filter((y) => y.id !== x.id))} className="text-3 grid size-9 place-items-center rounded-xl hover:text-bad sm:order-last"><X className="size-4" /></button>
                   <Picker className="col-span-2 sm:col-span-1" value={x.category_id ? `${x.kind}:${x.category_id}` : `${x.kind}:`} onChange={(v) => { const [k, id] = v.split(':'); setDed(x.id, { kind: k as PayDeduction['kind'], category_id: id ? Number(id) : null }); }}
                     options={[
-                      { value: 'direct_cost:', label: 'Fee (no type)' }, { value: 'tax:', label: 'Tax (no type)' }, { value: 'expense:', label: 'Expense (no type)' },
-                      ...feeCats.map((c) => ({ value: `${c.kind}:${c.id}`, label: `${c.kind === 'tax' ? 'Tax' : c.kind === 'expense' ? 'Expense' : 'Fee'} · ${c.name}` })),
+                      ...DED_KINDS.map((k) => ({ value: `${k}:`, label: `${DED_LABEL[k]} (no type)` })),
+                      ...feeCats.map((c) => ({ value: `${c.kind}:${c.id}`, label: `${DED_LABEL[c.kind as PayDeduction['kind']]} · ${c.name}` })),
                     ]} />
                   <MiniNum value={x.pct} suffix="%" onChange={(v) => setDed(x.id, { pct: v })} />
                   <MiniNum value={x.fixed} prefix={sym} onChange={(v) => setDed(x.id, { fixed: v })} />
                 </div>
               ))}
-              <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} onClick={() => set('deductions', [...d.deductions, { id: uid(), name: '', kind: 'direct_cost', category_id: null, pct: 0, fixed: 0 }])}>Add a fee or tax</Button>
+              <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} onClick={() => set('deductions', [...d.deductions, { id: uid(), name: '', kind: 'fees', category_id: null, pct: 0, fixed: 0 }])}>Add a fee or tax</Button>
             </div>
           </Section>
 

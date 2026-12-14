@@ -318,7 +318,8 @@ export function useReport(scope: 'company' | number, monthsOverride?: string[]):
 export function Waterfall({ p, kinds }: { p: PnL; kinds: Record<string, number> }) {
   const steps: { label: string; value: number; color: string; total?: boolean }[] = [
     { label: 'Revenue', value: p.revenue, color: '#30C46C', total: true },
-    { label: 'Delivery & commissions', value: -p.costOfSales, color: '#FF9F43' },
+    { label: 'Payment fees', value: -kinds.fees, color: '#FFC048' },
+    { label: 'Delivery & commissions', value: -(kinds.direct_cost + kinds.commission), color: '#FF9F43' },
     { label: 'Salaries', value: -kinds.salary, color: '#7C5CFF' },
     { label: 'Rent & office', value: -kinds.rent, color: '#54A0FF' },
     { label: 'Marketing', value: -kinds.marketing, color: '#00C2D1' },

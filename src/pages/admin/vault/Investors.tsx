@@ -272,7 +272,7 @@ function MonthCard({ inv, row }: { inv: VInvestor; row: InvestorMonth | undefine
     ['Commissions paid', show(k.commission), 'Commission paid to the team\'s closers, setters and referrers.'],
     ['Salaries', show(k.salary), 'Fixed pay for the team.'],
     ['Rent & office', show(k.rent), 'The team\'s share of rent, electricity and internet.'],
-    ['Other expenses', show(k.direct_cost + k.marketing + k.software + k.expense), 'Delivery costs, leads & ads, tools and other running costs.'],
+    ['Other expenses', show(k.fees + k.direct_cost + k.marketing + k.software + k.expense), 'Payment fees, delivery costs, leads & ads, tools and other running costs.'],
     ['Taxes', show(k.tax), 'Taxes recorded against the team.'],
     ['Net profit', show(p.netProfit), 'What the team made after every cost and tax.'],
   ];
@@ -332,7 +332,7 @@ function Statement({ inv, rows }: { inv: VInvestor; rows: InvestorMonth[] }) {
                 <tr key={r.month} className="tabular border-t border-[color:var(--hairline,rgba(127,127,127,.15))] text-right">
                   <td className="whitespace-nowrap px-5 py-2 text-left font-semibold">{monthLabel(r.month)}</td>
                   <td>{show(r.pnl.revenue)}</td><td>{show(r.pnl.grossProfit)}</td><td>{show(r.kinds.commission)}</td><td>{show(r.kinds.salary)}</td>
-                  <td>{show(r.kinds.rent)}</td><td>{show(r.kinds.direct_cost + r.kinds.marketing + r.kinds.software + r.kinds.expense + r.kinds.depreciation + r.kinds.interest)}</td>
+                  <td>{show(r.kinds.rent)}</td><td>{show(r.kinds.fees + r.kinds.direct_cost + r.kinds.marketing + r.kinds.software + r.kinds.expense + r.kinds.depreciation + r.kinds.interest)}</td>
                   <td>{show(r.kinds.tax)}</td><td className={clsx('font-bold', r.pnl.netProfit < 0 && 'text-bad')}>{show(r.pnl.netProfit)}</td>
                   <td>{r.agents ?? '—'}</td><td>{r.clientsClosed ?? '—'}</td>
                   <td className="font-bold text-iris">{show(r.share)}</td><td>{show(r.paid)}</td><td className="font-bold">{show(r.owedToDate)}</td>
