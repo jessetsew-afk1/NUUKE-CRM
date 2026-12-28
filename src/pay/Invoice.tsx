@@ -8,7 +8,7 @@ import { BRANDS, money, type PublicLink } from '@/payments/brands';
 import './pay.css';
 
 export const FONTS_HREF =
-  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Montserrat:wght@700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&display=swap';
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Montserrat:wght@700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap';
 
 /** The brand fonts, added once wherever an invoice is shown. */
 export function useBrandFonts() {
@@ -64,12 +64,12 @@ export function Backdrop() {
 }
 
 export function BrandLogo({ brand }: { brand: PublicLink['brand'] }) {
-  const onDark = brand === 'nuuke';
+  const b = BRANDS[brand];
   return (
     <div className="pay-logo">
-      <img className="screen-only" src={onDark ? '/brand/nuuke-white.png' : '/brand/nuuke-black.png'} alt={BRANDS[brand].name} />
-      <img className="print-only" src="/brand/nuuke-black.png" alt="" />
-      {brand === 'marketing' && <span className="pay-logo-tag">MARKETING</span>}
+      <img className="screen-only" src={b.look.logo} alt={b.name} />
+      <img className="print-only" src={b.look.logoOnPaper} alt="" />
+      {b.look.tag && <span className="pay-logo-tag">{b.look.tag}</span>}
     </div>
   );
 }
