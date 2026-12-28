@@ -162,11 +162,12 @@ agent for every person who signs in.
     - Won and lost deals, past meetings and every call they made stay in their name, so pay, stats and the leaderboard don't change. Everyone who gets work is told.
 
 **Payment links** (salespeople, project managers who lead a project, and admins: **Payments** in the menu)
-- **New payment link:** pick NUUKE or NUUKE.MARKETING, type the client, what it's for, the lines, a discount and the tax (any name and %), in USD or GBP. A live preview shows exactly what the client will see.
-- **Share it:** copy the link, or email it from billing@nuuke.us / billing@nuuke.marketing. The client pays by PayPal, card or Venmo with no PayPal account needed, and the same link becomes an animated receipt they can save as a PDF. They also get the receipt by email.
+- **New payment link:** pick NUUKE, NUUKE.MARKETING or Story&House, type the client, what it's for, the lines, a discount and the tax (any name and %), in USD or GBP. A live preview shows exactly what the client will see.
+- **Share it:** copy the link, or email it from billing@nuuke.us / billing@nuuke.marketing / billing@storyandhouse.us. The client pays by PayPal, card or Venmo with no PayPal account needed, and the same link becomes an animated receipt they can save as a PDF. They also get the receipt by email.
 - **Follow it:** waiting → paid live on the page; refunds and disputes come in from PayPal by themselves. Links never expire; every 10 days a link stays unpaid, its maker is asked to keep it open or close it.
 - **Commission:** a paid link becomes a won deal for its maker, worth the amount before tax in USD (GBP at the rate in Settings). Admins can give the credit to someone else, change the amount or switch it off. Test (sandbox) payments never count.
-- Setup (PayPal app, Netlify keys, pay.nuuke.us / pay.nuuke.marketing, email) is in **Putting it online → Payments** below.
+- Each company has its own look on the client's page, receipt and emails, and its own invoice numbers: NK-, NM- and SH-<year>-0001. One PayPal account takes the money for all three.
+- Setup (PayPal app, Netlify keys, pay.nuuke.us / pay.nuuke.marketing / pay.storyandhouse.us, email) is in **Putting it online → Payments** below.
 
 **Appointment setters** (role "Appointment setter": Outreach only, built for a phone)
 - **Today:** what's due, in order: tomorrow's call reminders, rebooks, people who said yes, follow-ups due, then the next prospect, with a ring for the day's target (10, then 25, 50 and 100 a day by week).
@@ -284,7 +285,7 @@ to start. Free projects pause after a week with no visits, so move to Pro ($25/m
 | `PAYPAL_SANDBOX_WEBHOOK_ID` / `PAYPAL_LIVE_WEBHOOK_ID` | the webhook for `https://nuuke.space/.netlify/functions/paypal-webhook` (all events) |
 | `RESEND_API_KEY` | Resend key, to email invoices and receipts from the company addresses |
 
-The client's page is `pay.html` (`/pay/<code>`). Add `pay.nuuke.us` and `pay.nuuke.marketing` as domains on this site,
+The client's page is `pay.html` (`/pay/<code>`). Add `pay.nuuke.us`, `pay.nuuke.marketing` and `pay.storyandhouse.us` as domains on this site,
 then set `PAY_HOSTS_READY` in `src/payments/brands.ts` so new links use them.
 
 **File storage.** Wireframes, designs and documents live in Supabase Storage, in a private
@@ -314,6 +315,7 @@ For example:
 - `20261030000100_team_day.sql` makes the Team page's days run 10pm to 10pm Eastern.
 - `20261103000100_text_followups.sql` adds 2nd and 3rd follow-up texts, the follow-up sheet upload, and counts follow-ups on the Team page.
 - `20261104000100_text_ai_replies.sql` adds each prospect's text conversation and the reply assistant's playbook.
+- `20261228000100_story_house_payment_links.sql` adds Story&House as a third company for payment links (SH- invoice numbers).
 
 ---
 

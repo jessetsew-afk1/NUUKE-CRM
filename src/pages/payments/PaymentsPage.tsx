@@ -3,7 +3,7 @@
  * from the company's own address), and follow it to paid. Admins see every link
  * and decide who each paid link counts towards for commission.
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
@@ -20,7 +20,7 @@ import {
 } from '@/data/payments';
 import { day, dateTime, usd } from '@/lib/format';
 import { rpc } from '@/lib/supabase';
-import { BRANDS, money, payUrl, totals, type BrandKey, type Currency, type PayItem, type PublicLink } from '@/payments/brands';
+import { BRAND_KEYS, BRANDS, money, payUrl, totals, type BrandKey, type Currency, type PayItem, type PublicLink } from '@/payments/brands';
 import { InvoiceSheet, ReceiptSheet, useBrandFonts } from '@/pay/Invoice';
 import {
   Button, Chip, Empty, IconButton, Input, PageHeader, Panel, Picker, Pill, Segmented, Sheet, Skeleton, Stat, Switch, Textarea,
@@ -116,8 +116,9 @@ export default function PaymentsPage() {
           options={[{ value: 'all', label: 'All' }, { value: 'open', label: 'Waiting' }, { value: 'paid', label: 'Paid' }, { value: 'closed', label: 'Closed' }]}
         />
         {admin && <Segmented value={who} onChange={setWho} options={[{ value: 'all', label: 'Everyone' }, { value: 'mine', label: 'Mine' }]} />}
-        <Chip active={brand === 'nuuke'} onClick={() => setBrand(brand === 'nuuke' ? 'all' : 'nuuke')} dot="#ff2e88">NUUKE</Chip>
-        <Chip active={brand === 'marketing'} onClick={() => setBrand(brand === 'marketing' ? 'all' : 'marketing')} dot="#d64532">NUUKE.MARKETING</Chip>
+        {BRAND_KEYS.map((k) => (
+          <Chip key={k} active={brand === k} onClick={() => setBrand(brand === k ? 'all' : k)} dot={BRANDS[k].look.dot}>{BRANDS[k].name}</Chip>
+        ))}
         <div className="ml-auto w-full sm:w-72">
           <Input placeholder="Search client, invoice, purpose…" value={q} onChange={(e) => setQ(e.target.value)} leading={<Search className="size-4" />} />
         </div>
@@ -193,12 +194,32 @@ function Notice({ tone, children }: { tone: 'warn' | 'info' | 'neutral'; childre
   );
 }
 
+/** How each brand's tile and picker card look in the CRM. */
+const TILE: Record<BrandKey, { colors: string; ring: string; style?: CSSProperties; card: CSSProperties; mark: ReactNode }> = {
+  nuuke: {
+    colors: 'bg-[#050506] text-white', ring: 'ring-1 ring-white/10',
+    style: { backgroundImage: 'radial-gradient(circle at 20% 10%, rgba(255,46,136,.55), transparent 60%), radial-gradient(circle at 90% 90%, rgba(139,92,255,.6), transparent 60%)' },
+    card: { backgroundImage: 'radial-gradient(circle at 0% 0%, rgba(255,46,136,.35), transparent 55%), radial-gradient(circle at 100% 100%, rgba(139,92,255,.45), transparent 55%)' },
+    mark: 'N',
+  },
+  marketing: {
+    colors: 'bg-[#f3efe8] text-[#111]', ring: 'ring-1 ring-black/10',
+    card: { backgroundImage: 'radial-gradient(circle at 100% 0%, #efdedb, transparent 60%)' },
+    mark: <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>M</span>,
+  },
+  storyhouse: {
+    colors: 'bg-[#14110e] text-[#c9a45c]', ring: 'ring-1 ring-[#c9a45c]/30',
+    style: { backgroundImage: 'radial-gradient(circle at 80% 0%, rgba(201,164,92,.28), transparent 60%)' },
+    card: { backgroundImage: 'radial-gradient(circle at 100% 0%, rgba(201,164,92,.35), transparent 55%), radial-gradient(circle at 0% 100%, rgba(107,31,31,.55), transparent 60%)' },
+    mark: <span style={{ fontFamily: "'Cormorant Garamond', Georgia, serif", fontStyle: 'italic', fontWeight: 500, fontSize: '1.45em', lineHeight: 1 }}>&amp;</span>,
+  },
+};
+
 function BrandTile({ brand, className }: { brand: string; className?: string }) {
+  const t = TILE[(brand in TILE ? brand : 'nuuke') as BrandKey];
   return (
-    <span className={clsx('grid size-10 shrink-0 place-items-center rounded-[13px] text-[13px] font-black',
-      brand === 'nuuke' ? 'bg-[#050506] text-white ring-1 ring-white/10' : 'bg-[#f3efe8] text-[#111] ring-1 ring-black/10', className)}
-      style={brand === 'nuuke' ? { backgroundImage: 'radial-gradient(circle at 20% 10%, rgba(255,46,136,.55), transparent 60%), radial-gradient(circle at 90% 90%, rgba(139,92,255,.6), transparent 60%)' } : undefined}>
-      {brand === 'nuuke' ? 'N' : <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>M</span>}
+    <span className={clsx('grid size-10 shrink-0 place-items-center rounded-[13px] text-[13px] font-black', t.colors, t.ring, className)} style={t.style}>
+      {t.mark}
     </span>
   );
 }
@@ -327,7 +348,7 @@ function NewLinkSheet({ draft, setDraft, emailReady, onCreated }: {
               : d.client_email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.client_email.trim()) ? 'Check the client\'s email' : null;
 
   const preview: PublicLink = {
-    code: 'preview', brand: d.brand, number: `${d.brand === 'marketing' ? 'NM' : 'NK'}-${new Date().getFullYear()}-····`, status: 'open', mode: null,
+    code: 'preview', brand: d.brand, number: `${BRANDS[d.brand].prefix}-${new Date().getFullYear()}-····`, status: 'open', mode: null,
     client_name: d.client_name || 'Client name', client_company: d.client_company || null, client_email: d.client_email || null,
     purpose: d.purpose || 'What the payment is for', items: itemsOf(d).map((i) => ({ ...i, description: i.description || 'Line description' })),
     currency: d.currency, discount: t.discount, tax_label: d.tax_label || 'Tax', tax_rate: Number(d.tax_rate) || 0,
@@ -380,20 +401,20 @@ function NewLinkSheet({ draft, setDraft, emailReady, onCreated }: {
           <div className="grid content-start gap-5">
             <div>
               <div className="label mb-2">Invoice from</div>
-              <div className="grid grid-cols-2 gap-3">
-                {(['nuuke', 'marketing'] as BrandKey[]).map((b) => (
+              <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-3">
+                {BRAND_KEYS.map((b) => (
                   <motion.button
                     key={b}
                     type="button"
                     whileTap={{ scale: 0.97 }}
                     onClick={() => set('brand', b)}
-                    className={clsx('relative flex h-[86px] flex-col justify-between overflow-hidden rounded-2xl p-3.5 text-left ring-2 transition-shadow',
-                      b === 'nuuke' ? 'bg-[#050506] text-white' : 'bg-[#f3efe8] text-[#111]',
+                    className={clsx('relative flex h-[72px] flex-col justify-between overflow-hidden rounded-2xl p-3.5 text-left ring-2 transition-shadow min-[460px]:h-[86px]',
+                      TILE[b].colors,
                       d.brand === b ? 'ring-iris shadow-[0_10px_30px_-12px_rgba(124,92,255,.8)]' : 'ring-transparent opacity-80 hover:opacity-100')}
-                    style={b === 'nuuke' ? { backgroundImage: 'radial-gradient(circle at 0% 0%, rgba(255,46,136,.35), transparent 55%), radial-gradient(circle at 100% 100%, rgba(139,92,255,.45), transparent 55%)' } : { backgroundImage: 'radial-gradient(circle at 100% 0%, #efdedb, transparent 60%)' }}
+                    style={TILE[b].card}
                   >
-                    <img src={b === 'nuuke' ? '/brand/nuuke-white.png' : '/brand/nuuke-black.png'} alt="" className="h-[18px] w-auto self-start" />
-                    <span className="text-[12px] font-bold tracking-[0.14em]">{BRANDS[b].name}</span>
+                    <img src={BRANDS[b].look.logo} alt="" className="h-[18px] w-auto max-w-full self-start object-contain object-left" />
+                    <span className="truncate text-[11px] font-bold uppercase tracking-[0.12em]">{BRANDS[b].name}</span>
                     {d.brand === b && <span className="absolute right-3 top-3 grid size-6 place-items-center rounded-full bg-iris text-white"><Check className="size-3.5" /></span>}
                   </motion.button>
                 ))}

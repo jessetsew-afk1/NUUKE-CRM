@@ -45,18 +45,23 @@ const LOOK: Record<BrandKey, Look> = {
     button: '#111111', buttonInk: '#ffffff', logo: `${CRM_ORIGIN}/brand/nuuke-black.png`,
     font: "'Inter Tight',Inter,'Helvetica Neue',Arial,sans-serif", display: "'Playfair Display',Georgia,serif",
   },
+  storyhouse: {
+    bg: '#14110e', card: '#1e1a15', ink: '#f3ecdf', soft: '#a69d8d', line: '#332c24', accent: '#c9a45c',
+    button: 'linear-gradient(90deg,#c9a45c,#f1dda6)', buttonInk: '#14110e', logo: `${CRM_ORIGIN}/brand/storyhouse-light.png`,
+    font: "Inter,'Helvetica Neue',Arial,sans-serif", display: "'Cormorant Garamond','EB Garamond',Georgia,serif",
+  },
 };
 
 function shell(brand: BrandKey, preheader: string, inner: string) {
   const b = BRANDS[brand];
   const L = LOOK[brand];
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="${brand === 'nuuke' ? 'dark' : 'light'}"></head>
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="${b.look.dark ? 'dark' : 'light'}"></head>
 <body style="margin:0;padding:0;background:${L.bg};font-family:${L.font};color:${L.ink};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${L.bg};padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="padding:0 8px 22px"><img src="${L.logo}" alt="${esc(b.name)}" height="28" style="height:28px;width:auto;display:block;border:0">${
-    brand === 'marketing' ? `<div style="font-size:11px;letter-spacing:.24em;color:${L.soft};margin-top:6px">MARKETING</div>` : ''}</td></tr>
+    b.look.tag ? `<div style="font-size:11px;letter-spacing:.24em;color:${L.soft};margin-top:6px">${esc(b.look.tag)}</div>` : ''}</td></tr>
 <tr><td style="background:${L.card};border:1px solid ${L.line};border-radius:20px;padding:32px 28px">${inner}</td></tr>
 <tr><td style="padding:22px 8px;font-size:12px;line-height:1.6;color:${L.soft}">${esc(b.name)} · ${b.address.map(esc).join(', ')}<br>
 Questions? Just reply to this email.</td></tr>
@@ -107,7 +112,7 @@ export function receiptEmail(l: EmailLink) {
   const L = LOOK[l.brand];
   const url = payUrl(l.brand, l.code);
   const paid = l.paid_amount ?? l.total;
-  const inner = `<div style="display:inline-block;padding:6px 12px;border-radius:999px;background:${l.brand === 'nuuke' ? 'rgba(52,211,153,.14)' : '#e7f4ec'};color:${l.brand === 'nuuke' ? '#34d399' : '#1f7a4a'};font-size:12px;font-weight:700;letter-spacing:.08em">✓ PAID${l.mode === 'sandbox' ? ' · TEST' : ''}</div>
+  const inner = `<div style="display:inline-block;padding:6px 12px;border-radius:999px;background:${b.look.dark ? 'rgba(52,211,153,.14)' : '#e7f4ec'};color:${b.look.dark ? '#34d399' : '#1f7a4a'};font-size:12px;font-weight:700;letter-spacing:.08em">✓ PAID${l.mode === 'sandbox' ? ' · TEST' : ''}</div>
 <div style="font-family:${L.display};font-size:36px;font-weight:800;margin:14px 0 4px;color:${L.ink}">${money(l.currency, paid)}</div>
 <div style="font-size:14px;color:${L.soft}">Receipt for ${esc(l.number)}${l.paid_at ? ` · ${longDate(l.paid_at)}` : ''}</div>
 <p style="font-size:15px;line-height:1.6;margin:22px 0 0">Thank you, ${esc(firstName(l.client_name))}. We've received your payment for <b>${esc(l.purpose)}</b>.</p>

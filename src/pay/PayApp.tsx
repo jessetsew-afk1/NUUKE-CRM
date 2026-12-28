@@ -1,12 +1,13 @@
 /**
- * The client's payment page: pay.nuuke.us/<code>, pay.nuuke.marketing/<code> or
+ * The client's payment page: pay.nuuke.us/<code>, pay.nuuke.marketing/<code>,
+ * pay.storyandhouse.us/<code> or
  * nuuke.space/pay/<code>. No login. Shows the invoice with PayPal's buttons, then
  * turns into the receipt the moment the payment goes through.
  */
 import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BRANDS, type PublicLink } from '@/payments/brands';
+import { BRANDS, brandForHost, type PublicLink } from '@/payments/brands';
 import { Backdrop, InvoiceSheet, ReceiptSheet, rise, sheetIn, useBrandFonts } from './Invoice';
 
 /** The link's code from whichever address the client opened. */
@@ -60,7 +61,7 @@ function loadPayPal(clientId: string, currency: string) {
 }
 
 function burst(brand: PublicLink['brand']) {
-  const colors = brand === 'nuuke' ? ['#ff2e88', '#8b5cff', '#ffffff', '#34d399'] : ['#d64532', '#111111', '#efdedb', '#1f7a4a'];
+  const colors = BRANDS[brand].look.confetti;
   const shot = (x: number, angle: number) =>
     confetti({ particleCount: 70, spread: 70, startVelocity: 48, angle, origin: { x, y: 0.7 }, colors, ticks: 220, scalar: 0.95, disableForReducedMotion: true });
   shot(0.15, 60);
@@ -113,8 +114,8 @@ export function PayApp() {
     if (!link) return;
     const b = BRANDS[link.brand];
     document.title = link.status === 'paid' ? `Receipt ${link.number} · ${b.name}` : `Invoice ${link.number} · ${b.name}`;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', link.brand === 'nuuke' ? '#050506' : '#f3efe8');
-    document.body.style.background = link.brand === 'nuuke' ? '#050506' : '#f3efe8';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', b.look.bg);
+    document.body.style.background = b.look.bg;
   }, [link]);
 
   const onPaid = useCallback(async () => {
@@ -128,7 +129,7 @@ export function PayApp() {
 
   if (view === 'loading') return <div className="pay-boot" />;
 
-  const brand = link?.brand ?? (window.location.hostname.includes('marketing') ? 'marketing' : 'nuuke');
+  const brand = link?.brand ?? brandForHost(window.location.hostname);
   const b = BRANDS[brand];
   const showTest = (link?.status === 'paid' || link?.status === 'refunded') ? link.mode === 'sandbox' : mode === 'sandbox';
 
@@ -189,7 +190,7 @@ function Message({ title, body, spin, brand }: { title: string; body: string; sp
   return (
     <motion.article className="pay-sheet" variants={sheetIn} initial="hidden" animate="show" exit={{ opacity: 0 }}>
       <motion.div className="pay-head" variants={rise}>
-        <div className="pay-logo"><img src={brand === 'nuuke' ? '/brand/nuuke-white.png' : '/brand/nuuke-black.png'} alt={BRANDS[brand].name} /></div>
+        <div className="pay-logo"><img src={BRANDS[brand].look.logo} alt={BRANDS[brand].name} /></div>
       </motion.div>
       <motion.div className="pay-state" variants={rise}>
         {spin && <div className="pay-spin" />}
@@ -217,7 +218,7 @@ function PayBox({ link, onPaid }: { link: PublicLink; onPaid: () => Promise<void
         const paypal = await loadPayPal(cfg.clientId, link.currency);
         if (cancelled || !holder.current) return;
         buttons = paypal.Buttons({
-          style: { layout: 'vertical', shape: 'pill', color: link.brand === 'nuuke' ? 'white' : 'black', height: 48, label: 'pay', tagline: false },
+          style: { layout: 'vertical', shape: 'pill', color: BRANDS[link.brand].look.paypalButton, height: 48, label: 'pay', tagline: false },
           createOrder: async () => {
             setMsg(null);
             const out = await payFn<{ id: string }>({ action: 'create', code: link.code });
