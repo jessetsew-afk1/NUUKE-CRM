@@ -59,6 +59,8 @@ interface Ledge {
   /** The corner radius asked for, and the one in use (never more than half the element). */
   el: Element; want: number; radius: number; depth: number;
   left: number; top: number; width: number; visible: boolean;
+  /** Whether something is drawn over it, and the frame that was last checked. */
+  under: boolean; checkedAt: number;
   /** Snow depth per column, and the depth it slowly grows back to. */
   h: Float32Array; rest: Float32Array; col: number;
 }
@@ -95,7 +97,7 @@ export function startSnow(options: SnowOptions = {}): Snow {
   const bctx = back.getContext('2d')!;
   const fctx = front.getContext('2d')!;
 
-  let W = 0, H = 0, dpr = 1;
+  let W = 0, H = 0, dpr = 1, frameNo = 0;
   const flakes: Flake[] = [];
   const ledges: Ledge[] = [];
   const balls: Ball[] = [];
@@ -120,8 +122,10 @@ export function startSnow(options: SnowOptions = {}): Snow {
   /* --- ledges */
   const measure = (l: Ledge) => {
     const rect = l.el.getBoundingClientRect();
-    const el = l.el as HTMLElement & { checkVisibility?: () => boolean };
-    l.visible = rect.width > 40 && rect.height > 0 && rect.bottom > 0 && rect.top < H && (el.checkVisibility ? el.checkVisibility() : true);
+    const el = l.el as HTMLElement & { checkVisibility?: (o?: object) => boolean };
+    // Faded out or hidden counts as gone, so no snow sits on something you can't see.
+    const shown = el.checkVisibility ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : true;
+    l.visible = rect.width > 40 && rect.height > 0 && rect.bottom > 0 && rect.top < H && shown;
     l.left = rect.left; l.top = rect.top;
     if (rect.height > 0) l.radius = Math.min(l.want, rect.height / 2, rect.width / 2);
     if (Math.abs(rect.width - l.width) > 1) {
@@ -136,9 +140,18 @@ export function startSnow(options: SnowOptions = {}): Snow {
         h[i] = Math.min(h[i], cap(l, i));
       }
     }
+    // A menu, drawer or loading screen drawn over it hides its snow too (checked ten times a second).
+    if (l.visible) {
+      if (l.checkedAt < 0 || frameNo - l.checkedAt >= 6) { l.under = covered(l, l.width / 2); l.checkedAt = frameNo; }
+      if (l.under) l.visible = false;
+    }
   };
   /** Where the snow starts and ends: a little way down each rounded corner. */
-  const endOf = (l: Ledge) => l.radius * 0.06;
+  const endOf = (l: Ledge) => {
+    // Where the corner has curved about 7px down: further round, snow would slide off.
+    const r = l.radius, d = Math.min(r * 0.35, 7);
+    return r - Math.sqrt(Math.max(0, r * r - (r - d) * (r - d)));
+  };
   /** How far the element's top edge has dropped at x, following its rounded corners. */
   const dropAt = (l: Ledge, x: number) => {
     const e = Math.min(x, l.width - x);
@@ -146,11 +159,12 @@ export function startSnow(options: SnowOptions = {}): Snow {
     const d = l.radius - Math.max(0, e);
     return l.radius - Math.sqrt(Math.max(0, l.radius * l.radius - d * d));
   };
-  /** The deepest the drift may be at column i: full depth, with soft rounded ends. */
+  /** The deepest the drift may be at column i: full depth, ending in a soft rounded nose on each corner. */
   const cap = (l: Ledge, i: number) => {
     const x = (i + 0.5) * l.col;
     const e = Math.min(x, l.width - x) - endOf(l);
-    return l.depth * Math.sqrt(clamp(e / (l.depth * 1.3), 0, 1));
+    if (e <= 0) return 0;
+    return l.depth * (0.45 + 0.55 * Math.sqrt(clamp(e / (l.depth * 1.3), 0, 1)));
   };
   /** Top of the snow at x, relative to the element's top (negative is above it). */
   const surface = (l: Ledge, x: number) => {
@@ -180,7 +194,7 @@ export function startSnow(options: SnowOptions = {}): Snow {
   };
 
   const addLedge = (el: Element, opts: LedgeOptions = {}) => {
-    const l: Ledge = { el, want: opts.radius ?? 24, radius: opts.radius ?? 24, depth: opts.depth ?? (coarse ? 11 : 13), left: 0, top: 0, width: 0, visible: false, h: new Float32Array(0), rest: new Float32Array(0), col: COL };
+    const l: Ledge = { el, want: opts.radius ?? 24, radius: opts.radius ?? 24, depth: opts.depth ?? (coarse ? 11 : 13), left: 0, top: 0, width: 0, visible: false, h: new Float32Array(0), rest: new Float32Array(0), col: COL, under: false, checkedAt: -1 };
     measure(l);
     // It has already been snowing for a while.
     l.h.set(l.rest);
@@ -287,7 +301,7 @@ export function startSnow(options: SnowOptions = {}): Snow {
   /* --- simulation */
   let wind = 0, windTo = 0, t = 0;
   const step = (dt: number) => {
-    t += dt;
+    t += dt; frameNo++;
     if (Math.random() < 0.004 * dt) windTo = (Math.random() - 0.5) * 0.5;
     wind += (windTo - wind) * 0.01 * dt;
 
@@ -438,21 +452,23 @@ export function startSnow(options: SnowOptions = {}): Snow {
       const g = fctx.createLinearGradient(0, l.top - l.depth, 0, l.top + 2);
       g.addColorStop(0, '#ffffff'); g.addColorStop(0.75, '#f7f9fc'); g.addColorStop(1, dark ? '#dde4ee' : '#e6ebf2');
       const x0 = endOf(l), x1 = l.width - x0;
+      const b0 = l.top + dropAt(l, x0) + 1.5, b1 = l.top + dropAt(l, x1) + 1.5;
       fctx.beginPath();
-      let prevX = l.left + x0, prevY = l.top + dropAt(l, x0);
-      fctx.moveTo(prevX, prevY + 1.5);
-      fctx.lineTo(prevX, prevY);
+      fctx.moveTo(l.left + x0, b0);
+      let prevX = 0, prevY = 0, first = true;
       for (let i = 0; i < l.h.length; i++) {
         const lx = (i + 0.5) * l.col;
         if (lx <= x0 || lx >= x1) continue;
         const x = l.left + lx, y = l.top + dropAt(l, lx) - l.h[i];
-        fctx.quadraticCurveTo(prevX, prevY, (prevX + x) / 2, (prevY + y) / 2);
-        prevX = x; prevY = y;
+        // Each end is a rounded nose sitting on the corner.
+        if (first) fctx.quadraticCurveTo(l.left + x0 - 1.5, y, x, y);
+        else fctx.quadraticCurveTo(prevX, prevY, (prevX + x) / 2, (prevY + y) / 2);
+        prevX = x; prevY = y; first = false;
       }
-      fctx.lineTo(l.left + x1, l.top + dropAt(l, x1));
+      if (!first) { fctx.lineTo(prevX, prevY); fctx.quadraticCurveTo(l.left + x1 + 1.5, prevY, l.left + x1, b1); }
       // Underneath, the snow follows the element's top edge and corners.
       for (let x = x1; x > x0; x -= 3) fctx.lineTo(l.left + x, l.top + dropAt(l, x) + 1.5);
-      fctx.lineTo(l.left + x0, l.top + dropAt(l, x0) + 1.5);
+      fctx.lineTo(l.left + x0, b0);
       fctx.closePath();
       fctx.shadowColor = dark ? 'rgba(0,0,0,0.25)' : 'rgba(40,50,80,0.16)';
       fctx.shadowBlur = 6; fctx.shadowOffsetY = 1;
