@@ -11,7 +11,8 @@
     "typecheck": "tsc -b --noEmit",
     "db:start": "supabase start",
     "db:reset": "supabase db reset && npm run seed",
-    "seed": "node scripts/seed.mjs"
+    "seed": "node scripts/seed.mjs",
+    "build:snow": "rolldown src/xmas/embed.ts -f iife -m -o public/xmas-snow.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.4.0",

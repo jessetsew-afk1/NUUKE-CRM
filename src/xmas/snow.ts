@@ -56,7 +56,8 @@ export function setSnowWanted(on: boolean) {
 
 interface Flake { x: number; y: number; r: number; vy: number; ph: number; sw: number; a: number }
 interface Ledge {
-  el: Element; radius: number; depth: number;
+  /** The corner radius asked for, and the one in use (never more than half the element). */
+  el: Element; want: number; radius: number; depth: number;
   left: number; top: number; width: number; visible: boolean;
   /** Snow depth per column, and the depth it slowly grows back to. */
   h: Float32Array; rest: Float32Array; col: number;
@@ -122,6 +123,7 @@ export function startSnow(options: SnowOptions = {}): Snow {
     const el = l.el as HTMLElement & { checkVisibility?: () => boolean };
     l.visible = rect.width > 40 && rect.height > 0 && rect.bottom > 0 && rect.top < H && (el.checkVisibility ? el.checkVisibility() : true);
     l.left = rect.left; l.top = rect.top;
+    if (rect.height > 0) l.radius = Math.min(l.want, rect.height / 2, rect.width / 2);
     if (Math.abs(rect.width - l.width) > 1) {
       const n = Math.max(4, Math.round(rect.width / COL));
       const old = l.h; const h = new Float32Array(n);
@@ -178,7 +180,7 @@ export function startSnow(options: SnowOptions = {}): Snow {
   };
 
   const addLedge = (el: Element, opts: LedgeOptions = {}) => {
-    const l: Ledge = { el, radius: opts.radius ?? 24, depth: opts.depth ?? (coarse ? 11 : 13), left: 0, top: 0, width: 0, visible: false, h: new Float32Array(0), rest: new Float32Array(0), col: COL };
+    const l: Ledge = { el, want: opts.radius ?? 24, radius: opts.radius ?? 24, depth: opts.depth ?? (coarse ? 11 : 13), left: 0, top: 0, width: 0, visible: false, h: new Float32Array(0), rest: new Float32Array(0), col: COL };
     measure(l);
     // It has already been snowing for a while.
     l.h.set(l.rest);
@@ -192,11 +194,21 @@ export function startSnow(options: SnowOptions = {}): Snow {
   /* --- pointer: only a press on snow is ours */
   let held: Ball | null = null;
   let px = 0, py = 0, lastX = 0, lastY = 0, pvx = 0, pvy = 0;
+  /**
+   * Something drawn over the element (a loading screen, a menu, a dialog) hides
+   * its snow, so a press there belongs to whatever is on top.
+   */
+  const covered = (l: Ledge, x: number) => {
+    const hx = clamp(l.left + x, l.left + l.radius + 1, l.left + l.width - l.radius - 1);
+    const hit = document.elementFromPoint(hx, l.top + clamp(l.radius * 0.5, 3, 8));
+    return !!hit && hit !== l.el && !l.el.contains(hit) && !hit.contains(l.el);
+  };
+  const INTERACTIVE = 'a,button,input,textarea,select,label,summary,[role="button"],[role="link"],[contenteditable="true"]';
   const ballAt = (x: number, y: number) => {
     for (let i = balls.length - 1; i >= 0; i--) {
       const b = balls[i]; const l = b.ledge;
       if (!l.visible) continue;
-      if (Math.hypot(l.left + b.x - x, l.top + b.y - y) < b.r + (coarse ? 10 : 5)) return b;
+      if (Math.hypot(l.left + b.x - x, l.top + b.y - y) < b.r + (coarse ? 10 : 5)) return covered(l, b.x) ? null : b;
     }
     return null;
   };
@@ -206,7 +218,12 @@ export function startSnow(options: SnowOptions = {}): Snow {
       const lx = x - l.left;
       if (lx < 0 || lx > l.width) continue;
       const s = surface(l, lx), base = dropAt(l, lx);
-      if (y > l.top + s - (coarse ? 12 : 6) && y < l.top + base + 4 && base - s > 2) return l;
+      if (!(y > l.top + s - (coarse ? 12 : 6) && y < l.top + base + 2 && base - s > 2)) continue;
+      if (covered(l, lx)) continue;
+      // A link or button just above the element still gets its press.
+      const under = document.elementFromPoint(x, y);
+      if (under && !l.el.contains(under) && under.closest(INTERACTIVE)) continue;
+      return l;
     }
     return null;
   };
@@ -252,7 +269,7 @@ export function startSnow(options: SnowOptions = {}): Snow {
   // A touch that starts on snow must not scroll the page.
   const onTouch = (e: TouchEvent) => {
     const t = e.touches[0];
-    if (t && (ballAt(t.clientX, t.clientY) || driftAt(t.clientX, t.clientY))) e.preventDefault();
+    if (e.cancelable && t && (ballAt(t.clientX, t.clientY) || driftAt(t.clientX, t.clientY))) e.preventDefault();
   };
   addEventListener('pointerdown', onDown, { capture: true });
   addEventListener('pointermove', onMove, { capture: true, passive: false });
@@ -502,6 +519,8 @@ export function startSnow(options: SnowOptions = {}): Snow {
   const frame = (now: number) => {
     raf = 0;
     if (stopped || document.hidden) return;
+    // Pages that swap out the whole <body> on navigation take the canvases with them.
+    if (!front.isConnected) document.body.append(back, front);
     const dt = Math.min(3, last ? (now - last) / 16.667 : 1);
     last = now;
     step(dt);
