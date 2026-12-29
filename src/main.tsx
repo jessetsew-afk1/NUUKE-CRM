@@ -9,6 +9,7 @@ import App from '@/App';
 import { ErrorBoundary, UpdateBanner, reloadOnce } from '@/app/recovery';
 import './index.css';
 import { registerServiceWorker } from '@/app/push';
+import { Snowfall } from '@/xmas/SnowLayer';
 
 registerServiceWorker();
 
@@ -32,6 +33,7 @@ createRoot(document.getElementById('root')!).render(
             <ToastProvider>
               <AuthProvider>
                 <App />
+                <Snowfall />
                 <UpdateBanner />
               </AuthProvider>
             </ToastProvider>

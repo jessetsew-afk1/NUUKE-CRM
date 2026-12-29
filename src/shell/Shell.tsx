@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
 import {
-  AlertTriangle, Bell, CheckCheck, ChevronRight, Coffee, LogOut, UserX, MoreHorizontal, Moon, Play, Shirt, Sun, Wallet,
+  AlertTriangle, Bell, CheckCheck, ChevronRight, Coffee, LogOut, UserX, MoreHorizontal, Moon, Play, Shirt, Snowflake, Sun, Wallet,
 } from 'lucide-react';
 import { STAFF_ROLES, useAuth } from '@/app/auth';
 import { useAttendance, useLiveClock } from '@/app/attendance';
@@ -26,6 +26,7 @@ import { useSettings } from '@/data/common';
 import { useTextKit } from '@/data/textKit';
 import { useClipBadge } from '@/data/clips';
 import { Logo } from './Logo';
+import { useSnowLedge, useSnowSwitch } from '@/xmas/SnowLayer';
 
 const ROLE_LABEL = { admin: 'Admin', sales: 'Sales', production: 'Production', client: 'Client', setter: 'Appointment setter' } as const;
 
@@ -186,6 +187,7 @@ function StatusDot() {
 function UserMenu({ onClose, placement }: { onClose: () => void; placement: 'up' | 'down' }) {
   const { profile, signOut } = useAuth();
   const { theme, toggle } = useTheme();
+  const snow = useSnowSwitch();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const go = (to: string) => { navigate(to); onClose(); };
@@ -206,6 +208,11 @@ function UserMenu({ onClose, placement }: { onClose: () => void; placement: 'up'
       <MenuItem icon={theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />} onClick={toggle}>
         {theme === 'dark' ? 'Light mode' : 'Dark mode'}
       </MenuItem>
+      {snow.available && (
+        <MenuItem icon={<Snowflake className="size-4" />} onClick={() => snow.set(!snow.on)}>
+          {snow.on ? 'Turn off snow' : 'Let it snow'}
+        </MenuItem>
+      )}
       {profile?.role === 'client' && (
         <MenuItem icon={<UserX className="size-4" />} onClick={() => { window.location.href = 'mailto:billing@nuuke.us?subject=Please%20delete%20my%20NUUKE%20account'; }}>
           Delete my account
@@ -445,9 +452,11 @@ function TabBar({ groups }: { groups: ReturnType<typeof navFor> }) {
   const rest = groups.flatMap((g) => g.items).filter((i) => !items.includes(i));
   const [more, setMore] = useState(false);
   const navigate = useNavigate();
+  const bar = useRef<HTMLElement>(null);
+  useSnowLedge(bar, { radius: 26 });
   return (
     <>
-      <nav className="glass fixed inset-x-3 z-30 flex items-center justify-around rounded-[26px] px-2 py-1.5 lg:hidden" style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+      <nav ref={bar} className="glass fixed inset-x-3 z-30 flex items-center justify-around rounded-[26px] px-2 py-1.5 lg:hidden" style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}>
         {items.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className="flex-1">
             {({ isActive }) => (

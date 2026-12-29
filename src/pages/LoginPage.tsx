@@ -6,6 +6,7 @@ import { Button, Input } from '@/ui/kit';
 import { Logo } from '@/shell/Logo';
 import { OrbCanvas, type OrbHandle } from '@/scene/OrbCanvas';
 import { isNativeApp } from '@/app/push';
+import { useSnowLedge } from '@/xmas/SnowLayer';
 
 /** 'password', or the emailed-code flow: ask for the email, then enter the 6-digit code. */
 type Mode = 'password' | 'code' | 'enter';
@@ -28,6 +29,8 @@ export default function LoginPage() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const card = useRef<HTMLFormElement>(null);
+  useSnowLedge(card, { radius: 34 });
   const [leaving, setLeaving] = useState(false);
   const shake = useAnimationControls();
   const orb = useRef<OrbHandle>(null);
@@ -102,6 +105,7 @@ export default function LoginPage() {
 
         <div className="flex items-end justify-center p-5 pb-8 sm:items-center lg:pb-5">
           <motion.form
+            ref={card}
             animate={shake}
             onSubmit={submit}
             onKeyDown={ripple}
