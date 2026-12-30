@@ -27,6 +27,7 @@ import { useTextKit } from '@/data/textKit';
 import { useSampleBadge } from '@/samples/data';
 import { useApplyLook, useLook } from '@/m/look';
 import { MidnightTabBar, tabsFor } from '@/m/TabBar';
+import { useWidgetSync } from '@/app/widgets';
 import { Logo } from './Logo';
 import { useSnowLedge, useSnowSwitch } from '@/xmas/SnowLayer';
 
@@ -65,6 +66,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const { midnight } = useLook();
   useApplyLook(midnight);
+  useWidgetSync(profile?.id);
   const tabs = useMemo(() => tabsFor({
     role, salesLead: !!profile?.is_sales_lead, projectManager: !!profile?.is_project_manager, samples: clips, chats: unreadCount,
     reviews, outreachDue, textsToSend, projectId, hasChats: false,

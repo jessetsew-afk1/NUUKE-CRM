@@ -4,7 +4,8 @@
  * written from all of it, the upload, and "hold to send". Sent: 10 minutes to undo, then the
  * engine replies from the same inbox; after that, who opened it and what happened next.
  */
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { countdown, reloadWidgets } from '@/app/widgets';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
@@ -110,7 +111,7 @@ function Alarm({ s, now, onPeek }: { s: Sample; now: number; onPeek: () => void 
       )}
       <div className="flex-1" />
       <HoldButton tone="white" className="mt-8 w-full max-w-lg" busy={busy}
-        onDone={() => { setBusy(true); act.take(s.id).then(() => toast({ title: "It's yours", body: 'The team can see you have it.', tone: 'success' }), (e: Error) => toast({ title: e.message, tone: 'danger' })).finally(() => setBusy(false)); }}
+        onDone={() => { setBusy(true); act.take(s.id).then(() => { reloadWidgets(); toast({ title: "It's yours", body: 'The team can see you have it.', tone: 'success' }); }, (e: Error) => toast({ title: e.message, tone: 'danger' })).finally(() => setBusy(false)); }}
         hint="Holding tells the team you're on it. Reminders only come to you from now on.">
         Hold · I've got it
       </HoldButton>
@@ -135,6 +136,10 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
   const [busy, setBusy] = useState(false);
   const live = clips.filter((c) => c.status !== 'rejected');
   const fullNote = [picked.join(', '), note.trim()].filter(Boolean).join('. ');
+  // Their countdown on the Lock Screen while it's mine (iPhone app only).
+  useEffect(() => {
+    if (mine && s.due_at) countdown.start({ id: s.id, who: who(s), what: OFFER[offer].what, dueAt: s.due_at, startedAt: s.yes_at ?? s.stage_at });
+  }, [mine, s, offer]);
 
   return (
     <div className="pb-6">
@@ -195,8 +200,11 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
           onDone={() => {
             setBusy(true);
             act.finish(s.id, fullNote)
-              .then(() => toast({ title: `Sending to ${firstName(s.name) || 'them'} in 10 minutes`, body: `From ${s.inbox || 'the same inbox'}, in the same thread.`, tone: 'success', action: { label: 'Undo', onClick: () => void act.undo(s.id) } }),
-                (e: Error) => toast({ title: e.message, tone: 'danger' }))
+              .then(() => {
+                reloadWidgets();
+                if (s.due_at) countdown.sending(s.id, s.due_at);
+                toast({ title: `Sending to ${firstName(s.name) || 'them'} in 10 minutes`, body: `From ${s.inbox || 'the same inbox'}, in the same thread.`, tone: 'success', action: { label: 'Undo', onClick: () => void act.undo(s.id) } });
+              }, (e: Error) => toast({ title: e.message, tone: 'danger' }))
               .finally(() => setBusy(false));
           }}
           hint={live.length ? 'You get 10 minutes to undo.' : 'Upload the sample first.'}>
@@ -403,6 +411,7 @@ function Sent({ s, now, detail }: { s: Sample; now: number; detail: NonNullable<
 /* ----------------------------------------------------------------- after sending */
 function After({ detail }: { detail: NonNullable<ReturnType<typeof useSample>['data']> }) {
   const { sample: s, chat, thread } = detail;
+  useEffect(() => { countdown.end(s.id); }, [s.id]);
   const link = shareLink(s);
   const urls = useFileUrls(detail.clips.map((c) => c.storage_path));
   const steps = [
