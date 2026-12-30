@@ -108,6 +108,40 @@
   --viz-grid: rgba(255, 255, 255, 0.08);
 }
 
+/* -----------------------------------------------------------------------------
+   Midnight: the phone app (and anyone who picks it). Pure black, solid raised
+   surfaces instead of glass, white for the one thing that matters on a screen.
+   Set on <html> together with .dark by src/m/look.ts.
+   --------------------------------------------------------------------------- */
+:root.midnight {
+  color-scheme: dark;
+  --canvas: #000000;
+  --text: #ffffff;
+  --text-2: #9a9aa3;
+  --text-3: #6e6e76;
+  --glass: #121215;
+  --glass-strong: #17171b;
+  --glass-weak: #0b0b10;
+  --glass-border: transparent;
+  --glass-edge: transparent;
+  --glass-highlight: transparent;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --fill: #1c1c21;
+  --fill-2: #26262b;
+  --btn: #ffffff;
+  --btn-text: #0b0b10;
+  --shadow: none;
+  --shadow-lift: 0 24px 60px -12px rgba(0, 0, 0, 0.8);
+  --aurora-opacity: 0;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --logo-filter: none;
+  --viz-1: #8f74ff;
+  --viz-2: #34d3a0;
+  --viz-3: #ff9f0a;
+  --viz-wash: rgba(143, 116, 255, 0.18);
+  --viz-grid: rgba(255, 255, 255, 0.08);
+}
+
 @layer base {
 html, body, #root { height: 100%; }
 body {
@@ -226,4 +260,26 @@ textarea.field { resize: vertical; min-height: 96px; line-height: 1.5; }
 
 @media (prefers-reduced-motion: reduce) {
   .aurora i, .sheen::after, .skeleton { animation: none !important; }
+}
+
+/* ------------------------------------------------------------- Midnight extras */
+.midnight .aurora { display: none; }
+.midnight .glass, .midnight .glass-weak { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.midnight .glass-strong { border-color: rgba(255, 255, 255, 0.06); }
+.midnight h1, .midnight h2 { letter-spacing: -0.03em; }
+.m-display { font-family: var(--font-display); font-weight: 900; letter-spacing: -0.045em; line-height: 1; }
+.m-press { transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s, color 0.25s; }
+.m-press:active { transform: scale(0.96); }
+.m-rise { animation: m-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.m-beat { animation: m-beat 1.6s ease-out infinite; }
+.m-throb { animation: m-throb 1.2s ease-in-out infinite; }
+@keyframes m-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes m-beat { from { box-shadow: 0 0 0 0 rgba(124, 92, 255, 0.8); } to { box-shadow: 0 0 0 9px rgba(124, 92, 255, 0); } }
+@keyframes m-throb {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 69, 58, 0), 0 24px 60px rgba(255, 69, 58, 0.25); }
+  50% { box-shadow: 0 0 0 4px rgba(255, 69, 58, 0.35), 0 24px 70px rgba(255, 69, 58, 0.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-rise, .m-beat, .m-throb { animation: none !important; }
+  .m-press { transition: none; }
 }

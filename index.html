@@ -38,6 +38,12 @@
         var t = localStorage.getItem('nuuke-theme');
         var dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
         if (dark) document.documentElement.classList.add('dark');
+        // Midnight (the phone app look): same rule as src/m/look.ts.
+        var look = localStorage.getItem('nuuke-look');
+        var app = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        if (look === 'midnight' || (look !== 'classic' && (app || matchMedia('(max-width: 1023px)').matches))) {
+          document.documentElement.classList.add('dark', 'midnight');
+        }
       } catch (e) {}
     </script>
   </head>

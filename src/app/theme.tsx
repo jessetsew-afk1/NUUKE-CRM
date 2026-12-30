@@ -13,7 +13,10 @@ function read(): 'light' | 'dark' {
 export function useTheme() {
   const [theme, setTheme] = useState<'light' | 'dark'>(read);
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    const html = document.documentElement;
+    // Midnight (src/m/look.ts) is always dark and owns the bar colour.
+    if (html.classList.contains('midnight')) return;
+    html.classList.toggle('dark', theme === 'dark');
     document.querySelector('meta[name="theme-color"]:not([media])')?.setAttribute('content', theme === 'dark' ? '#08080d' : '#f3f2f8');
   }, [theme]);
   const toggle = useCallback(() => {

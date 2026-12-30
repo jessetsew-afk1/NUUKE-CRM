@@ -16,7 +16,7 @@ const db = supabase as unknown as SupabaseClient<any>;
 
 export type Stage =
   | 'sent' | 'replied_no' | 'question' | 'yes_1' | 'ready_to_build' | 'building' | 'built'
-  | 'delivered' | 'booked' | 'won' | 'lost' | 'nurture';
+  | 'delivered' | 'meeting_requested' | 'booked' | 'won' | 'lost' | 'nurture';
 
 export interface EmailLead {
   id: number; email: string; pod: string; name: string; business: string; inbox: string;
@@ -54,15 +54,16 @@ export const STAGE: Record<Stage, { label: string; tone: Tone; order: number }> 
   building: { label: 'Building', tone: 'warn', order: 5 },
   built: { label: 'Built · deliver it', tone: 'good', order: 6 },
   delivered: { label: 'Delivered', tone: 'good', order: 7 },
-  booked: { label: 'Call booked', tone: 'great', order: 8 },
-  won: { label: 'Won', tone: 'great', order: 9 },
-  lost: { label: 'Lost', tone: 'bad', order: 10 },
-  nurture: { label: 'Nurture', tone: 'neutral', order: 11 },
+  meeting_requested: { label: 'Wants a meeting · give to a closer', tone: 'iris', order: 8 },
+  booked: { label: 'Call booked', tone: 'great', order: 9 },
+  won: { label: 'Won', tone: 'great', order: 10 },
+  lost: { label: 'Lost', tone: 'bad', order: 11 },
+  nurture: { label: 'Nurture', tone: 'neutral', order: 12 },
 };
 /** Stages that mean the person said yes to the free item at some point. */
-export const YES_STAGES: Stage[] = ['yes_1', 'ready_to_build', 'building', 'built', 'delivered', 'booked', 'won'];
+export const YES_STAGES: Stage[] = ['yes_1', 'ready_to_build', 'building', 'built', 'delivered', 'meeting_requested', 'booked', 'won'];
 /** Stages at or past a step of the free-item path (a card that said no or went quiet never reached it). */
-const PATH: Stage[] = ['yes_1', 'ready_to_build', 'building', 'built', 'delivered', 'booked', 'won'];
+const PATH: Stage[] = ['yes_1', 'ready_to_build', 'building', 'built', 'delivered', 'meeting_requested', 'booked', 'won'];
 export const reached = (s: Stage, at: Stage) => PATH.includes(s) && PATH.indexOf(s) >= PATH.indexOf(at);
 
 /** Reads every row of a query, 1000 at a time (the API's page size). */

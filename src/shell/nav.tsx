@@ -24,7 +24,7 @@ export interface NavContext {
   salesLead?: boolean;
   /** The company owner's account: gets the private finance vault. */
   vault?: boolean;
-  /** Free clips for prospects who said yes: what's waiting on this person (admins and sales leads). */
+  /** Free samples for prospects who said yes: open ones nobody has taken, plus this person's own. */
   clips?: number;
 }
 export interface NavGroup { label: string; items: NavItem[] }
@@ -65,8 +65,9 @@ export function navFor(role: Role, ctx: NavContext = {}): NavGroup[] {
   if (role === 'sales' && ctx.salesLead) {
     groups[0].items.push({ to: '/today', label: 'Today', icon: i(CalendarCheck) });
     groups[0].items.push({ to: '/team', label: 'Team', icon: i(Users) });
-    groups[0].items.push({ to: '/outreach/clips', label: 'Clips', icon: i(Clapperboard), badge: ctx.clips, mobile: true });
-    groups[0].items.push({ to: '/outreach/email', label: 'Outreach department', short: 'Email', icon: i(Megaphone) });
+    groups[0].items.push({ to: '/samples', label: 'Outreach', short: 'Samples', icon: i(Clapperboard), badge: ctx.clips, mobile: true });
+  } else if (role === 'sales') {
+    groups[0].items.push({ to: '/samples/mine', label: 'From outreach', icon: i(Megaphone) });
   }
   if (ctx.techManager && role !== 'client' && role !== 'setter') {
     groups[0].items.push({ to: '/meetings/tech', label: 'Client meetings', short: 'Meetings', icon: i(Video) });
@@ -118,9 +119,7 @@ function baseNav(role: Role, ctx: NavContext): NavGroup[] {
             { to: '/admin/leads', label: 'Leads & import', short: 'Leads', icon: i(FileSpreadsheet) },
             { to: '/admin/scripts', label: 'Scripts', icon: i(ScrollText) },
             { to: '/payments', label: 'Payments', icon: i(CreditCard), badge: ctx.payDecide },
-            { to: '/outreach', label: 'Outreach', icon: i(Mic), end: true },
-            { to: '/outreach/clips', label: 'Clips', icon: i(Clapperboard), badge: ctx.clips },
-            { to: '/outreach/email', label: 'Outreach department', short: 'Email', icon: i(Megaphone) },
+            { to: '/samples', label: 'Outreach', short: 'Samples', icon: i(Clapperboard), badge: ctx.clips },
             { to: '/leaderboard', label: 'Leaderboard', icon: i(Trophy) },
           ],
         },
@@ -153,6 +152,7 @@ function baseNav(role: Role, ctx: NavContext): NavGroup[] {
           label: 'Production',
           items: [
             { to: '/today', label: 'Today', icon: i(CalendarCheck), mobile: true },
+            { to: '/samples', label: 'Free samples', short: 'Samples', icon: i(Clapperboard), badge: ctx.clips, mobile: true },
             { to: '/work', label: 'My workspace', short: 'Home', icon: i(Sparkles), end: true },
             { to: '/projects', label: 'Projects', icon: i(FolderKanban), mobile: true, badge: ctx.unread },
             { to: '/work/tasks', label: 'My tasks', short: 'Tasks', icon: i(ListTodo), mobile: true },
