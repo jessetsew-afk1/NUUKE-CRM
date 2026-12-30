@@ -31,7 +31,7 @@ export function SwipeDeck({ open, items, who, team, onDecide, onClose }: {
   const [note, setNote] = useState('');
   const [results, setResults] = useState<{ item: DeckItem; d: DeckDecision; note: string }[]>([]);
   const [fly, setFly] = useState<DeckDecision | null>(null);
-  useEffect(() => { if (open) { setDeck(items); setI(0); setResults([]); setSheet(null); setFly(null); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setDeck(items); setI(0); setResults([]); setSheet(null); setFly(null); } }, [open]);
   useEffect(() => { // urls can arrive after the deck opens
     if (open) setDeck((d) => d.map((x) => ({ ...x, url: x.url ?? items.find((y) => y.id === x.id)?.url })));
   }, [items, open]);
