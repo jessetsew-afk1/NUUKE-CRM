@@ -1,0 +1,71 @@
+/* Chats: colours for the classic light and dark themes, and the Midnight look (html.midnight).
+   Set on the page as well as .chat-root, so sheets and menus drawn on document.body match. */
+:root, .chat-root {
+  --c-canvas: transparent;
+  --c-raised: var(--glass);
+  --c-control: var(--fill-2);
+  --c-other: #ffffff;
+  --c-other-ink: #0b0b10;
+  --c-mine: #7c5cff;
+  --c-mine-ink: #ffffff;
+  --c-muted: var(--text-2);
+  --c-faint: var(--text-3);
+  --c-composer: var(--glass-strong);
+  --c-unread-card: var(--glass-strong);
+  --c-unread-ink: var(--text);
+  --c-team: color-mix(in srgb, #7c5cff 14%, transparent);
+  --c-quote: rgba(11, 11, 16, 0.06);
+  --c-mention: color-mix(in srgb, #7c5cff 16%, transparent);
+  --c-pop: var(--glass-strong);
+}
+.dark, .dark .chat-root {
+  --c-other: rgba(255, 255, 255, 0.1);
+  --c-other-ink: var(--text);
+  --c-quote: rgba(255, 255, 255, 0.08);
+}
+.midnight, .midnight .chat-root {
+  --c-canvas: #000000;
+  --c-raised: #121215;
+  --c-control: #1c1c21;
+  --c-other: #1c1c21;
+  --c-other-ink: #ffffff;
+  --c-muted: #9a9aa3;
+  --c-faint: #6e6e76;
+  --c-composer: rgba(28, 28, 33, 0.92);
+  --c-unread-card: #ffffff;
+  --c-unread-ink: #0b0b10;
+  --c-team: rgba(124, 92, 255, 0.16);
+  --c-quote: rgba(255, 255, 255, 0.08);
+  --c-pop: #1c1c21;
+}
+.midnight .chat-root { background: #000; font-family: Figtree, var(--font-sans); }
+.midnight .chat-root .chat-title { font-family: Archivo, var(--font-display); font-weight: 900; letter-spacing: -0.045em; }
+
+/* The three waving dots. */
+.chat-dot { animation: chat-dot 1.2s ease-in-out infinite; }
+.chat-dot:nth-child(2) { animation-delay: 0.15s; }
+.chat-dot:nth-child(3) { animation-delay: 0.3s; }
+@keyframes chat-dot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+/* A bubble you jumped to flashes iris for 600 ms. */
+.chat-flash { animation: chat-flash 0.6s ease-out; }
+@keyframes chat-flash { 0% { box-shadow: 0 0 0 0 rgba(124, 92, 255, 0); } 25% { box-shadow: 0 0 0 4px rgba(124, 92, 255, 0.75); } 100% { box-shadow: 0 0 0 0 rgba(124, 92, 255, 0); } }
+
+/* The recording ring pulses with the voice. */
+.chat-rec-ring { transition: transform 0.08s linear; }
+
+.chat-scroll { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.chat-text a { text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
+.chat-text mark { background: rgba(255, 213, 74, 0.55); color: inherit; border-radius: 4px; padding: 0 1px; }
+
+/* Hover actions on a bubble, for a mouse only. */
+.chat-hover { opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+.chat-msg:hover .chat-hover { opacity: 1; pointer-events: auto; }
+@media (hover: none), (pointer: coarse) { .chat-hover { display: none; } }
+
+/* Popovers over the thread are solid, so busy bubbles never show through. */
+.chat-pop { background: var(--c-pop); border: 1px solid var(--hairline); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-dot, .chat-flash { animation: none !important; }
+}
