@@ -7,12 +7,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
-import { ArrowRight, ChevronDown, FileText, MessageCircle } from 'lucide-react';
+import { ArrowRight, ChevronDown, FileText, MessageCircle, Receipt } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import {
   clientTaskStatus, latestVersions, platformMeta, progressOf, projectStatusMeta, useFiles, usePosts, useProjectRefresh, useSprints, useTasks, useUnread, type ProjectWithTeam,
 } from '@/data/projects';
 import { reviewFile, useProjectFileUrls } from '@/data/work';
+import { isDue, useMyInvoices } from '@/data/invoices';
+import { money } from '@/payments/brands';
 import type { ProjectFile } from '@/lib/types';
 import { firstName } from '@/lib/format';
 import { PushToggle } from '@/app/push';
@@ -59,6 +61,7 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
   const [switching, setSwitching] = useState(false);
   const [sent, setSent] = useState<Set<number>>(new Set());
   const welcome = useWelcome();
+  const dueInvoices = (useMyInvoices().data ?? []).filter(isDue);
 
   const approved = groups.map((g) => g.latest).filter((f) => f.review_status === 'approved' && isMedia(f.mime_type) && f.storage_path).slice(0, 9);
   const next = (posts.data ?? []).filter((p) => p.client_visible && p.scheduled_at && p.status !== 'posted' && Date.parse(p.scheduled_at) > Date.now() - 3600_000).slice(0, 8);
@@ -132,6 +135,19 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
           <span className="flex h-9 items-center rounded-full bg-[#0b0b10] px-4 text-[13px] font-extrabold text-white">Review</span>
         </Link>
       ))}
+
+      {dueInvoices.length > 0 && (
+        <Link to="/invoices" className="m-rise m-press mt-2.5 flex items-center gap-3 rounded-[22px] bg-white py-3.5 pl-4 pr-3.5 text-[#0b0b10]">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#efeaff] text-[#4b2fd6]"><Receipt className="size-[18px]" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-extrabold">{dueInvoices.length === 1 ? `Invoice ${dueInvoices[0].number}` : `${dueInvoices.length} invoices to pay`}</span>
+            <span className="block truncate text-[13px] text-[#6e6e76]">
+              {dueInvoices.length === 1 ? [money(dueInvoices[0].currency, dueInvoices[0].total), dueInvoices[0].due_on ? `due ${format(parseISO(dueInvoices[0].due_on), 'EEE d MMM')}` : 'due now'].join(' · ') : 'Tap to see them'}
+            </span>
+          </span>
+          <span className="flex h-9 items-center rounded-full bg-[#0b0b10] px-4 text-[13px] font-extrabold text-white">Pay</span>
+        </Link>
+      )}
 
       {needs.length > 0 && (
         <>

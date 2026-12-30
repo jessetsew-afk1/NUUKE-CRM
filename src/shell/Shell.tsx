@@ -32,6 +32,7 @@ import { useChatBadge } from '@/chat';
 import { Logo } from './Logo';
 import { useSnowLedge, useSnowSwitch } from '@/xmas/SnowLayer';
 import { useMyDay } from '@/data/work';
+import { isDue, useMyInvoices } from '@/data/invoices';
 import { MidnightBreak, MidnightGate, MidnightOn, MidnightShiftPill, type Peek } from '@/m/prod/Shift';
 import { groupOf } from '@/m/prod/day';
 import { localISO } from '@/lib/format';
@@ -67,8 +68,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const vault = !!useVaultStatus(role === 'admin').data?.owner;
   const clips = useSampleBadge(role === 'admin' || role === 'production' || !!profile?.is_project_manager || (role === 'sales' && !!profile?.is_sales_lead), profile?.id).data ?? 0;
   const chatCount = useChatBadge();
-  const groups = useMemo(() => navFor(role, { projectId, reviews, unread: unreadCount, techManager, games, projects: onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, salesLead: !!profile?.is_sales_lead, vault, clips, chats: chatCount }),
-    [role, projectId, reviews, unreadCount, techManager, games, onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, profile?.is_sales_lead, vault, clips, chatCount]);
+  const invoicesDue = (useMyInvoices(role === 'client').data ?? []).filter(isDue).length;
+  const groups = useMemo(() => navFor(role, { projectId, reviews, unread: unreadCount, techManager, games, projects: onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, salesLead: !!profile?.is_sales_lead, vault, clips, chats: chatCount, invoices: invoicesDue }),
+    [role, projectId, reviews, unreadCount, techManager, games, onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, profile?.is_sales_lead, vault, clips, chatCount, invoicesDue]);
 
   const { midnight } = useLook();
   useApplyLook(midnight);
