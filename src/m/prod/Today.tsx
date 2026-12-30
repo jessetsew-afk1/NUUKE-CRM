@@ -275,6 +275,7 @@ function TaskBody({ task, file, view, setView, onClose, onFeed }: {
       setSentAsk(ask);
       await refresh();
       setView('sent');
+      toast({ title: ask ? `Sent to ${who} for review` : `Shared with ${who}`, tone: 'success', duration: 2600 });
     } catch (e) { toast({ title: 'Not uploaded', body: (e as Error).message, tone: 'danger' }); }
     finally { setBusy(null); }
   };

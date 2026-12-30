@@ -110,7 +110,7 @@ export function GroupAvatar({ people, size = 50 }: { people: (Pick<Profile, 'id'
   }
   const s = size * 0.68;
   return (
-    <span className="relative shrink-0" style={{ width: size, height: size }}>
+    <span className="relative inline-block shrink-0 align-middle" style={{ width: size, height: size }}>
       <span className="absolute left-0 top-0"><AgentAvatar who={shown[0]} size={s} /></span>
       <span className="absolute bottom-0 right-0 rounded-full ring-2 ring-[var(--c-canvas,var(--canvas))]"><AgentAvatar who={shown[1]} size={s} /></span>
     </span>

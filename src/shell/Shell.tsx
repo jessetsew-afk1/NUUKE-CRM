@@ -84,7 +84,8 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="relative z-10 min-h-dvh">
       {!midnight && <Sidebar groups={groups} />}
       <div className={midnight ? '' : 'lg:pl-[288px]'}>
-        <TopBar midnight={midnight} />
+        {/* Clients in the phone look get their project's own top row (Overview), as in the designs. */}
+        {midnight && role === 'client' ? <div aria-hidden style={{ height: 'calc(env(safe-area-inset-top) + 18px)' }} /> : <TopBar midnight={midnight} />}
         <SignOutReminder />
         <main className={clsx('mx-auto w-full max-w-[1440px] px-4 pb-32 pt-0 sm:px-6 lg:px-8 lg:pt-2', !midnight && 'lg:pb-12')}>
           <motion.div
@@ -99,7 +100,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </main>
       </div>
       {/* Clients move around with their project's own Home / Chat / Files tabs, so no second bar (classic look). */}
-      {midnight ? <MidnightTabBar tabs={tabs} groups={groups} /> : role !== 'client' && <TabBar groups={groups} />}
+      {midnight ? <MidnightTabBar tabs={tabs} groups={groups} more={role !== 'client'} /> : role !== 'client' && <TabBar groups={groups} />}
       <ShiftGate />
     </div>
   );
@@ -439,7 +440,8 @@ function SignOutReminder() {
 /* =========================================================== the clock-in */
 function ShiftGate() {
   const { tracksAttendance, profile, agent, signOut } = useAuth();
-  const { state, clockIn } = useAttendance();
+  const { state, fetchedAt, clockIn, startBreak } = useAttendance();
+  const live = useLiveClock(state, fetchedAt);
   const toast = useToast();
   const { midnight } = useLook();
   const navigate = useNavigate();
@@ -458,6 +460,8 @@ function ShiftGate() {
       .map(({ t, g }) => ({ id: t.id, title: t.title, sub: sub[g], dot: dot[g], white: g === 'changes' || g === 'late' }));
     return (
       <MidnightOn signedIn={state.first_in} breakMinutes={Math.round(state.break_allowance_seconds / 60)} late={state.late_minutes} peek={peek}
+        worked={live.worked} busy={startBreak.isPending}
+        onBreak={() => startBreak.mutate(undefined, { onSuccess: () => setJustOn(false), onError: (e) => toast({ title: e.message, tone: 'danger' }) })}
         cta={makes ? 'Open my Today' : 'Let\u2019s go'} onGo={() => { setJustOn(false); if (makes) navigate('/today'); }} />
     );
   }
@@ -467,7 +471,8 @@ function ShiftGate() {
   const late = start ? Math.floor((Date.now() - start) / 60_000) : 0;
   const startShift = () => clockIn.mutate(undefined, {
     onSuccess: (s) => {
-      if (midnight) setJustOn(true);
+      // The phone look says it on the full "You're on" screen instead.
+      if (midnight) { setJustOn(true); return; }
       toast({
         title: 'Shift started',
         body: s.arrival === 'on_time' || s.arrival === 'off_schedule' ? 'Have a great one.' : `Signed in ${s.late_minutes} min after your shift began.`,
