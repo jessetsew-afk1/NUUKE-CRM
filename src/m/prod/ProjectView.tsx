@@ -10,7 +10,6 @@ import clsx from 'clsx';
 import { CalendarRange, ChevronDown, Pencil } from 'lucide-react';
 import { progressOf, useTasks, type ProjectWithTeam } from '@/data/projects';
 import { ProjectCalendar } from '@/projects/PlanCalendar';
-import { Files } from '@/projects/Files';
 import { Messages } from '@/projects/Messages';
 import { Overview } from '@/projects/Overview';
 import { Team } from '@/projects/Team';
@@ -19,6 +18,7 @@ import { BackButton, RoundButton } from '@/m/sheet';
 import { ProjectSwitcher } from './Switcher';
 import { MidnightBoard } from './Board';
 import { MidnightContent } from './Content';
+import { MidnightFiles } from './Files';
 import { MidnightSprint } from './Sprint';
 import { ClientHome } from '@/m/client/Home';
 import { ClientReviews } from '@/m/client/Reviews';
@@ -96,7 +96,7 @@ function TeamProject({ project, tabs, active, pending, unread, canManage, mine, 
         {active === 'board' && <MidnightBoard project={project} canEdit />}
         {active === 'sprints' && <MidnightSprint project={project} canEdit />}
         {active === 'calendar' && <ProjectCalendar project={project} canEdit />}
-        {active === 'files' && <Files project={project} canEdit isClient={false} />}
+        {active === 'files' && <MidnightFiles project={project} />}
         {active === 'content' && <MidnightContent project={project} canEdit />}
         {active === 'team' && <Team project={project} isClient={false} onManage={canManage ? onEdit : undefined} />}
         {active === 'messages' && <Messages project={project} isClient={false} />}

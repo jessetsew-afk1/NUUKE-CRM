@@ -56,7 +56,7 @@ export function MidnightGate({ name, greeting, state, waiting, grace, busy, onSt
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
   useEffect(() => { if (!busy) setHold(0); }, [busy]);
 
-  const sub = [state.scheduled_start ? `Your shift starts at ${time(state.scheduled_start)}` : resume ? 'Welcome back' : 'Ready when you are',
+  const sub = [state.scheduled_start ? `Your shift ${late > 0 ? 'started' : 'starts'} at ${time(state.scheduled_start)}` : resume ? 'Welcome back' : 'Ready when you are',
     waiting ? `${waiting} task${waiting === 1 ? '' : 's'} waiting` : null].filter(Boolean).join(' · ');
 
   return (

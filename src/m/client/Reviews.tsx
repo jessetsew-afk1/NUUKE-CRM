@@ -88,8 +88,16 @@ export function ClientReviews({ project }: { project: ProjectWithTeam }) {
   );
 }
 
-function Tile({ f, i, url, onOpen }: { f: ProjectFile; i: number; url?: string; onOpen: () => void }) {
-  const badge = f.from_client ? (['#5ab8ff', 'From you'] as [string, string]) : BADGE[f.review_status];
+/** What a tile's badge says: the client's view, or the team's ("With client", "Internal"). */
+export function badgeFor(f: ProjectFile, team = false): [string, string] | undefined {
+  if (f.from_client) return ['#5ab8ff', team ? 'From client' : 'From you'];
+  if (team && !f.client_visible) return ['#9a9aa3', 'Internal'];
+  if (team && f.review_status === 'pending') return ['#ff453a', 'With client'];
+  return BADGE[f.review_status];
+}
+
+export function Tile({ f, i, url, onOpen, team }: { f: ProjectFile; i: number; url?: string; onOpen: () => void; team?: boolean }) {
+  const badge = badgeFor(f, team);
   const Icon = f.external_url ? Link2 : f.mime_type?.startsWith('video/') ? Film : FileText;
   return (
     <button type="button" onClick={onOpen} aria-label={f.title}
