@@ -244,7 +244,7 @@ export function ChatList({ activeKey, compact }: { activeKey?: string; compact?:
                   { key: 'mute', label: r.muted ? 'Unmute' : 'Mute', icon: r.muted ? <Bell className="size-5" /> : <BellOff className="size-5" />, className: 'bg-[#6e6e76]', onClick: () => (r.muted ? void act(r, { muted_until: null, notify: 'all' }) : (setOpenRow(null), setMuteFor(r))) },
                   { key: 'archive', label: r.archived ? 'Unarchive' : 'Archive', icon: r.archived ? <ArchiveRestore className="size-5" /> : <Archive className="size-5" />, className: 'bg-bad', onClick: () => void act(r, { archived: !r.archived }) },
                 ]}>
-                <RowCard r={r} me={me} people={people} typers={typers} draft={draft} active={activeKey !== undefined && rowMatches(r, activeKey)} compact={compact} stacked={midnight && !compact} />
+                <RowCard r={r} me={me} people={people} typers={typers} draft={draft} active={activeKey !== undefined && rowMatches(r, activeKey)} compact={compact} stacked={midnight} />
               </SwipeRow>
             );
           })}
@@ -268,6 +268,7 @@ export function ChatList({ activeKey, compact }: { activeKey?: string; compact?:
   );
 }
 
+const cap = (n: number) => (n > 99 ? '99+' : n);
 const rowMatches = (r: Row, key: string) => key === refKey(r.open) || key.startsWith(`${r.key}:`) || key === r.key;
 
 function SheetButton({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
@@ -313,8 +314,8 @@ function RowCard({ r, me, people, typers, draft, active, compact, stacked }: { r
       {r.counts ? (
         <>
           {/* Stacked (phone) rows say it shorter, so the preview keeps its room: white = the client, lock = the team. */}
-          {r.counts.client > 0 && <span title={stacked ? `${r.counts.client} new from the client` : undefined} className="grid h-[22px] place-items-center rounded-full bg-white px-2 text-[11px] font-extrabold text-[#0b0b10] shadow-[inset_0_0_0_1px_rgba(0,0,0,.08)]">{stacked ? r.counts.client : `Client ${r.counts.client}`}</span>}
-          {r.counts.team > 0 && <span title={stacked ? `${r.counts.team} new in the team chat` : undefined} className={clsx('h-[22px] rounded-full px-2 text-[11px] font-extrabold', stacked ? 'flex items-center gap-0.5' : 'grid place-items-center', r.muted ? 'bg-[var(--c-control)] text-[color:var(--c-muted)]' : 'bg-iris text-white')}>{stacked ? <><Lock className="size-3" strokeWidth={2.6} aria-label="Team" />{r.counts.team}</> : `Team ${r.counts.team}`}</span>}
+          {r.counts.client > 0 && <span title={stacked ? `${r.counts.client} new from the client` : undefined} className="grid h-[22px] place-items-center rounded-full bg-white px-2 text-[11px] font-extrabold text-[#0b0b10] shadow-[inset_0_0_0_1px_rgba(0,0,0,.08)]">{stacked ? cap(r.counts.client) : `Client ${r.counts.client}`}</span>}
+          {r.counts.team > 0 && <span title={stacked ? `${r.counts.team} new in the team chat` : undefined} className={clsx('h-[22px] rounded-full px-2 text-[11px] font-extrabold', stacked ? 'flex items-center gap-0.5' : 'grid place-items-center', r.muted ? 'bg-[var(--c-control)] text-[color:var(--c-muted)]' : 'bg-iris text-white')}>{stacked ? <><Lock className="size-3" strokeWidth={2.6} aria-label="Team" />{cap(r.counts.team)}</> : `Team ${r.counts.team}`}</span>}
           {!r.counts.client && !r.counts.team && r.marked && <span className="size-3 rounded-full bg-iris" aria-label="Marked unread" />}
         </>
       ) : r.unread > 0 ? <CountPill tone={r.muted ? 'muted' : 'iris'} n={r.unread} />

@@ -38,6 +38,12 @@
   --c-quote: rgba(255, 255, 255, 0.08);
   --c-pop: #1c1c21;
 }
+/* Midnight on a wide screen (iPad landscape, the phone look on a computer): the list and the thread sit
+   between the top bar and the floating tab bar, so the page is never taller than the screen and the
+   window never scrolls under the top bar. */
+@media (min-width: 1024px) {
+  .midnight { --chat-offset: calc(13rem + env(safe-area-inset-top, 0px)); }
+}
 .midnight .chat-root { background: #000; font-family: Figtree, var(--font-sans); }
 .midnight .chat-root .chat-title { font-family: Archivo, var(--font-display); font-weight: 900; letter-spacing: -0.045em; }
 

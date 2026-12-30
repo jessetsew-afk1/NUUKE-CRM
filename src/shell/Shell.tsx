@@ -86,7 +86,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {!midnight && <Sidebar groups={groups} />}
       <div className={midnight ? '' : 'lg:pl-[288px]'}>
         {/* Clients in the phone look get their project's own top row (Overview), as in the designs. */}
-        {midnight && role === 'client' ? <div aria-hidden style={{ height: 'calc(env(safe-area-inset-top) + 18px)' }} /> : <TopBar midnight={midnight} />}
+        {midnight && role === 'client' ? <><StatusBarStrip /><div aria-hidden style={{ height: 'calc(env(safe-area-inset-top) + 18px)' }} /></> : <TopBar midnight={midnight} />}
         <SignOutReminder />
         <main className={clsx('mx-auto w-full max-w-[1440px] px-4 pb-32 pt-0 sm:px-6 lg:px-8 lg:pt-2', !midnight && 'lg:pb-12')}>
           <motion.div
@@ -271,6 +271,32 @@ function MenuItem({ children, icon, onClick, danger }: { children: ReactNode; ic
 }
 
 /* ================================================================== top bar */
+/** Whether the page has scrolled at all: bars go from clear to frosted once content runs under them. */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled((window.scrollY || document.scrollingElement?.scrollTop || 0) > 4);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  return scrolled;
+}
+
+/**
+ * Clients in the phone look have no top bar, so this keeps the iPhone's clock and Dynamic Island
+ * clear: a strip the height of the status bar in the canvas colour, frosted like the top bar once
+ * the page scrolls under it.
+ */
+function StatusBarStrip() {
+  const scrolled = useScrolled();
+  return (
+    <div aria-hidden style={{ height: 'env(safe-area-inset-top)' }}
+      className={clsx('pointer-events-none fixed inset-x-0 top-0 z-20 transition-[background-color,backdrop-filter] duration-300',
+        scrolled ? 'bg-[color-mix(in_srgb,var(--canvas)_80%,transparent)] backdrop-blur-xl' : 'bg-[var(--canvas)]')} />
+  );
+}
+
 function TopBar({ midnight }: { midnight: boolean }) {
   const { profile, agent } = useAuth();
   const { unread } = useNotifications();
@@ -279,13 +305,7 @@ function TopBar({ midnight }: { midnight: boolean }) {
   const ref = useClickOutside<HTMLDivElement>(() => setMenu(false), menu);
   // Like an iOS navigation bar: clear at the top of the page, frosted once content scrolls under it
   // (and under the clock in the iPhone app), so nothing ever shows through the logo and buttons.
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const on = () => setScrolled((window.scrollY || document.scrollingElement?.scrollTop || 0) > 4);
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
-  }, []);
+  const scrolled = useScrolled();
 
   return (
     <header className={clsx('sticky top-0 z-20 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+1rem)] transition-[background-color,backdrop-filter,box-shadow] duration-300 sm:px-6 lg:px-8 lg:pb-0',
