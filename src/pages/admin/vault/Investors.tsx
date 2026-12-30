@@ -104,7 +104,7 @@ export function Investors() {
   );
 }
 const Mini = ({ label, value, strong }: { label: string; value: string; strong?: boolean }) => (
-  <div><div className="text-3 text-[11px] font-bold uppercase tracking-wide">{label}</div><div className={clsx('tabular mt-0.5 font-display text-[18px] font-extrabold', strong && 'text-iris')}>{value}</div></div>
+  <div><div className="text-3 text-[11px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{label}</div><div className={clsx('tabular mt-0.5 font-display text-[18px] font-extrabold', strong && 'text-iris')}>{value}</div></div>
 );
 
 /* ============================================================ the card */
@@ -180,7 +180,7 @@ function InvestorDetail({ inv, onBack }: { inv: VInvestor; onBack: () => void })
         {mode === 'pro' && <Tile label="Total value multiple" value={fmtValue(s.moic, 'x')} def="(Paid + owed + capital still invested) ÷ invested. Also called MOIC/TVPI. 1.5× means every $1 is now worth $1.50." />}
         {mode === 'pro' && <Tile label="IRR (yearly)" value={fmtValue(s.irrAnnual, 'pct')} def="Internal rate of return: the yearly interest rate this investment has effectively earned, counting when each dollar moved. Assumes their capital is still theirs." />}
         <div className={clsx('glass col-span-2 rounded-[22px] p-4', mode === 'pro' ? 'md:col-span-4' : 'md:col-span-2')}>
-          <div className="text-2 flex items-center gap-1 text-[12px] font-semibold uppercase tracking-wide">Payback<Def text="How much of their investment has come back to them as payouts and returned capital." /></div>
+          <div className="text-2 flex items-center gap-1 text-[12px] font-semibold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Payback<Def text="How much of their investment has come back to them as payouts and returned capital." /></div>
           <div className="mt-2 flex items-center gap-3">
             <ProgressBar className="flex-1" value={Math.min(1, s.paybackProgress ?? 0)} max={1} tone={inv.color ?? undefined} />
             <span className="tabular font-bold">{fmtValue(s.paybackProgress, 'pct')}</span>
@@ -248,14 +248,14 @@ function InvestorDetail({ inv, onBack }: { inv: VInvestor; onBack: () => void })
 function Tile({ label, value, def, sub, accent, danger }: { label: string; value: string; def: string; sub?: string; accent?: boolean; danger?: boolean }) {
   return (
     <div className="glass rounded-[22px] p-4">
-      <div className="text-2 flex items-center gap-1 text-[12px] font-semibold uppercase tracking-wide">{label}<Def text={def} /></div>
+      <div className="text-2 flex items-center gap-1 text-[12px] font-semibold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{label}<Def text={def} /></div>
       <div className={clsx('tabular mt-2 font-display text-[24px] font-extrabold leading-none', accent && 'text-iris', danger && 'text-bad')}>{value}</div>
       {sub && <div className="text-3 mt-1.5 text-[12px]">{sub}</div>}
     </div>
   );
 }
 const Term = ({ k, v }: { k: string; v: string }) => (
-  <div><dt className="text-3 text-[11.5px] font-bold uppercase tracking-wide">{k}</dt><dd className="mt-0.5">{v}</dd></div>
+  <div><dt className="text-3 text-[11.5px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{k}</dt><dd className="mt-0.5">{v}</dd></div>
 );
 
 /** The month the investor asks about, in the words they use. */
@@ -321,7 +321,7 @@ function Statement({ inv, rows }: { inv: VInvestor; rows: InvestorMonth[] }) {
       {!rows.length ? <Empty title="No months yet" /> : (
         <div className="scroll-x">
           <table className="w-full min-w-[1300px] text-[13px]">
-            <thead className="text-3 text-right text-[11px] font-bold uppercase tracking-wide">
+            <thead className="text-3 text-right text-[11px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
               <tr>
                 <th className="px-5 py-2 text-left">Month</th><th>Revenue</th><th>Gross profit</th><th>Commissions</th><th>Salaries</th><th>Rent</th>
                 <th>Other costs</th><th>Tax</th><th>Net profit</th><th>Agents</th><th>Clients</th><th>Their share</th><th>Paid</th><th>Owed</th><th>Spent from pot</th><th className="px-5">Left in pot</th>

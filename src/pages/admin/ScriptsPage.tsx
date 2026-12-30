@@ -52,7 +52,7 @@ export default function ScriptsPage() {
             const meta = SCOPES.find((x) => x.value === scope)!;
             return (
               <Panel key={scope} padded={false}>
-                <div className="flex items-center gap-2 px-5 pb-2 pt-4 text-[13px] font-extrabold uppercase tracking-wide text-[color:var(--text-2)]">
+                <div className="flex items-center gap-2 px-5 pb-2 pt-4 text-[13px] font-extrabold uppercase tracking-wide text-[color:var(--text-2)] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
                   <meta.icon className="size-4" />{scope === 'default' ? 'Default' : `By ${scope}`}
                 </div>
                 <div className="divide-y divide-[color:var(--hairline,rgba(127,127,127,.15))]">

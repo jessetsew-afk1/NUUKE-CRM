@@ -88,6 +88,13 @@ function Row({ i, k, onOpen }: { i: Invoice; k: number; onOpen: () => void }) {
   );
 }
 
+/** "$1,250.00" with the cents greyed, as on the designs' invoice. */
+function Amount({ text }: { text: string }) {
+  const m = /^(.*?)([.,]\d{2})(\D*)$/.exec(text);
+  if (!m) return <>{text}</>;
+  return <>{m[1]}<span className="text-[#6e6e76]">{m[2]}</span>{m[3]}</>;
+}
+
 function Detail({ i }: { i: Invoice }) {
   const items = invoiceItems(i);
   const due = isDue(i);
@@ -100,7 +107,7 @@ function Detail({ i }: { i: Invoice }) {
   return (
     <div className="pt-1">
       <p className="text-[13px] font-bold text-[#6e6e76]">{brandName(i.brand)} · {i.number}</p>
-      <h2 className="m-display mt-1 text-[30px] leading-tight">{money(i.currency, i.total)}</h2>
+      <h2 className="m-display tabular mt-1.5 text-[56px] leading-[0.95] tracking-[-0.055em]"><Amount text={money(i.currency, i.total)} /></h2>
       <p className="mt-1 text-[15px] font-semibold">{i.purpose}</p>
       <p className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-[#6e6e76]">
         <span className="rounded-full px-2 py-0.5 text-[11px] font-extrabold" style={{ background: s.bg, color: s.ink }}>{s.label}</span>

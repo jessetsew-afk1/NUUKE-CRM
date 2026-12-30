@@ -15,7 +15,7 @@ import { Skeleton } from '@/ui/kit';
 import { UploadSheet } from '@/projects/Files';
 import { BigTitle, Chips } from '@/m/ui';
 import { RoundButton } from '@/m/sheet';
-import { deckItems, useClientReviews } from './Home';
+import { ReviewGlow, deckItems, useClientReviews } from './Home';
 import { SwipeDeck } from './SwipeDeck';
 import { isMedia } from './media';
 
@@ -45,14 +45,17 @@ export function ClientReviews({ project }: { project: ProjectWithTeam }) {
       {files.isLoading ? <Skeleton className="h-44 rounded-[30px]" /> : (
         <>
           {toSwipe.length > 0 && (
-            <button type="button" onClick={() => setDeck(true)} className="m-rise m-press mb-2.5 flex w-full items-center gap-4 rounded-[30px] p-5 text-left text-white shadow-[0_18px_50px_-14px_rgba(124,92,255,0.8)]"
-              style={{ background: 'linear-gradient(150deg, #8f74ff, #5a3be6)' }}>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-extrabold text-[#e4dcff]">Ready for you</span>
-                <span className="m-display mt-1 block text-[28px] tracking-[-0.04em]">Review {toSwipe.length} new {toSwipe.length === 1 ? 'clip' : 'clips'}</span>
-              </span>
-              <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-[#0b0b10]"><ArrowRight className="size-5" strokeWidth={2.6} /></span>
-            </button>
+            <div className="m-rise relative mb-2.5">
+              <ReviewGlow />
+              <button type="button" onClick={() => setDeck(true)} className="m-press relative flex w-full items-center gap-4 rounded-[30px] p-5 text-left text-white shadow-[0_18px_50px_rgba(124,92,255,0.35)]"
+                style={{ background: 'linear-gradient(150deg, #8f74ff, #5a3be6)' }}>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-extrabold text-[#e4dcff]">Ready for you</span>
+                  <span className="m-display mt-1 block text-[28px] tracking-[-0.04em]">Review {toSwipe.length} new {toSwipe.length === 1 ? 'clip' : 'clips'}</span>
+                </span>
+                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-[#0b0b10]"><ArrowRight className="size-5" strokeWidth={2.6} /></span>
+              </button>
+            </div>
           )}
           {toOpen.map((f) => (
             <button key={f.id} type="button" onClick={() => navigate(`/projects/${project.id}/files/${f.id}`)}
@@ -79,7 +82,7 @@ export function ClientReviews({ project }: { project: ProjectWithTeam }) {
         </>
       )}
 
-      <SwipeDeck open={deck} items={deckItems(toSwipe, urls.data)} who={firstName(profile?.full_name)} team="the team"
+      <SwipeDeck open={deck} items={deckItems(toSwipe, urls.data, project)} who={firstName(profile?.full_name)} team="the team"
         onClose={() => { setDeck(false); refresh(project.id); }}
         onDecide={(it, d, note) => reviewFile(it.id, d === 'changes' ? 'changes_requested' : d, note)} />
       <UploadSheet mode={upload ? 'file' : null} project={project} canEdit={false} isClient onClose={() => setUpload(false)}

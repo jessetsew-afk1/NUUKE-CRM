@@ -106,7 +106,7 @@ function Setup({ filters, setFilters, onStart }: { filters: QueueFilters; setFil
             <Ring value={t?.dials ?? 0} max={t?.target ?? 250} size={176} stroke={14}>
               <div>
                 <div className="tabular font-display text-[40px] font-black leading-none">{t?.dials ?? '–'}</div>
-                <div className="text-3 mt-1 text-[12px] font-bold uppercase tracking-wider">of {t?.target ?? 250} today</div>
+                <div className="text-3 mt-1 text-[12px] font-bold uppercase tracking-wider [.midnight_&]:normal-case [.midnight_&]:tracking-normal">of {t?.target ?? 250} today</div>
               </div>
             </Ring>
             <div className="min-w-0 flex-1 text-center sm:text-left">
@@ -564,7 +564,7 @@ const cardVariants = {
 function SessionStat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="fill hidden rounded-2xl px-3 py-1.5 md:block">
-      <div className="text-3 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider">{icon}{label}</div>
+      <div className="text-3 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{icon}{label}</div>
       <div className="tabular text-[15px] font-extrabold">{value}</div>
     </div>
   );

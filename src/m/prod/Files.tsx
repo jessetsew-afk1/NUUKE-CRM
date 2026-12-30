@@ -37,7 +37,7 @@ export function MidnightFiles({ project }: { project: ProjectWithTeam }) {
   return (
     <div className="pb-4">
       <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 [&>div]:mr-0 [&>div]:pr-1">
+        <div className="min-w-0 flex-1 [&>div]:mr-0">
           <Chips<F> label="Show" value={filter} onChange={setFilter} options={[
             { v: 'all', label: 'All', n: all.length }, { v: 'waiting', label: 'With client', n: n('waiting') }, { v: 'changes', label: 'Changes', n: n('changes') },
             { v: 'approved', label: 'Approved', n: n('approved') }, { v: 'client', label: 'From client', n: n('client') }, { v: 'internal', label: 'Internal', n: n('internal') },

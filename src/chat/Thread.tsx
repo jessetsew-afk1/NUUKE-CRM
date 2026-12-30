@@ -78,6 +78,14 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
     setFresh(0);
   }, []);
+  // Bring a message into view by scrolling only the thread's own list. scrollIntoView would also scroll
+  // the window when the page is taller than the screen, pushing the thread up under the top bar.
+  const reveal = useCallback((el: HTMLElement, at: 'start' | 'center', smooth = false) => {
+    const box = scroller.current;
+    if (!box) return;
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    box.scrollTo({ top: at === 'center' ? top - (box.clientHeight - el.offsetHeight) / 2 : top, behavior: smooth ? 'smooth' : 'auto' });
+  }, []);
 
   const onArrive = useCallback((m: ChatMessage) => {
     if (m.author_id === me) return;
@@ -113,7 +121,7 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
     firstScroll.current = key;
     const target = jumpTo ?? divider.current.id;
     const el = target ? scroller.current?.querySelector<HTMLElement>(`[data-mid="${target}"]`) : null;
-    if (el) el.scrollIntoView({ block: jumpTo ? 'center' : 'start' });
+    if (el) reveal(el, jumpTo ? 'center' : 'start');
     else toBottom(false);
     if (jumpTo) {
       if (el) flashAt(jumpTo);
@@ -168,9 +176,9 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
     }
     const el = scroller.current?.querySelector<HTMLElement>(`[data-mid="${id2}"]`);
     if (!el) { toast({ title: 'That message is no longer here', tone: 'info' }); return; }
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    reveal(el, 'center', true);
     flashAt(id2);
-  }, [older, toast]);
+  }, [older, toast, reveal]);
   jumpTo2.current = jump;
 
   /* ---------------------------------------------------------- marking read */
@@ -436,7 +444,7 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
               </div>
             )}
             {divider.current?.id === m.id && (
-              <div className="my-4 flex items-center gap-3 text-[12px] font-extrabold uppercase tracking-wider text-iris">
+              <div className="my-4 flex items-center gap-3 text-[12px] font-extrabold uppercase tracking-wider text-iris [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
                 <span className="h-px flex-1 bg-iris/40" />{divider.current.count} unread message{divider.current.count === 1 ? '' : 's'}<span className="h-px flex-1 bg-iris/40" />
               </div>
             )}

@@ -178,7 +178,7 @@ export function MetricTile({ k, value, compare, big, className, series }: {
       className={clsx('glass group relative overflow-hidden rounded-[22px] p-4', className)}>
       <div className="pointer-events-none absolute -right-10 -top-12 size-32 rounded-full opacity-[.22] blur-2xl transition-opacity group-hover:opacity-40" style={{ background: color }} />
       <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: `linear-gradient(90deg, ${color}, transparent)` }} />
-      <div className="text-2 relative flex items-start gap-1 text-[11.5px] font-bold uppercase leading-tight tracking-wide">
+      <div className="text-2 relative flex items-start gap-1 text-[11.5px] font-bold uppercase leading-tight tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
         <span className="line-clamp-2">{d.name}{d.abbr && mode === 'pro' && !d.name.toUpperCase().includes(d.abbr.toUpperCase()) ? ` · ${d.abbr}` : ''}</span>
         <Def text={d.def} formula={mode === 'pro' ? d.formula : undefined} good={d.good} />
       </div>

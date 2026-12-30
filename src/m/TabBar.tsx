@@ -18,6 +18,8 @@ const ic = (C: typeof Star) => <C className="size-[22px]" strokeWidth={2.2} />;
 export interface TabContext {
   role: Role; salesLead: boolean; projectManager: boolean;
   samples?: number; chats?: number; reviews?: number; outreachDue?: number; textsToSend?: number;
+  /** Unread project messages, for the Projects tab (not the same thing as unread chats). */
+  projects?: number;
   projectId?: number | null; hasChats: boolean;
 }
 
@@ -30,14 +32,14 @@ export function tabsFor(c: TabContext): NavItem[] {
   switch (c.role) {
     case 'admin':
       return [{ to: '/admin', label: 'Today', icon: ic(LayoutDashboard), end: true }, samples,
-        chats({ to: '/admin/meetings', label: 'Meetings', icon: ic(CalendarDays) }), { to: '/projects', label: 'Projects', icon: ic(FolderKanban), badge: c.chats }];
+        chats({ to: '/admin/meetings', label: 'Meetings', icon: ic(CalendarDays) }), { to: '/projects', label: 'Projects', icon: ic(FolderKanban), badge: c.projects }];
     case 'sales':
       return c.salesLead
         ? [{ to: '/sales', label: 'Dialer', icon: ic(Headphones), end: true }, samples, meetings, chats({ to: '/sales/leads', label: 'Leads', icon: ic(Inbox) })]
         : [{ to: '/sales', label: 'Dialer', icon: ic(Headphones), end: true }, { to: '/sales/leads', label: 'Leads', icon: ic(Inbox) }, meetings,
           chats({ to: '/sales/pipeline', label: 'Pipeline', icon: ic(ListChecks) })];
     case 'production':
-      return [{ to: '/today', label: 'Today', icon: ic(CalendarCheck) }, samples, { to: '/projects', label: 'Projects', icon: ic(FolderKanban), badge: c.chats },
+      return [{ to: '/today', label: 'Today', icon: ic(CalendarCheck) }, samples, { to: '/projects', label: 'Projects', icon: ic(FolderKanban), badge: c.projects },
         chats({ to: '/work/tasks', label: 'Tasks', icon: ic(ListChecks) })];
     case 'setter':
       return [{ to: '/outreach', label: 'Today', icon: ic(Mic), end: true, badge: c.outreachDue }, { to: '/outreach/list', label: 'Prospects', icon: ic(ListChecks) },
@@ -59,24 +61,26 @@ export function MidnightTabBar({ tabs, groups, extra, more: hasMore = true }: { 
   const taken = useMemo(() => new Set(tabs.map((t) => t.to)), [tabs]);
   const rest = groups.map((g) => ({ ...g, items: g.items.filter((i) => !taken.has(i.to)) })).filter((g) => g.items.length);
   const moreActive = rest.some((g) => g.items.some((i) => pathname === i.to || (!i.end && pathname.startsWith(i.to + '/'))));
+  // Nothing left past the four tabs (setters): no More tab, and the four share the bar.
+  const showMore = hasMore && (rest.length > 0 || !!extra);
   return (
     <>
       <nav aria-label="Main"
         className={clsx('fixed inset-x-4 z-30 grid h-[68px] rounded-[34px] bg-[rgba(28,28,33,0.82)] p-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.5)] backdrop-blur-[24px] lg:inset-x-auto lg:left-1/2 lg:w-[460px] lg:-translate-x-1/2',
-          hasMore ? 'grid-cols-5' : 'grid-cols-4')}
+          showMore ? 'grid-cols-5' : 'grid-cols-4')}
         style={{ bottom: 'max(14px, calc(env(safe-area-inset-bottom) + 4px))' }}>
         {tabs.map((t) => (
           <NavLink key={t.to} to={t.to} end={t.end} className="relative block">
             {({ isActive }) => <Tab item={t} active={isActive} />}
           </NavLink>
         ))}
-        {hasMore && (
+        {showMore && (
           <button type="button" onClick={() => setMore(true)} className="relative block" aria-haspopup="dialog">
             <Tab item={{ to: '', label: 'More', icon: ic(MoreHorizontal) }} active={moreActive} />
           </button>
         )}
       </nav>
-      {hasMore && (
+      {showMore && (
         <PaperSheet open={more} onClose={() => setMore(false)} label="Everything">
           <EverythingList groups={rest} onGo={(to) => { navigate(to); setMore(false); }} />
           {extra}

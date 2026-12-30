@@ -95,7 +95,7 @@ export default function AdminSales() {
       <Panel padded={false} className="hidden overflow-hidden md:block">
         <div className="scroll-x">
           <table className="w-full min-w-[980px] text-left text-[13px]">
-            <thead className="text-3 text-[11px] font-bold uppercase tracking-wide">
+            <thead className="text-3 text-[11px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
               <tr className="border-b border-[var(--hairline)]">
                 <th className="px-5 py-3">Rep</th>
                 <Th k="dials">Dials</Th><Th k="connected">Connected</Th><Th k="prospects">Prospects</Th><Th k="meetings">Meetings</Th>

@@ -114,9 +114,9 @@ export function InfoSheet({ m, receipts, me, people, onClose }: { m: ChatMessage
   return (
     <Sheet open={!!m} onClose={onClose} title="Message info" width={460}>
       <div className="fill mb-4 rounded-2xl px-4 py-3 text-[14px]">{previewOf(m)}<div className="text-3 mt-1 text-[12px]">Sent {m ? friendly(m.created_at) : ''}</div></div>
-      <h3 className="mb-1 text-[13px] font-extrabold uppercase tracking-wider text-iris">Read by</h3>
+      <h3 className="mb-1 text-[13px] font-extrabold uppercase tracking-wider text-iris [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Read by</h3>
       {read.length ? <ul>{read.map((r) => <Row key={r.user_id} r={r} label={r.read_at ? friendly(r.read_at) : ''} />)}</ul> : <p className="text-2 mb-2 text-[14px]">No one yet.</p>}
-      <h3 className="mb-1 mt-4 text-[13px] font-extrabold uppercase tracking-wider text-[color:var(--text-2)]">Delivered to</h3>
+      <h3 className="mb-1 mt-4 text-[13px] font-extrabold uppercase tracking-wider text-[color:var(--text-2)] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Delivered to</h3>
       {reached.length ? <ul>{reached.map((r) => <Row key={r.user_id} r={r} label="Delivered" />)}</ul> : <p className="text-2 text-[14px]">{read.length ? 'Everyone it reached has read it.' : 'Not on anyone’s device yet.'}</p>}
     </Sheet>
   );
@@ -190,7 +190,7 @@ export function ChatInfoSheet({ open, onClose, chatRef, title, subtitle, avatar,
         )}
 
         <div className="mt-5">
-          <div className="mb-2 text-[12px] font-extrabold uppercase tracking-wider text-[color:var(--text-2)]">Notifications</div>
+          <div className="mb-2 text-[12px] font-extrabold uppercase tracking-wider text-[color:var(--text-2)] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Notifications</div>
           <Capsule value={row?.notify ?? 'all'} onChange={(v) => void notify(v)}
             options={pair ? [{ value: 'all', label: 'All' }, { value: 'none', label: 'Off' }] : [{ value: 'all', label: 'All' }, { value: 'mentions', label: 'Mentions' }, { value: 'none', label: 'Off' }]} />
           <button type="button" onClick={() => setMute(true)} className="fill mt-2 flex h-12 w-full items-center gap-3 rounded-2xl px-4 text-left font-bold hover:bg-[var(--fill-2)]">
@@ -201,7 +201,7 @@ export function ChatInfoSheet({ open, onClose, chatRef, title, subtitle, avatar,
 
         {(pins.data?.length ?? 0) > 0 && (
           <div className="mt-5">
-            <div className="mb-2 text-[12px] font-extrabold uppercase tracking-wider text-[color:var(--text-2)]">Pinned</div>
+            <div className="mb-2 text-[12px] font-extrabold uppercase tracking-wider text-[color:var(--text-2)] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Pinned</div>
             <ul className="grid gap-1.5">
               {pins.data!.map((p) => (
                 <li key={p.id} className="fill flex items-center gap-3 rounded-2xl px-3 py-2">

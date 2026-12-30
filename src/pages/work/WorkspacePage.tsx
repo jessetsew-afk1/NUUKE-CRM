@@ -135,7 +135,7 @@ export default function WorkspacePage() {
 function Group({ label, tone, children }: { label: string; tone?: string; children: React.ReactNode }) {
   return (
     <div className="mb-3">
-      <div className={`mb-1 px-2 text-[11px] font-extrabold uppercase tracking-wider ${tone ?? 'text-3'}`}>{label}</div>
+      <div className={`mb-1 px-2 text-[11px] font-extrabold uppercase tracking-wider ${tone ?? 'text-3'} [.midnight_&]:normal-case [.midnight_&]:tracking-normal`}>{label}</div>
       {children}
     </div>
   );

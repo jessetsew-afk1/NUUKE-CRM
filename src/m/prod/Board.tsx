@@ -81,13 +81,13 @@ export function MidnightBoard({ project, canEdit }: { project: ProjectWithTeam; 
   return (
     <div>
       <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 [&>div]:mr-0 [&>div]:pr-1">
+        <div className="min-w-0 flex-1 [&>div]:mr-0">
           <Chips<Scope> label="Which tasks" value={sprintParam ? 'all' : sc} onChange={(v) => { setScope(v); if (sprintParam) { params.delete('sprint'); setParams(params, { replace: true }); } }}
             options={[...(active ? [{ v: 'current' as Scope, label: active.name }] : []), { v: 'all', label: 'All tasks' }, { v: 'none', label: 'No sprint' }]} />
         </div>
         {canEdit && (
           <button type="button" onClick={() => setDraft({ new: true })} aria-label="New task"
-            className="m-press grid size-[38px] shrink-0 place-items-center rounded-full bg-white text-[#0b0b10]"><Plus className="size-5" strokeWidth={2.6} /></button>
+            className="m-press relative grid size-[38px] shrink-0 place-items-center rounded-full bg-white text-[#0b0b10] after:absolute after:-inset-[3px] after:content-['']"><Plus className="size-5" strokeWidth={2.6} /></button>
         )}
       </div>
 

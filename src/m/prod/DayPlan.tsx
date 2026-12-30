@@ -3,7 +3,7 @@
  * client calls and deadlines from every project, with a red line for now. Ticking a deadline
  * marks the task done. The month view stays one tap away.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addDays, addWeeks, differenceInCalendarDays, format, isSameDay, parseISO, startOfWeek } from 'date-fns';
 import clsx from 'clsx';
@@ -16,7 +16,7 @@ import { Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { CAL_LEGEND, calendarItems } from '@/projects/Calendar';
 import { MonthCalendar } from '@/projects/MonthCalendar';
-import { BigTitle } from '@/m/ui';
+import { BigTitle, useOffscreenPause } from '@/m/ui';
 import { MSeg, MSwitch } from '@/m/sheet';
 
 type Kind = 'meet' | 'due' | 'post' | 'call' | 'launch';
@@ -42,7 +42,7 @@ export default function MidnightDayPlan() {
   const refresh = useProjectRefresh();
   const [view, setView] = useState<'day' | 'month'>('day');
   const [day, setDay] = useState(() => new Date());
-  const [mine, setMine] = useState(true);
+  const [mine, setMine] = useState(false);
   const [ticked, setTicked] = useState<Set<number>>(new Set());
   const today = new Date();
 
@@ -83,6 +83,31 @@ export default function MidnightDayPlan() {
   const rel = differenceInCalendarDays(day, today);
   const title = rel === 0 ? 'Today' : rel === 1 ? 'Tomorrow' : rel === -1 ? 'Yesterday' : format(day, 'EEEE');
   const weekend = [0, 6].includes(day.getDay());
+  const nowDot = useOffscreenPause<HTMLSpanElement>();
+  // The week strip pages a week at a time with a sideways swipe (phones), the arrow keys, or the chevrons
+  // that show beside it on a computer, so on a phone the seven days get the full width.
+  const strip = useRef<HTMLDivElement>(null);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const onDown = (e: PointerEvent) => { swipe.current = { x: e.clientX, y: e.clientY }; };
+  const onUp = (e: PointerEvent) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    setDay((d) => addWeeks(d, dx < 0 ? 1 : -1));
+    // The release can still land as a tap on a day; that tap must not undo the swipe.
+    swiped.current = true;
+    window.setTimeout(() => { swiped.current = false; }, 400);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : e.key === 'PageUp' ? -7 : e.key === 'PageDown' ? 7 : 0;
+    if (!step) return;
+    e.preventDefault();
+    setDay((d) => addDays(d, step));
+    requestAnimationFrame(() => strip.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus());
+  };
 
   const tick = async (x: Item) => {
     if (!x.taskId) return;
@@ -111,8 +136,8 @@ export default function MidnightDayPlan() {
 
   return (
     <div className="mx-auto max-w-[640px] pb-6">
-      <BigTitle sub={view === 'day' ? `${format(day, 'd MMM')} · ${list.length} thing${list.length === 1 ? '' : 's'}${deadlines ? ` · ${deadlines} due` : ''}` : 'Every project you are on'}
-        right={<MSeg id="plan-view" label="View" small className="w-[132px]" value={view} onChange={setView} options={[{ v: 'day', label: 'Day' }, { v: 'month', label: 'Month' }]} />}>
+      <BigTitle hero sub={view === 'day' ? `${format(day, 'd MMM')} · ${list.length} thing${list.length === 1 ? '' : 's'}${deadlines ? ` · ${deadlines} due` : ''}` : 'Every project you are on'}
+        subRight={<MSeg id="plan-view" label="View" small className="w-[132px]" value={view} onChange={setView} options={[{ v: 'day', label: 'Day' }, { v: 'month', label: 'Month' }]} />}>
         {view === 'day' ? title : 'Calendar'}
       </BigTitle>
 
@@ -124,8 +149,11 @@ export default function MidnightDayPlan() {
       ) : (
         <>
           <div className="flex items-center gap-1">
-            <button type="button" aria-label="Last week" onClick={() => setDay((d) => addWeeks(d, -1))} className="m-press grid h-[70px] w-7 shrink-0 place-items-center text-[#6e6e76]"><ChevronLeft className="size-5" /></button>
-            <div className="grid flex-1 grid-cols-7 gap-1">
+            <button type="button" aria-label="Last week" onClick={() => setDay((d) => addWeeks(d, -1))} className="m-press hidden h-[70px] w-7 shrink-0 place-items-center text-[#6e6e76] pointer-fine:grid"><ChevronLeft className="size-5" /></button>
+            <div ref={strip} role="group" aria-label={`Week of ${format(week[0], 'd MMMM')}. Swipe or use the arrow keys for other days.`} onKeyDown={onKey}
+              onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => { swipe.current = null; }}
+              onClickCapture={(e) => { if (swiped.current) { e.preventDefault(); e.stopPropagation(); } }}
+              className="grid flex-1 touch-pan-y grid-cols-7 gap-1">
               {week.map((d) => {
                 const on = isSameDay(d, day);
                 const xs = itemsOn(d);
@@ -141,7 +169,7 @@ export default function MidnightDayPlan() {
                 );
               })}
             </div>
-            <button type="button" aria-label="Next week" onClick={() => setDay((d) => addWeeks(d, 1))} className="m-press grid h-[70px] w-7 shrink-0 place-items-center text-[#6e6e76]"><ChevronRight className="size-5" /></button>
+            <button type="button" aria-label="Next week" onClick={() => setDay((d) => addWeeks(d, 1))} className="m-press hidden h-[70px] w-7 shrink-0 place-items-center text-[#6e6e76] pointer-fine:grid"><ChevronRight className="size-5" /></button>
           </div>
           <div className="mt-3 flex items-center gap-2">
             <MSwitch className="flex-1" on={mine} onChange={setMine} label="Only my deadlines" />
@@ -157,7 +185,7 @@ export default function MidnightDayPlan() {
                   {i === nowAt && (
                     <div aria-hidden className="mb-2.5 mt-0.5 flex items-center gap-2">
                       <span className="w-[52px] text-right text-[12px] font-extrabold text-bad">{format(new Date(), 'h:mm')}</span>
-                      <span className="ml-3 size-2.5 rounded-full bg-bad" /><span className="h-0.5 flex-1 rounded-full bg-bad" />
+                      <span ref={nowDot} className="m-now ml-3 size-2.5 rounded-full bg-bad" /><span className="h-0.5 flex-1 rounded-full bg-bad" />
                     </div>
                   )}
                   <div className="flex items-start gap-3">
@@ -170,12 +198,12 @@ export default function MidnightDayPlan() {
                     </span>
                     <button type="button" onClick={() => navigate(x.to)} className={clsx('min-w-0 flex-1 pt-[3px] text-left transition-opacity', done && 'opacity-45')}>
                       <span className="block text-[12px] font-bold" style={{ color: k.ink }}>{k.label}</span>
-                      <span className={clsx('block text-[16px] font-extrabold leading-snug', done && 'line-through')}>{x.title}</span>
+                      <span className={clsx('block text-[16px] font-extrabold leading-tight', done && 'line-through')}>{x.title}</span>
                       <span className="block truncate text-[13px] text-[#9a9aa3]">{x.sub}</span>
                     </button>
                     {x.taskId && (
                       <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Mark not done' : 'Mark done'}: ${x.title}`} onClick={() => void tick(x)}
-                        className={clsx('m-press mt-1.5 grid size-[30px] shrink-0 place-items-center rounded-full border-2', done ? 'border-mint bg-mint' : 'border-[#3a3a42]')}>
+                        className={clsx("m-press relative mt-1.5 grid size-[30px] shrink-0 place-items-center rounded-full border-2 after:absolute after:-inset-2 after:content-['']", done ? 'border-mint bg-mint' : 'border-[#3a3a42]')}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#04140d" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ opacity: done ? 1 : 0 }}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                       </button>
                     )}

@@ -181,7 +181,7 @@ function WorkSheet({ task, file, onClose }: { task: WorkTask | null; file?: Work
 
         {redo && (
           <div className="rounded-2xl bg-bad/10 p-4 ring-1 ring-bad/30">
-            <div className="text-[12px] font-extrabold uppercase tracking-wide text-bad">{file?.review_status === 'rejected' ? 'Not usable' : 'Changes asked'}</div>
+            <div className="text-[12px] font-extrabold uppercase tracking-wide text-bad [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{file?.review_status === 'rejected' ? 'Not usable' : 'Changes asked'}</div>
             <p className="mt-1 text-[14.5px] font-semibold">{file?.review_note || 'No note. Ask in the team chat.'}</p>
           </div>
         )}

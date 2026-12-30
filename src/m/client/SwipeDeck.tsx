@@ -11,7 +11,8 @@ import { useToast } from '@/ui/toast';
 import { Layer, PaperSheet } from '@/m/sheet';
 
 export type DeckDecision = 'approved' | 'rejected' | 'changes';
-export interface DeckItem { id: number; url?: string | null; title: string; meta?: string; image?: boolean }
+/** One card. `by` is the first name of the person who made it, when known. */
+export interface DeckItem { id: number; url?: string | null; title: string; meta?: string; image?: boolean; by?: string }
 
 const NOPE = ['Not our style', 'Wrong products', 'Quality looks off', 'We don\u2019t need it'];
 const CHANGE = ['Shorter', 'Calmer music', 'Brighter', 'Add our logo', 'Change the text', 'Captions off'];
@@ -70,11 +71,14 @@ export function SwipeDeck({ open, items, who, team, onDecide, onClose }: {
 
   const n = (d: DeckDecision) => results.filter((r) => r.d === d).length;
   const word = (num: number, one: string, many: string) => `${num} ${num === 1 ? one : many}.`;
+  // Who hears about it: the person who made the clip ("Aqsa"), or the team when several people did.
+  const makers = [...new Set(results.map((r) => r.item.by ?? ''))];
+  const told = makers.length === 1 && makers[0] ? makers[0] : `${team[0].toUpperCase()}${team.slice(1)}`;
 
   return (
     <Layer open={open} onClose={onClose} label="Review clips" z={77}>
       {!done ? (
-        <div className="relative mx-auto h-full max-w-[520px]" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="relative mx-auto h-full max-w-[520px] overflow-hidden" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <div className="absolute inset-x-4 z-[3] flex gap-1" style={{ top: 'calc(env(safe-area-inset-top) + 10px)' }}>
             {deck.map((d, k) => (
               <span key={d.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
@@ -88,7 +92,7 @@ export function SwipeDeck({ open, items, who, team, onDecide, onClose }: {
             <button type="button" aria-label={muted ? 'Turn sound on' : 'Turn sound off'} onClick={() => setMuted((m) => !m)}
               className="m-press grid size-10 place-items-center rounded-full bg-black/40 backdrop-blur-md">{muted ? <VolumeX className="size-[18px]" /> : <Volume2 className="size-[18px]" />}</button>
           </div>
-          <div className="absolute inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+128px)]" style={{ top: 'calc(env(safe-area-inset-top) + 4px)' }}>
+          <div className="absolute inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+156px)]" style={{ top: 'calc(env(safe-area-inset-top) + 4px)' }}>
             {nextItem && (
               <div aria-hidden className="absolute inset-0 overflow-hidden rounded-[30px] transition-[transform,opacity] duration-300"
                 style={{ background: GRADS[(i + 1) % 3], transform: `scale(${fly ? 1 : 0.92})`, opacity: fly ? 1 : 0.5 }}>
@@ -105,17 +109,19 @@ export function SwipeDeck({ open, items, who, team, onDecide, onClose }: {
           </div>
         </div>
       ) : (
-        <div className="mx-auto flex h-full max-w-[520px] flex-col overflow-y-auto px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 80px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
+        <div className="mx-auto flex min-h-full max-w-[520px] flex-col px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + min(80px, 10dvh))', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
           <p className="m-word font-extrabold text-[#b8a6ff]">Thanks, {who}</p>
-          <h1 className="m-display mt-2.5 text-[50px] leading-[0.95] tracking-[-0.05em]">
+          <h1 className="m-display mt-2.5 text-[clamp(38px,6dvh,50px)] leading-[0.95] tracking-[-0.05em]">
             <span className="m-word block text-mint" style={{ animationDelay: '.06s' }}>{word(n('approved'), 'good', 'good')}</span>
             <span className="m-word block text-[#ffb547]" style={{ animationDelay: '.12s' }}>{word(n('changes'), 'change', 'changes')}</span>
             <span className="m-word block text-[#6e6e76]" style={{ animationDelay: '.18s' }}>{word(n('rejected'), 'not usable', 'not usable')}</span>
           </h1>
-          <p className="m-word mt-4 text-[16px] leading-relaxed text-[#9a9aa3]" style={{ animationDelay: '.24s' }}>{team[0].toUpperCase()}{team.slice(1)} has been told. We'll ping you when the changes are ready.</p>
+          <p className="m-word mt-4 text-[16px] leading-relaxed text-[#9a9aa3]" style={{ animationDelay: '.24s' }}>
+            {told} has been told.{n('changes') ? ' We\u2019ll ping you when the changes are ready.' : ''}
+          </p>
           <div className="mt-5 grid gap-1.5">
             {results.map((r, k) => {
-              const c = { approved: ['Good', '#0d2a20', '#34d3a0', 'Approved'], changes: ['Changes', '#2a1f08', '#ffb547', ''], rejected: ['Not usable', '#2a0f0d', '#ff8a82', ''] }[r.d];
+              const c = { approved: ['Good', '#0d2a20', '#34d3a0', r.item.image ? 'Approved' : 'Approved \u00b7 posting soon'], changes: ['Changes', '#2a1f08', '#ffb547', ''], rejected: ['Not usable', '#2a0f0d', '#ff8a82', ''] }[r.d];
               return (
                 <div key={r.item.id} className="m-rise flex items-center gap-3 rounded-[20px] bg-[#121215] py-2.5 pl-2.5 pr-3.5" style={{ animationDelay: `${0.28 + k * 0.05}s` }}>
                   <span className="h-[52px] w-[34px] shrink-0 overflow-hidden rounded-[10px]" style={{ background: GRADS[k % 3] }}>
@@ -134,7 +140,7 @@ export function SwipeDeck({ open, items, who, team, onDecide, onClose }: {
 
       <PaperSheet open={!!sheet} onClose={() => { setSheet(null); setPicked([]); setNote(''); }} label={sheet === 'changes' ? 'What should change?' : 'Why won\u2019t it work?'} z={90}>
         <h2 className="m-display text-[28px] tracking-[-0.035em]">{sheet === 'changes' ? 'What should change?' : 'Why won\u2019t it work?'}</h2>
-        <p className="mb-3.5 mt-1 text-[14px] text-[#6e6e76]">{sheet === 'changes' ? `Your note goes straight to ${team}.` : 'Pick one so the team knows what to avoid next time.'}</p>
+        <p className="mb-3.5 mt-1 text-[14px] text-[#6e6e76]">{sheet === 'changes' ? (item?.by ? `Your note goes straight to ${item.by}, who made it.` : `Your note goes straight to ${team}.`) : 'Pick one so the team knows what to avoid next time.'}</p>
         <div className="flex flex-wrap gap-1.5">
           {(sheet === 'changes' ? CHANGE : NOPE).map((c) => {
             const on = picked.includes(c);
@@ -161,7 +167,7 @@ export function SwipeDeck({ open, items, who, team, onDecide, onClose }: {
 
 function Round({ label, onClick, className, children }: { label: string; onClick: () => void; className: string; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="m-press flex flex-col items-center gap-1.5 text-[12px] font-bold text-[#9a9aa3]">
+    <button type="button" aria-label={label} onClick={onClick} className="m-press flex flex-col items-center gap-1.5 text-[12px] font-bold text-[#9a9aa3] [--press:0.9]">
       <span className={clsx('grid place-items-center rounded-full', className)}>{children}</span>{label}
     </button>
   );
@@ -184,12 +190,16 @@ function Card({ item, grad, muted, paused, fly, nudge, onSwipe }: {
     else if (fly === 'rejected') void animate(x, -560, { duration: 0.32, ease: [0.4, 0, 1, 1] });
     else if (fly === 'changes') void animate(y, -1000, { duration: 0.34, ease: [0.4, 0, 1, 1] });
   }, [fly, x, y]);
-  // A first-time hint: the top card leans right and back once.
+  // A first-time hint: the top card shows all three moves once (right, left, up) and settles back.
   useEffect(() => {
-    if (!nudge) return;
-    const id = window.setTimeout(() => { void animate(x, [0, 46, 0], { duration: 1, ease: 'easeInOut' }); }, 700);
+    if (!nudge || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const go = { duration: 1.6, times: [0, 0.25, 0.55, 0.8, 1], ease: [0.4, 0, 0.2, 1] as const };
+    const id = window.setTimeout(() => {
+      void animate(x, [0, 26, -22, 0, 0], go);
+      void animate(y, [0, 0, 0, -16, 0], go);
+    }, 1200);
     return () => window.clearTimeout(id);
-  }, [nudge, x]);
+  }, [nudge, x, y]);
   const end = (_: unknown, info: PanInfo) => {
     const { offset: o, velocity: v } = info;
     if (o.x > 100 || v.x > 700) onSwipe('right');

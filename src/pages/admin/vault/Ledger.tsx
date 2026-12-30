@@ -93,7 +93,7 @@ export function EntryTable({ rows, onEdit, hideWho, grouped = true }: { rows: VE
     <div className="scroll-x">
       <PaymentEditor draft={paying} onClose={() => setPaying(null)} />
       <table className="w-full min-w-[720px] text-[13.5px]">
-        <thead className="text-3 text-left text-[11.5px] font-bold uppercase tracking-wide">
+        <thead className="text-3 text-left text-[11.5px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
           <tr><th className="px-5 py-2">Month</th><th>Kind</th><th>Type & description</th>{!hideWho && <th>Belongs to</th>}<th className="px-5 text-right">Amount</th><th /></tr>
         </thead>
         <tbody>

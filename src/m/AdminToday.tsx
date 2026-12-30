@@ -8,20 +8,24 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { motion } from 'framer-motion';
+import clsx from 'clsx';
 import { ChevronRight } from 'lucide-react';
 import { must, supabase } from '@/lib/supabase';
 import { useAttendanceBoard } from '@/data/admin';
 import { greeting, firstName } from '@/lib/format';
+import { usePeople } from '@/data/common';
 import { useAuth } from '@/app/auth';
 import { pkDay } from '@/data/emailOutreach';
 import { Skeleton } from '@/ui/kit';
 import { Chips, SectionTitle } from './ui';
-import { DEPT, type Department, type Sample } from '@/samples/data';
+import { DEPT, OFFER, OPEN, hm, offerOf, useSamples, type Department, type Sample } from '@/samples/data';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as unknown as SupabaseClient<any>;
 const DAY = 86400_000;
 const DAILY_GOAL = 1000;
+/** Yeses older than this are backlog on the samples queue, not "late" (src/samples/Queue.tsx). */
+const BACKLOG_MS = 48 * 3600_000;
 const podDept = (pod: string): Department =>
   ['ebooks', 'books', 'story-house'].includes(pod) ? 'books' : ['apps-product', 'ai-automation', '3d-motion'].includes(pod) ? 'build' : 'marketing';
 
@@ -42,14 +46,63 @@ function useNumbers() {
     queryKey: ['admin-today'], refetchInterval: 120_000, staleTime: 60_000,
     queryFn: async () => {
       const since = new Date(Date.now() - 7 * DAY).toISOString();
-      const [mail, leads, links] = await Promise.all([
+      const waiting = (stage: string) => db.from('email_leads').select('id', { count: 'exact', head: true }).eq('stage', stage);
+      const [mail, leads, links, toBook, questions] = await Promise.all([
         pages<Mail>((a, b) => db.from('email_messages').select('pod,inbox,direction,at,ext_id').gte('at', since).order('at', { ascending: false }).range(a, b)),
         pages<Sample>((a, b) => db.from('email_leads').select('id,pod,department,stage,stage_at,yes_at,due_at,sent_at,meeting_time,inbox').or(`yes_at.gte.${since},stage_at.gte.${since},meeting_time.gte.${since}`).range(a, b)),
         db.from('payment_links').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+        // Every one still waiting, however old: these are the admin's jobs, not this week's numbers.
+        waiting('meeting_requested'),
+        waiting('question'),
       ]);
-      return { mail: mail.filter((m) => !m.ext_id.startsWith('draft:')), leads, openPayments: links.count ?? 0 };
+      return { mail: mail.filter((m) => !m.ext_id.startsWith('draft:')), leads, openPayments: links.count ?? 0, toBook: toBook.count ?? 0, questions: questions.count ?? 0 };
     },
   });
+}
+
+/** The admin's jobs, as the board's three rows: meetings to give out, late samples, questions. Only the ones with something in them. */
+function Jobs({ toBook, questions }: { toBook: number; questions: number }) {
+  const board = useSamples();
+  const people = usePeople();
+  const now = Date.now();
+  // Late the way the samples queue counts it: still waiting (not in the send window), due passed, not backlog.
+  const late = (board.data?.samples ?? [])
+    .filter((s) => OPEN.includes(s.stage) && !s.send_after && s.due_at && Date.parse(s.due_at) < now && now - Date.parse(s.yes_at ?? s.stage_at) < BACKLOG_MS)
+    .sort((a, b) => Date.parse(a.due_at!) - Date.parse(b.due_at!));
+  const first = late[0];
+  const owner = first?.taken_by ? firstName(people.data?.find((p) => p.id === first.taken_by)?.full_name) : '';
+  const rows: { key: string; n: number; title: string; sub: string; to: string; tone: 'iris' | 'red' | 'dark' }[] = [];
+  if (toBook > 0) rows.push({ key: 'book', n: toBook, title: toBook === 1 ? 'Meeting to book' : 'Meetings to book', sub: toBook === 1 ? 'Drag it onto a closer' : 'Drag each onto a closer', to: '/samples/meetings', tone: 'iris' });
+  if (first) {
+    const what = OFFER[offerOf(first)].label.replace(/^Free /, '').toLowerCase();
+    const name = first.name.trim() || first.email.split('@')[0];
+    rows.push({
+      key: 'late', n: late.length, title: late.length === 1 ? 'Sample late' : 'Samples late', tone: 'red',
+      sub: [`${name}’s ${what}`, hm((now - Date.parse(first.due_at!)) / 1000), owner || 'Not taken'].join(' · ') + (late.length > 1 ? ` · +${late.length - 1} more` : ''),
+      to: late.length === 1 ? `/samples/card/${first.id}` : '/samples',
+    });
+  }
+  if (questions > 0) rows.push({ key: 'ask', n: questions, title: questions === 1 ? 'Question for you' : 'Questions for you', sub: questions === 1 ? 'A prospect asked something Claude won’t guess' : 'Prospects asked things Claude won’t guess', to: '/samples/email?tab=leads&stage=question', tone: 'dark' });
+  if (!rows.length) return null;
+  const look = {
+    iris: { card: 'bg-iris text-white', n: 'text-white', sub: 'text-white/75', chev: 'text-white/80' },
+    red: { card: 'bg-[#2a0d0b] text-white shadow-[inset_0_0_0_1.5px_rgba(255,69,58,0.45)]', n: 'text-bad', sub: 'text-[#ff8a82]', chev: 'text-[#ff8a82]' },
+    dark: { card: 'bg-[var(--glass)] text-white', n: 'text-warn', sub: 'text-2', chev: 'text-3' },
+  } as const;
+  return (
+    <div className="mt-2 grid gap-2">
+      {rows.map((r, i) => (
+        <Link key={r.key} to={r.to} className={clsx('m-rise m-press flex items-center gap-3 rounded-[24px] p-4', look[r.tone].card)} style={{ animationDelay: `${0.04 + i * 0.04}s` }}>
+          <span className={clsx('m-display tabular min-w-[24px] text-[30px]', look[r.tone].n)}>{r.n}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-extrabold leading-tight">{r.title}</span>
+            <span className={clsx('mt-0.5 line-clamp-2 text-[13px] font-semibold leading-snug', look[r.tone].sub)}>{r.sub}</span>
+          </span>
+          <ChevronRight className={clsx('size-[18px] shrink-0', look[r.tone].chev)} />
+        </Link>
+      ))}
+    </div>
+  );
 }
 
 export default function AdminToday() {
@@ -61,7 +114,7 @@ export default function AdminToday() {
 
   const n = useMemo(() => {
     if (!q.data) return null;
-    const { mail, leads, openPayments } = q.data;
+    const { mail, leads, openPayments, toBook, questions } = q.data;
     const now = Date.now();
     const isToday = (iso: string | null | undefined) => !!iso && pkDay(iso) === today;
     const sentToday = mail.filter((m) => m.direction === 'out' && isToday(m.at)).length;
@@ -70,7 +123,6 @@ export default function AdminToday() {
     const yesToday = leads.filter((l) => isToday(l.yes_at));
     const sentSamples = leads.filter((l) => l.sent_at && now - Date.parse(l.sent_at) < 7 * DAY);
     const onTime = sentSamples.filter((l) => l.due_at && Date.parse(l.sent_at!) <= Date.parse(l.due_at)).length;
-    const toBook = leads.filter((l) => l.stage === 'meeting_requested').length;
     const meetings = leads.filter((l) => l.meeting_time && Math.abs(Date.parse(l.meeting_time) - now) < 7 * DAY && ['booked', 'won'].includes(l.stage));
     const meetingsToday = meetings.filter((l) => isToday(l.meeting_time)).length;
     const won = leads.filter((l) => l.stage === 'won' && now - Date.parse(l.stage_at) < 7 * DAY).length;
@@ -101,6 +153,7 @@ export default function AdminToday() {
     return {
       sentToday, replyRate: sent7 ? Math.min(1, replies7 / sent7) : 0, yesToday, yesBy, onTime, sentSamples: sentSamples.length, toBook, meetings: meetings.length,
       meetingsToday, won, openPayments, live: live.length, late, byDept, inboxes: [...inboxes.entries()].sort((a, b) => b[1].sent - a[1].sent),
+      questions,
     };
   }, [q.data, today]);
 
@@ -124,7 +177,7 @@ export default function AdminToday() {
     { k: 'Payments open', v: String(n.openPayments), c: n.openPayments ? '#ff9f0a' : '#fff', s: 'Links sent, not paid', to: '/payments' },
   ];
   const funnel = n.byDept(dept);
-  const top = Math.max(1, funnel[0][1]);
+  const top = Math.max(1, ...funnel.map((f) => f[1]));
 
   return (
     <div className="mx-auto max-w-[760px] pb-6">
@@ -137,6 +190,8 @@ export default function AdminToday() {
         </div>
         <div className="mt-3 flex items-center justify-between text-[13px] font-extrabold"><span>{n.late ? `${n.late} sample${n.late === 1 ? ' is' : 's are'} late` : 'Every sample is on time'}</span><ChevronRight className="size-4" /></div>
       </Link>
+
+      <Jobs toBook={n.toBook} questions={n.questions} />
 
       <div className="mt-2 grid grid-cols-2 gap-2">
         {tiles.map((t, i) => (

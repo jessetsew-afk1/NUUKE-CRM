@@ -18,6 +18,7 @@ import { ProspectSheet } from '@/outreach/ProspectSheet';
 import type { ScriptContext } from '@/outreach/scripts';
 import { Button, Empty, Input, PageHeader, Panel, Picker, Pill, Ring, Sheet, Skeleton, Stat, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useLook } from '@/m/look';
 import { ProspectRows } from './OutreachList';
 import { usePeople } from '@/data/common';
 
@@ -41,14 +42,14 @@ export function useScriptContext(setterName?: string | null): ScriptContext & { 
   };
 }
 
-export default function OutreachPage() {
+export default function OutreachPage({ embedded }: { embedded?: boolean } = {}) {
   const { profile } = useAuth();
   const settings = useSettings();
   if (profile?.role === 'setter') return <SetterToday />;
   const runs = profile?.role === 'admin' || (!!settings.data && settings.data.outreach_closer_id === profile?.id);
   if (!settings.data) return <Skeleton className="h-40" />;
   if (!runs) return <Empty title="Outreach isn't yours to run" body="The closer and admins follow the appointment setters here." />;
-  return <Board />;
+  return <Board embedded={embedded} />;
 }
 
 /* ================================================================ the setter */
@@ -92,8 +93,8 @@ function SetterToday() {
           </div>
         </div>
         <div className="min-w-0">
-          <div className="text-3 text-[12px] font-bold uppercase tracking-[0.14em]">Today</div>
-          <h1 className="text-[26px] font-extrabold leading-tight">{doneToday ? 'Target hit! 🎉' : `Hi ${(profile?.full_name ?? '').split(' ')[0]}`}</h1>
+          <div className="text-3 text-[12px] font-bold uppercase tracking-[0.14em] [.midnight_&]:text-[14px] [.midnight_&]:text-[#9a9aa3] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Today</div>
+          <h1 className="text-[26px] font-extrabold leading-tight [.midnight_&]:my-1 [.midnight_&]:font-display [.midnight_&]:text-[34px] [.midnight_&]:font-black [.midnight_&]:leading-none">{doneToday ? 'Target hit! 🎉' : `Hi ${(profile?.full_name ?? '').split(' ')[0]}`}</h1>
           <p className="text-2 text-[13.5px]">Memos and follow-ups both count. {n ? `$${n.earned.toLocaleString()} earned from ${n.all.held} held calls.` : ''}</p>
         </div>
       </div>
@@ -220,8 +221,9 @@ function ReplyPicker({ open, rows, onClose, onPick }: { open: boolean; rows: Pro
 }
 
 /* ======================================================= closer and admins */
-function Board() {
+function Board({ embedded }: { embedded?: boolean }) {
   const { profile } = useAuth();
+  const { midnight } = useLook();
   const rows = useProspects();
   const people = usePeople();
   const [params, setParams] = useSearchParams();
@@ -246,15 +248,21 @@ function Board() {
   const current = rows.data?.find((p) => p.id === openId) ?? null;
   const n = nums.data;
   const booked = mine.filter((p) => p.status === 'booked').sort((a, b) => (a.call_at ?? '').localeCompare(b.call_at ?? ''));
+  const actions = <>
+    {profile?.role === 'admin' && <Button icon={<Settings2 className="size-4" />} onClick={() => setEditing(true)}>Settings</Button>}
+    <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>Add prospect</Button>
+  </>;
 
   return (
     <div>
-      <PageHeader eyebrow="Outreach" title="Appointment setting"
-        sub={`Instagram voice memos that book calls for ${ctx.closerFirst}. Mark each call Held or No-show after it happens.`}
-        right={<>
-          {profile?.role === 'admin' && <Button icon={<Settings2 className="size-4" />} onClick={() => setEditing(true)}>Settings</Button>}
-          <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>Add prospect</Button>
-        </>} />
+      {embedded && midnight ? (
+        // Inside Outreach on a phone the hub's big "Setters" is the title: just the actions here.
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-2">{actions}</div>
+      ) : (
+        <PageHeader eyebrow="Outreach" title="Appointment setting"
+          sub={`Instagram voice memos that book calls for ${ctx.closerFirst}. Mark each call Held or No-show after it happens.`}
+          right={actions} />
+      )}
 
       {setterIds.length > 1 && (
         <Picker className="mb-4 max-w-xs" label="Setter" value={setterId} onChange={setSetter}

@@ -16,6 +16,7 @@ import {
   type ChatRef, type SummaryRow,
 } from './data';
 import { MuteSheet } from './Sheets';
+import { useLook } from '@/m/look';
 import './chat.css';
 
 type Filter = 'all' | 'unread' | 'clients' | 'team' | 'direct';
@@ -54,6 +55,7 @@ const newest = (rows: (SummaryRow | undefined)[]) => rows.filter(Boolean).sort((
 /** The Chats list: filters, pinned rows, swipes, live previews with typing, drafts and ticks. */
 export function ChatList({ activeKey, compact }: { activeKey?: string; compact?: boolean }) {
   const { profile, isStaff } = useAuth();
+  const { midnight } = useLook();
   const me = profile?.id ?? '';
   const isClient = profile?.role === 'client';
   const navigate = useNavigate();
@@ -176,9 +178,10 @@ export function ChatList({ activeKey, compact }: { activeKey?: string; compact?:
   };
 
   return (
-    <div className={clsx('chat-root flex min-h-full flex-col', compact ? 'px-3 pt-3' : 'px-4 pt-[max(env(safe-area-inset-top),16px)]')}>
+    // In the phone look the page already sits in the shell's 16 px gutter under its top bar, so no second gutter here.
+    <div className={clsx('chat-root flex min-h-full flex-col', compact ? 'px-3 pt-3' : 'px-4 pt-[max(env(safe-area-inset-top),16px)] [.midnight_&]:px-0 [.midnight_&]:pt-0')}>
       <div className="flex items-end justify-between gap-3 px-1">
-        <h1 className={clsx('chat-title font-extrabold leading-none tracking-tight', compact ? 'text-[30px]' : 'mt-3 text-[44px]')}>{archivedView ? 'Archived' : 'Chats'}</h1>
+        <h1 className={clsx('chat-title font-extrabold leading-none tracking-tight', compact ? 'text-[30px]' : 'mt-3 text-[44px] [.midnight_&]:mt-1')}>{archivedView ? 'Archived' : 'Chats'}</h1>
         <div className="flex items-center gap-2">
           {archivedView && <button type="button" onClick={() => setArchivedView(false)} className="h-11 rounded-full bg-[var(--c-control)] px-4 text-[14px] font-bold">Done</button>}
           {isStaff && !archivedView && (
@@ -241,7 +244,7 @@ export function ChatList({ activeKey, compact }: { activeKey?: string; compact?:
                   { key: 'mute', label: r.muted ? 'Unmute' : 'Mute', icon: r.muted ? <Bell className="size-5" /> : <BellOff className="size-5" />, className: 'bg-[#6e6e76]', onClick: () => (r.muted ? void act(r, { muted_until: null, notify: 'all' }) : (setOpenRow(null), setMuteFor(r))) },
                   { key: 'archive', label: r.archived ? 'Unarchive' : 'Archive', icon: r.archived ? <ArchiveRestore className="size-5" /> : <Archive className="size-5" />, className: 'bg-bad', onClick: () => void act(r, { archived: !r.archived }) },
                 ]}>
-                <RowCard r={r} me={me} people={people} typers={typers} draft={draft} active={activeKey !== undefined && rowMatches(r, activeKey)} compact={compact} />
+                <RowCard r={r} me={me} people={people} typers={typers} draft={draft} active={activeKey !== undefined && rowMatches(r, activeKey)} compact={compact} stacked={midnight} />
               </SwipeRow>
             );
           })}
@@ -265,6 +268,7 @@ export function ChatList({ activeKey, compact }: { activeKey?: string; compact?:
   );
 }
 
+const cap = (n: number) => (n > 99 ? '99+' : n);
 const rowMatches = (r: Row, key: string) => key === refKey(r.open) || key.startsWith(`${r.key}:`) || key === r.key;
 
 function SheetButton({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
@@ -275,54 +279,84 @@ function SheetButton({ icon, label, onClick }: { icon: ReactNode; label: string;
   );
 }
 
-function RowCard({ r, me, people, typers, draft, active, compact }: { r: Row; me: string; people: Map<string, Profile>; typers: string[]; draft?: string; active: boolean; compact?: boolean }) {
+function RowCard({ r, me, people, typers, draft, active, compact, stacked }: { r: Row; me: string; people: Map<string, Profile>; typers: string[]; draft?: string; active: boolean; compact?: boolean; stacked?: boolean }) {
   const unread = r.unread > 0 || r.marked;
   const last = r.last;
   const mine = last?.last_author === me;
   const tick: Tick | undefined = mine && last?.last_id ? ((last.others_read_id ?? 0) >= last.last_id ? 'read' : (last.others_delivered_id ?? 0) >= last.last_id ? 'delivered' : 'sent') : undefined;
   const author = last?.last_author && !mine && (r.open.kind === 'p' || r.people.length > 1) ? people.get(last.last_author)?.full_name?.split(' ')[0] : null;
   const typer = typers.length ? people.get(typers[0])?.full_name?.split(' ')[0] : null;
+  const card = clsx('flex items-center gap-3.5 rounded-[24px] p-3.5 transition-colors',
+    active ? 'bg-iris/20 ring-1 ring-iris/60' : unread ? 'bg-[var(--c-unread-card)] text-[color:var(--c-unread-ink)]' : 'bg-[var(--c-raised)]', compact && 'p-3');
+  const icons = (
+    <>
+      {r.pinnedAt && <Pin className="size-3.5 shrink-0 rotate-45 opacity-60" />}
+      {r.muted && <BellOff className="size-3.5 shrink-0 opacity-60" />}
+    </>
+  );
+  const preview = typer ? (
+    <span className="truncate font-semibold text-iris">{r.open.kind === 'p' || r.people.length > 1 ? `${typer} is typing…` : 'typing…'}</span>
+  ) : draft ? (
+    <span className="truncate"><span className="font-semibold text-bad">Draft:</span> {draft}</span>
+  ) : last ? (
+    <>
+      {tick && <Ticks state={tick} />}
+      {r.lastTeam && !r.key.endsWith(':team') && <Lock className="size-3.5 shrink-0 text-iris" aria-label="Team chat" />}
+      <span className="truncate">{mine ? 'You: ' : author ? `${author}: ` : ''}{last.last_deleted ? <i>This message was deleted</i> : last.last_preview}</span>
+    </>
+  ) : (
+    <span className="truncate">{r.subtitle ?? 'No messages yet'}</span>
+  );
+  const when = <span className={clsx('text-[12px] font-semibold', unread && !r.muted ? 'text-iris' : 'opacity-60')}>{listTime(last?.last_at ?? null)}</span>;
+  const counts = (
+    <span className="flex items-center gap-1">
+      {r.mentions > 0 && <CountPill tone="iris"><AtSign className="size-3" strokeWidth={3} /></CountPill>}
+      {r.counts ? (
+        <>
+          {/* Stacked (phone) rows say it shorter, so the preview keeps its room: white = the client, lock = the team. */}
+          {r.counts.client > 0 && <span title={stacked ? `${r.counts.client} new from the client` : undefined} className="grid h-[22px] place-items-center rounded-full bg-white px-2 text-[11px] font-extrabold text-[#0b0b10] shadow-[inset_0_0_0_1px_rgba(0,0,0,.08)]">{stacked ? cap(r.counts.client) : `Client ${r.counts.client}`}</span>}
+          {r.counts.team > 0 && <span title={stacked ? `${r.counts.team} new in the team chat` : undefined} className={clsx('h-[22px] rounded-full px-2 text-[11px] font-extrabold', stacked ? 'flex items-center gap-0.5' : 'grid place-items-center', r.muted ? 'bg-[var(--c-control)] text-[color:var(--c-muted)]' : 'bg-iris text-white')}>{stacked ? <><Lock className="size-3" strokeWidth={2.6} aria-label="Team" />{cap(r.counts.team)}</> : `Team ${r.counts.team}`}</span>}
+          {!r.counts.client && !r.counts.team && r.marked && <span className="size-3 rounded-full bg-iris" aria-label="Marked unread" />}
+        </>
+      ) : r.unread > 0 ? <CountPill tone={r.muted ? 'muted' : 'iris'} n={r.unread} />
+        : r.marked && <span className="size-3 rounded-full bg-iris" aria-label="Marked unread" />}
+    </span>
+  );
+  // Phone look: two lines, like Messages. The name shares its line only with the time, and the
+  // preview shares its line with the counts, so neither is squeezed to nothing on a 390 px screen.
+  if (stacked) {
+    return (
+      <div data-unread={unread || undefined} className={card}>
+        {r.avatar}
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-center gap-1.5">
+            {r.key.endsWith(':team') && <Lock className="size-3.5 shrink-0 text-iris" />}
+            <span className={clsx('min-w-0 truncate text-[16px]', unread ? 'font-extrabold' : 'font-bold')}>{r.title}</span>
+            {icons}
+            <span className="ml-auto shrink-0 pl-2">{when}</span>
+          </span>
+          <span className={clsx('mt-1 flex min-w-0 items-center gap-1 text-[14px]', unread ? 'opacity-80' : 'text-[color:var(--c-muted)]')}>
+            <span className="flex min-w-0 flex-1 items-center gap-1">{preview}</span>
+            <span className="shrink-0 pl-1">{counts}</span>
+          </span>
+        </span>
+      </div>
+    );
+  }
   return (
-    <div data-unread={unread || undefined}
-      className={clsx('flex items-center gap-3.5 rounded-[24px] p-3.5 transition-colors',
-        active ? 'bg-iris/20 ring-1 ring-iris/60' : unread ? 'bg-[var(--c-unread-card)] text-[color:var(--c-unread-ink)]' : 'bg-[var(--c-raised)]', compact && 'p-3')}>
+    <div data-unread={unread || undefined} className={card}>
       {r.avatar}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           {r.key.endsWith(':team') && <Lock className="size-3.5 shrink-0 text-iris" />}
           <span className={clsx('truncate text-[16px]', unread ? 'font-extrabold' : 'font-bold')}>{r.title}</span>
-          {r.pinnedAt && <Pin className="size-3.5 shrink-0 rotate-45 opacity-60" />}
-          {r.muted && <BellOff className="size-3.5 shrink-0 opacity-60" />}
+          {icons}
         </span>
-        <span className={clsx('mt-0.5 flex min-w-0 items-center gap-1 text-[14px]', unread ? 'opacity-80' : 'text-[color:var(--c-muted)]')}>
-          {typer ? (
-            <span className="truncate font-semibold text-iris">{r.open.kind === 'p' || r.people.length > 1 ? `${typer} is typing…` : 'typing…'}</span>
-          ) : draft ? (
-            <span className="truncate"><span className="font-semibold text-bad">Draft:</span> {draft}</span>
-          ) : last ? (
-            <>
-              {tick && <Ticks state={tick} />}
-              {r.lastTeam && !r.key.endsWith(':team') && <Lock className="size-3.5 shrink-0 text-iris" aria-label="Team chat" />}
-              <span className="truncate">{mine ? 'You: ' : author ? `${author}: ` : ''}{last.last_deleted ? <i>This message was deleted</i> : last.last_preview}</span>
-            </>
-          ) : (
-            <span className="truncate">{r.subtitle ?? 'No messages yet'}</span>
-          )}
-        </span>
+        <span className={clsx('mt-0.5 flex min-w-0 items-center gap-1 text-[14px]', unread ? 'opacity-80' : 'text-[color:var(--c-muted)]')}>{preview}</span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1.5">
-        <span className={clsx('text-[12px] font-semibold', unread && !r.muted ? 'text-iris' : 'opacity-60')}>{listTime(last?.last_at ?? null)}</span>
-        <span className="flex items-center gap-1">
-          {r.mentions > 0 && <CountPill tone="iris"><AtSign className="size-3" strokeWidth={3} /></CountPill>}
-          {r.counts ? (
-            <>
-              {r.counts.client > 0 && <span className="grid h-[22px] place-items-center rounded-full bg-white px-2 text-[11px] font-extrabold text-[#0b0b10] shadow-[inset_0_0_0_1px_rgba(0,0,0,.08)]">Client {r.counts.client}</span>}
-              {r.counts.team > 0 && <span className={clsx('grid h-[22px] place-items-center rounded-full px-2 text-[11px] font-extrabold', r.muted ? 'bg-[var(--c-control)] text-[color:var(--c-muted)]' : 'bg-iris text-white')}>Team {r.counts.team}</span>}
-              {!r.counts.client && !r.counts.team && r.marked && <span className="size-3 rounded-full bg-iris" aria-label="Marked unread" />}
-            </>
-          ) : r.unread > 0 ? <CountPill tone={r.muted ? 'muted' : 'iris'} n={r.unread} />
-            : r.marked && <span className="size-3 rounded-full bg-iris" aria-label="Marked unread" />}
-        </span>
+        {when}
+        {counts}
       </span>
     </div>
   );

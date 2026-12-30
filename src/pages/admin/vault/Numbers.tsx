@@ -36,7 +36,7 @@ export function Numbers({ investorId, compact }: { investorId?: number; compact?
       <div className="scroll-x pb-3">
         <table className="text-[13px]" style={{ minWidth: 140 + fields.length * 118 }}>
           <thead>
-            <tr className="text-3 text-left text-[11px] font-bold uppercase tracking-wide">
+            <tr className="text-3 text-left text-[11px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
               <th className="sticky left-0 z-10 bg-[var(--canvas)] px-5 py-2">Month</th>
               {fields.map((f) => (
                 <th key={f.key} className="px-1.5 align-bottom">

@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
 import {
-  AlertTriangle, Bell, CheckCheck, ChevronRight, Coffee, LogOut, UserX, MoreHorizontal, Moon, Play, Shirt, Smartphone, Snowflake, Sun, Wallet,
+  AlertTriangle, Bell, ChevronRight, Coffee, LogOut, UserX, MoreHorizontal, Moon, Play, Shirt, Smartphone, Snowflake, Sun, Wallet,
 } from 'lucide-react';
 import { STAFF_ROLES, useAuth } from '@/app/auth';
 import { useAttendance, useLiveClock } from '@/app/attendance';
@@ -11,9 +11,9 @@ import { useNotifications } from '@/app/notifications';
 import { useTheme } from '@/app/theme';
 import { useToday } from '@/data/sales';
 import { Agent } from '@/agent/Agent';
-import { Button, Floating, IconButton, ProgressBar, Sheet, spring, useClickOutside } from '@/ui/kit';
+import { Button, IconButton, ProgressBar, Sheet, spring, useClickOutside } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
-import { ago, clock, duration, firstName, greeting, time } from '@/lib/format';
+import { clock, duration, firstName, greeting, time } from '@/lib/format';
 import { defaultProject, usePendingReviews, useProjects, useUnread, useCurrentProject } from '@/data/projects';
 import { ReviewDot } from '@/projects/bits';
 import { ErrorBoundary } from '@/app/recovery';
@@ -30,6 +30,7 @@ import { MidnightTabBar, tabsFor } from '@/m/TabBar';
 import { useWidgetSync } from '@/app/widgets';
 import { useChatBadge } from '@/chat';
 import { Logo } from './Logo';
+import { NotificationsPanel } from './NotificationsPanel';
 import { useSnowLedge, useSnowSwitch } from '@/xmas/SnowLayer';
 import { useMyDay } from '@/data/work';
 import { isDue, useMyInvoices } from '@/data/invoices';
@@ -77,15 +78,15 @@ export function Shell({ children }: { children: ReactNode }) {
   useWidgetSync(profile?.id);
   const tabs = useMemo(() => tabsFor({
     role, salesLead: !!profile?.is_sales_lead, projectManager: !!profile?.is_project_manager, samples: clips, chats: chatCount,
-    reviews, outreachDue, textsToSend, projectId, hasChats: role !== 'setter',
-  }), [role, profile?.is_sales_lead, profile?.is_project_manager, clips, chatCount, reviews, outreachDue, textsToSend, projectId]);
+    projects: unreadCount, reviews, outreachDue, textsToSend, projectId, hasChats: role !== 'setter',
+  }), [role, profile?.is_sales_lead, profile?.is_project_manager, clips, chatCount, unreadCount, reviews, outreachDue, textsToSend, projectId]);
 
   return (
     <div className="relative z-10 min-h-dvh">
       {!midnight && <Sidebar groups={groups} />}
       <div className={midnight ? '' : 'lg:pl-[288px]'}>
         {/* Clients in the phone look get their project's own top row (Overview), as in the designs. */}
-        {midnight && role === 'client' ? <div aria-hidden style={{ height: 'calc(env(safe-area-inset-top) + 18px)' }} /> : <TopBar midnight={midnight} />}
+        {midnight && role === 'client' ? <><StatusBarStrip /><div aria-hidden style={{ height: 'calc(env(safe-area-inset-top) + 18px)' }} /></> : <TopBar midnight={midnight} />}
         <SignOutReminder />
         <main className={clsx('mx-auto w-full max-w-[1440px] px-4 pb-32 pt-0 sm:px-6 lg:px-8 lg:pt-2', !midnight && 'lg:pb-12')}>
           <motion.div
@@ -116,7 +117,7 @@ function Sidebar({ groups }: { groups: ReturnType<typeof navFor> }) {
       <nav className="scroll-y no-scrollbar -mx-1 flex-1 px-1">
         {groups.map((g) => (
           <div key={g.label} className="mb-5">
-            <div className="text-3 mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.14em]">{g.label}</div>
+            <div className="text-3 mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.14em] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{g.label}</div>
             {g.items.map((item) => <SideLink key={item.to} item={item} />)}
           </div>
         ))}
@@ -270,6 +271,32 @@ function MenuItem({ children, icon, onClick, danger }: { children: ReactNode; ic
 }
 
 /* ================================================================== top bar */
+/** Whether the page has scrolled at all: bars go from clear to frosted once content runs under them. */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled((window.scrollY || document.scrollingElement?.scrollTop || 0) > 4);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  return scrolled;
+}
+
+/**
+ * Clients in the phone look have no top bar, so this keeps the iPhone's clock and Dynamic Island
+ * clear: a strip the height of the status bar in the canvas colour, frosted like the top bar once
+ * the page scrolls under it.
+ */
+function StatusBarStrip() {
+  const scrolled = useScrolled();
+  return (
+    <div aria-hidden style={{ height: 'env(safe-area-inset-top)' }}
+      className={clsx('pointer-events-none fixed inset-x-0 top-0 z-20 transition-[background-color,backdrop-filter] duration-300',
+        scrolled ? 'bg-[color-mix(in_srgb,var(--canvas)_80%,transparent)] backdrop-blur-xl' : 'bg-[var(--canvas)]')} />
+  );
+}
+
 function TopBar({ midnight }: { midnight: boolean }) {
   const { profile, agent } = useAuth();
   const { unread } = useNotifications();
@@ -278,13 +305,7 @@ function TopBar({ midnight }: { midnight: boolean }) {
   const ref = useClickOutside<HTMLDivElement>(() => setMenu(false), menu);
   // Like an iOS navigation bar: clear at the top of the page, frosted once content scrolls under it
   // (and under the clock in the iPhone app), so nothing ever shows through the logo and buttons.
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const on = () => setScrolled((window.scrollY || document.scrollingElement?.scrollTop || 0) > 4);
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
-  }, []);
+  const scrolled = useScrolled();
 
   return (
     <header className={clsx('sticky top-0 z-20 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+1rem)] transition-[background-color,backdrop-filter,box-shadow] duration-300 sm:px-6 lg:px-8 lg:pb-0',
@@ -324,7 +345,7 @@ function DialProgressPill() {
       title="Numbers dialled today"
     >
       <div className="text-left">
-        <div className="text-3 text-[10px] font-bold uppercase tracking-wider">Dialled today</div>
+        <div className="text-3 text-[10px] font-bold uppercase tracking-wider [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Dialled today</div>
         <div className="tabular text-[14px] font-extrabold leading-tight">
           {data.dials}<span className="text-3 font-semibold"> / {data.target}</span>
         </div>
@@ -370,7 +391,7 @@ function ShiftPill() {
       <motion.div layout className="glass flex h-12 items-center gap-2 rounded-[18px] pl-4 pr-1.5" style={{ boxShadow: '0 0 0 1.5px rgba(255,159,10,.5)' }}>
         <Coffee className="size-4 text-warn" />
         <div className="text-left">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-warn">On break</div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-warn [.midnight_&]:normal-case [.midnight_&]:tracking-normal">On break</div>
           <div className={clsx('tabular text-[14px] font-extrabold leading-tight', over && 'text-bad')}>
             {clock(live.onBreak)} <span className="text-3 text-[12px] font-semibold">· {duration(Math.max(0, allowance - live.breakUsed))} left</span>
           </div>
@@ -390,7 +411,7 @@ function ShiftPill() {
         <span className="relative inline-flex size-2.5 rounded-full bg-ok" />
       </span>
       <div className="text-left">
-        <div className="text-3 text-[10px] font-bold uppercase tracking-wider">On shift</div>
+        <div className="text-3 text-[10px] font-bold uppercase tracking-wider [.midnight_&]:normal-case [.midnight_&]:tracking-normal">On shift</div>
         <div className="tabular text-[14px] font-extrabold leading-tight">{clock(live.worked)}</div>
       </div>
       <IconButton
@@ -575,62 +596,3 @@ function TabBar({ groups }: { groups: ReturnType<typeof navFor> }) {
 }
 
 /* ========================================================= notifications */
-const TONE_DOT: Record<string, string> = { info: '#0A84FF', success: '#30C46C', warning: '#FF9F0A', danger: '#FF453A', celebrate: '#7C5CFF' };
-
-function NotificationsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { items, unread, markAllRead, markRead } = useNotifications();
-  const navigate = useNavigate();
-  // Portalled to <body>: inside the sticky header it could never rise above the bottom tab bar.
-  return (
-    <Floating>
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-[80]">
-          <motion.div className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-[4px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.aside
-            initial={{ x: 40, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 40, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-            className="glass-strong absolute bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] flex w-[min(420px,calc(100vw-24px))] flex-col rounded-[30px]"
-          >
-            <div className="flex items-center justify-between px-5 pb-3 pt-5">
-              <div>
-                <h2 className="text-xl font-extrabold">Notifications</h2>
-                <p className="text-3 text-[13px]">{unread ? `${unread} unread` : 'All caught up'}</p>
-              </div>
-              {unread > 0 && (
-                <Button size="sm" variant="ghost" icon={<CheckCheck className="size-4" />} onClick={() => void markAllRead()}>Mark all read</Button>
-              )}
-            </div>
-            <div className="scroll-y flex-1 px-3 pb-3">
-              {items.length === 0 && <p className="text-3 px-3 py-10 text-center text-sm">Nothing yet. Alerts about your leads, shifts and wins land here.</p>}
-              {items.map((n, idx) => (
-                <motion.button
-                  key={n.id}
-                  type="button"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(idx, 10) * 0.025 }}
-                  onClick={() => {
-                    if (!n.read_at) void markRead([n.id]);
-                    if (n.link) { navigate(n.link); onClose(); }
-                  }}
-                  className={clsx('flex w-full items-start gap-3 rounded-[18px] px-3 py-3 text-left hover:bg-[var(--fill)]', !n.read_at && 'bg-[var(--fill)]')}
-                >
-                  <span className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: n.read_at ? 'transparent' : TONE_DOT[n.tone] ?? '#0A84FF', boxShadow: n.read_at ? 'inset 0 0 0 1.5px var(--fill-2)' : undefined }} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[14px] font-bold leading-snug">{n.title}</span>
-                    {n.body && <span className="text-2 mt-0.5 block text-[13px] leading-snug">{n.body}</span>}
-                    <span className="text-3 mt-1 block text-[12px]">{ago(n.created_at)}</span>
-                  </span>
-                </motion.button>
-              ))}
-            </div>
-          </motion.aside>
-        </div>
-      )}
-    </AnimatePresence>
-    </Floating>
-  );
-}
