@@ -25,7 +25,7 @@ import { SectionTitle, useOffscreenPause } from '@/m/ui';
 import { RoundButton } from '@/m/sheet';
 import { ProjectSwitcher } from '@/m/prod/Switcher';
 import { ClientMenu } from './Menu';
-import { NotificationsSheet } from './Notifications';
+import { NotificationsPanel } from '@/shell/NotificationsPanel';
 import { SwipeDeck, type DeckItem } from './SwipeDeck';
 import { Welcome, useWelcome } from './Welcome';
 import { isMedia } from './media';
@@ -247,7 +247,7 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
         onDecide={(it, d, note) => reviewFile(it.id, d === 'changes' ? 'changes_requested' : d, note)} />
       <ProjectSwitcher open={switching} onClose={() => setSwitching(false)} mine={mine} current={project.id} tab="overview" />
       <ClientMenu open={menu} onClose={() => setMenu(false)} projectId={project.id} onSwitch={mine.length > 1 ? () => setSwitching(true) : undefined} />
-      <NotificationsSheet open={bell} onClose={() => setBell(false)} />
+      <NotificationsPanel open={bell} onClose={() => setBell(false)} />
       {welcome.show && <Welcome project={project} onDone={welcome.done} />}
     </div>
   );
