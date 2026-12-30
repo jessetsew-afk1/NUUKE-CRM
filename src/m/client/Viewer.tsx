@@ -159,36 +159,42 @@ export default function MidnightViewer() {
           )}
           {status && isLatest && <p className={clsx('m-rise mt-2.5 line-clamp-2 rounded-[18px] px-3.5 py-2.5 text-[13px] font-bold', status.c)}>{status.t}</p>}
 
+          {/* The artwork is the card, with the notes (or a hint about how to leave one) right under it. */}
           <Preview file={file} pins={pinned} pinNo={pinNo} focus={focus} onFocus={setFocus} pinMode={pinMode} draft={draft} shake={shake && pinMode}
-            onPlace={(p) => { setDraft(p); setText(''); setWriting(true); }} />
-
-          {list.length > 0 && (
-            <div className="mt-2.5 max-h-[24dvh] shrink-0 overflow-y-auto">
-              <div className="grid gap-1.5">
-                {list.map((c) => {
-                  const n = pinNo.get(c.id);
-                  const by = people.get(c.author_id);
-                  const canResolve = !isClient;
-                  return (
-                    <div key={c.id} onClick={() => n && setFocus(focus === c.id ? null : c.id)}
-                      className={clsx('m-rise flex items-start gap-2.5 rounded-[18px] px-3.5 py-3 transition-colors', focus === c.id ? 'bg-iris/20' : c.resolved_at ? 'bg-[#0b0b10]' : 'bg-[#121215]')}>
-                      {n ? <PinMark n={n} size={22} color={c.resolved_at ? '#6e6e76' : '#7c5cff'} className="!border-0 !shadow-none" /> : <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#3a3a42]" />}
-                      <span className="min-w-0 flex-1">
-                        <span className={clsx('block text-[14px] leading-snug', c.resolved_at && 'text-[#8a8a93] line-through')}>{c.body}</span>
-                        <span className="mt-0.5 block text-[11px] font-bold text-[#6e6e76]">{c.author_id === profile?.id ? 'You' : firstName(by?.full_name) || 'Someone'} · {ago(c.created_at)}</span>
-                      </span>
-                      {canResolve ? (
-                        <button type="button" onClick={(e) => { e.stopPropagation(); void resolve(c); }}
-                          className={clsx('m-press h-8 shrink-0 rounded-full px-3 text-[12px] font-bold', c.resolved_at ? 'bg-[#1f3a2f] text-mint' : 'bg-white text-[#0b0b10]')}>
-                          {c.resolved_at ? 'Resolved' : 'Resolve'}
-                        </button>
-                      ) : c.resolved_at ? <span className="shrink-0 pt-0.5 text-[11px] font-extrabold text-mint">Fixed</span> : null}
-                    </div>
-                  );
-                })}
+            onPlace={(p) => { setDraft(p); setText(''); setWriting(true); }}
+            below={list.length > 0 ? (
+              <div className="mt-2.5 max-h-[24dvh] overflow-y-auto">
+                <div className="grid gap-1.5">
+                  {list.map((c) => {
+                    const n = pinNo.get(c.id);
+                    const by = people.get(c.author_id);
+                    const canResolve = !isClient;
+                    // The team sees open notes as white cards to work through; resolved ones go dark and struck through.
+                    const paper = canResolve && !c.resolved_at && focus !== c.id;
+                    return (
+                      <div key={c.id} onClick={() => n && setFocus(focus === c.id ? null : c.id)}
+                        className={clsx('m-rise flex items-start gap-2.5 rounded-[18px] px-3.5 py-3 transition-colors', focus === c.id ? 'bg-iris/20' : paper ? 'bg-white text-[#0b0b10]' : c.resolved_at ? 'bg-[#0b0b10]' : 'bg-[#121215]')}>
+                        {n ? <PinMark n={n} size={22} color={c.resolved_at ? '#6e6e76' : '#7c5cff'} className="!border-0 !shadow-none" /> : <span className={clsx('mt-1.5 size-2 shrink-0 rounded-full', paper ? 'bg-[#c9c9d1]' : 'bg-[#3a3a42]')} />}
+                        <span className="min-w-0 flex-1">
+                          <span className={clsx('block text-[14px] leading-snug', c.resolved_at && 'text-[#8a8a93] line-through')}>{c.body}</span>
+                          <span className="mt-0.5 block text-[11px] font-bold text-[#6e6e76]">{c.author_id === profile?.id ? 'You' : firstName(by?.full_name) || 'Someone'} · {ago(c.created_at)}</span>
+                        </span>
+                        {canResolve ? (
+                          <button type="button" onClick={(e) => { e.stopPropagation(); void resolve(c); }}
+                            className={clsx("m-press relative h-8 shrink-0 rounded-full px-3 text-[12px] font-bold after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-['']", c.resolved_at ? 'bg-[#1f3a2f] text-mint' : paper ? 'bg-[#0b0b10] text-white' : 'bg-white text-[#0b0b10]')}>
+                            {c.resolved_at ? 'Resolved' : 'Mark resolved'}
+                          </button>
+                        ) : c.resolved_at ? <span className="shrink-0 pt-0.5 text-[11px] font-extrabold text-mint">Fixed</span> : null}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            ) : isClient && isLatest && !pinMode ? (
+              <p className="mx-1 mt-3 text-center text-[14px] leading-snug text-[#9a9aa3]">
+                No notes on v{file.version} yet. Tap <b className="font-extrabold text-white">the pin</b>{isImage(file) ? ', then tap the design.' : ' to write one.'}
+              </p>
+            ) : undefined} />
 
           <div className={clsx('mt-2.5 grid shrink-0 gap-2', shake && !pinMode && 'm-shake')} style={{ gridTemplateColumns: 'auto 1fr 1fr' }}>
             <button type="button" aria-pressed={pinMode} aria-label={isImage(file) ? 'Pin a note' : 'Add a note'} onClick={togglePin}
@@ -256,23 +262,23 @@ export default function MidnightViewer() {
 
       <Layer open={!!moment} label={moment === 'approved' ? 'Approved' : 'Changes sent'} z={80}>
         {moment === 'approved' ? (
-          <div className="mx-auto flex h-full max-w-[480px] flex-col items-center px-6 text-center" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
+          <div className="mx-auto flex min-h-full max-w-[480px] flex-col items-center px-6 text-center" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 24px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
             <div className="relative flex flex-1 flex-col items-center justify-center">
               <Burst n={18} />
               <Thumb file={file} />
               <h1 className="m-word m-display mt-9 text-[48px]" style={{ animationDelay: '.1s' }}>Approved</h1>
-              <p className="m-word mt-1 text-[16px] leading-relaxed text-[#9a9aa3]" style={{ animationDelay: '.16s' }}>The team has been told.{maker ? ` ${maker} takes it from here.` : ''}</p>
+              <p className="m-word mt-1 text-[16px] leading-relaxed text-[#9a9aa3]" style={{ animationDelay: '.16s' }}>The team has been told.{maker && <><br />{maker} takes it from here.</>}</p>
             </div>
             <button type="button" onClick={() => navigate(`/projects/${projectId}`)} className="m-press h-[58px] w-full rounded-[29px] bg-white text-[17px] font-bold text-[#0b0b10]">Done</button>
           </div>
         ) : (
-          <div className="mx-auto flex h-full max-w-[480px] flex-col px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 100px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
+          <div className="mx-auto flex min-h-full max-w-[480px] flex-col px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + min(100px, 12dvh))', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
             <p className="m-word font-extrabold text-[#ffb547]">Changes sent</p>
             <h1 className="m-word m-display mt-2.5 text-[52px] leading-[0.95] tracking-[-0.05em]" style={{ animationDelay: '.06s' }}>
               {mineOpen.length ? `${mineOpen.length} note${mineOpen.length === 1 ? '' : 's'} on their way to ${maker || 'the team'}.` : `On its way to ${maker || 'the team'}.`}
             </h1>
             <p className="m-word mt-3.5 text-[16px] leading-relaxed text-[#9a9aa3]" style={{ animationDelay: '.12s' }}>You'll get a ping when the next version is ready to look at.</p>
-            <div className="flex-1" />
+            <div className="min-h-6 flex-1" />
             <button type="button" onClick={() => navigate(`/projects/${projectId}/messages`)} className="m-press h-[54px] w-full rounded-full bg-[#1c1c21] text-[16px] font-bold">Talk to the team</button>
             <button type="button" onClick={() => navigate(`/projects/${projectId}`)} className="m-press mt-2 h-[58px] w-full rounded-[29px] bg-white text-[17px] font-bold text-[#0b0b10]">Back to overview</button>
           </div>
@@ -295,23 +301,29 @@ function Thumb({ file }: { file: ProjectFile }) {
 }
 
 /* -------------------------------------------------------------- the preview */
-function Preview({ file, pins, pinNo, focus, onFocus, pinMode, draft, shake, onPlace }: {
+function Preview({ file, pins, pinNo, focus, onFocus, pinMode, draft, shake, onPlace, below }: {
   file: ProjectFile; pins: FileComment[]; pinNo: Map<number, number>; focus: number | null; onFocus: (id: number | null) => void;
-  pinMode: boolean; draft: { x: number; y: number } | null; shake: boolean; onPlace: (p: { x: number; y: number }) => void;
+  pinMode: boolean; draft: { x: number; y: number } | null; shake: boolean; onPlace: (p: { x: number; y: number }) => void; below?: React.ReactNode;
 }) {
   const url = useSignedUrl(file.external_url ? null : file.storage_path);
+  // The stage is all the room between the header and the buttons. An image is fitted into what's left of it
+  // after the notes under it, so the notes sit right below the artwork instead of at the bottom.
   const box = useRef<HTMLDivElement>(null);
+  const under = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const [belowH, setBelowH] = useState(0);
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
   useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
-    ro.observe(el);
+    const el = box.current, u = under.current;
+    if (!el || !u) return;
+    const ro = new ResizeObserver(() => { setSize({ w: el.clientWidth, h: el.clientHeight }); setBelowH(u.offsetHeight); });
+    ro.observe(el); ro.observe(u);
     return () => ro.disconnect();
   }, []);
   useEffect(() => setNat(null), [file.id]);
-  const fit = nat && size.w ? (() => { const k = Math.min(size.w / nat.w, size.h / nat.h); return { w: nat.w * k, h: nat.h * k }; })() : null;
+  const room = Math.max(160, size.h - belowH);
+  const fit = nat && size.w ? (() => { const k = Math.min(size.w / nat.w, room / nat.h); return { w: nat.w * k, h: nat.h * k }; })() : null;
+  const image = isImage(file) && !file.external_url && !!url.data;
 
   let body: React.ReactNode;
   if (file.external_url) {
@@ -330,15 +342,15 @@ function Preview({ file, pins, pinNo, focus, onFocus, pinMode, draft, shake, onP
           onPlace({ x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) });
         }}>
         <img src={url.data} alt={file.title} draggable={false} onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-          className={clsx('block size-full select-none object-contain', pinMode && 'cursor-crosshair')} />
+          className={clsx('block size-full select-none rounded-[26px] object-contain transition-shadow', pinMode && 'cursor-crosshair shadow-[0_0_0_3px_#7c5cff]')} />
         {fit && pins.map((c) => (
           <button key={c.id} data-pin type="button" aria-label={`Note ${pinNo.get(c.id)}`} onClick={() => onFocus(focus === c.id ? null : c.id)}
             className={clsx('m-pop absolute -translate-x-1/2 -translate-y-full transition-transform', focus === c.id && 'z-10 scale-125', c.resolved_at && 'opacity-55')}
             style={{ left: `${c.pin_x! * 100}%`, top: `${c.pin_y! * 100}%` }}>
-            <PinMark n={pinNo.get(c.id) ?? ''} color={c.resolved_at ? '#6e6e76' : '#7c5cff'} />
+            <PinMark n={pinNo.get(c.id) ?? ''} color={c.resolved_at ? '#6e6e76' : '#7c5cff'} className={c.resolved_at ? undefined : 'm-ping'} />
           </button>
         ))}
-        {draft && <span className="m-pop absolute -translate-x-1/2 -translate-y-full" style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%` }}><PinMark n={pins.length + 1} color="#ff453a" /></span>}
+        {draft && <span className="m-pop absolute -translate-x-1/2 -translate-y-full" style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%` }}><PinMark n={pins.length + 1} className="m-ping" /></span>}
       </div>
     );
   } else if (isVideo(file)) body = <video src={url.data} controls playsInline className="size-full object-contain" />;
@@ -346,9 +358,15 @@ function Preview({ file, pins, pinNo, focus, onFocus, pinMode, draft, shake, onP
   else body = <div className="grid size-full place-items-center p-6 text-center"><div><Download className="mx-auto mb-3 size-9 text-iris-soft" /><div className="font-extrabold">No preview for this kind of file</div><div className="mt-1 text-[14px] text-[#9a9aa3]">Use More → Download.</div></div></div>;
 
   return (
-    <div ref={box} className={clsx('relative mt-3 grid min-h-[200px] flex-1 place-items-center overflow-hidden rounded-[26px] bg-[#0e0e11] transition-shadow', pinMode && 'shadow-[0_0_0_3px_#7c5cff]', shake && 'm-shake')}>
-      {body}
-      {pinMode && <span className="m-rise pointer-events-none absolute left-1/2 top-3.5 flex h-[34px] -translate-x-1/2 items-center whitespace-nowrap rounded-full bg-iris px-3.5 text-[13px] font-extrabold">Tap where the change is</span>}
+    <div ref={box} className="relative mt-3 flex min-h-[200px] min-w-0 flex-1 flex-col">
+      {/* An image is its own rounded card (no frame); anything else gets the dark rounded panel. */}
+      <div className={clsx('relative grid shrink-0 place-items-center rounded-[26px]', image ? '' : 'overflow-hidden bg-[#0e0e11] transition-shadow',
+        !image && pinMode && 'shadow-[0_0_0_3px_#7c5cff]', shake && 'm-shake', !(image && fit) && 'min-h-0 flex-1')}
+        style={image && fit ? { height: fit.h } : undefined}>
+        {body}
+        {pinMode && <span className="m-rise pointer-events-none absolute left-1/2 top-3.5 z-20 flex h-[34px] -translate-x-1/2 items-center whitespace-nowrap rounded-full bg-iris px-3.5 text-[13px] font-extrabold">Tap where the change is</span>}
+      </div>
+      <div ref={under} className="shrink-0">{below}</div>
     </div>
   );
 }

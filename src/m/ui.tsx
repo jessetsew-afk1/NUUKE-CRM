@@ -3,16 +3,27 @@
  * hold-to-confirm, capsule chips and section headings. They read the theme's CSS variables,
  * so they look right in the classic CRM too.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import clsx from 'clsx';
 
-export function BigTitle({ children, sub, right, className }: { children: ReactNode; sub?: ReactNode; right?: ReactNode; className?: string }) {
+/**
+ * A screen's title. On a phone in Midnight it is 42 px, the size of every page title in the designs;
+ * `hero` is the bigger 46 px one the day screens (Today, the day plan) open with. `subRight` sits at the end
+ * of the subtitle line instead of beside the title, for titles that can be long ("Wednesday").
+ */
+export function BigTitle({ children, sub, right, subRight, className, hero }:
+  { children: ReactNode; sub?: ReactNode; right?: ReactNode; subRight?: ReactNode; className?: string; hero?: boolean }) {
   return (
     <div className={clsx('mb-3 mt-1 flex items-end justify-between gap-3 px-1', className)}>
-      <div className="min-w-0">
-        <h1 className="m-display text-[40px] sm:text-[44px]">{children}</h1>
-        {sub && <p className="text-2 mt-1.5 text-[14px] font-semibold">{sub}</p>}
+      <div className="min-w-0 flex-1">
+        <h1 className={clsx('m-display text-[40px] sm:text-[44px]', hero ? 'max-sm:in-[.midnight]:text-[46px] in-[.midnight]:tracking-[-0.05em]' : 'max-sm:in-[.midnight]:text-[42px]')}>{children}</h1>
+        {subRight ? (
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <p className="text-2 min-w-0 truncate text-[14px] font-semibold">{sub}</p>
+            <div className="flex shrink-0 items-center gap-2">{subRight}</div>
+          </div>
+        ) : sub && <p className="text-2 mt-1.5 text-[14px] font-semibold">{sub}</p>}
       </div>
       {right && <div className="flex shrink-0 items-center gap-2 pb-1">{right}</div>}
     </div>
@@ -21,11 +32,29 @@ export function BigTitle({ children, sub, right, className }: { children: ReactN
 
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
-    <h2 className="mx-1 mb-2.5 mt-6 flex items-baseline justify-between gap-3 font-sans text-[16px] font-extrabold tracking-normal">
+    <h2 className="mx-1 mb-2.5 mt-6 flex items-baseline justify-between gap-3 font-sans text-[16px] font-extrabold tracking-normal in-[.midnight]:text-[17px]">
       <span>{children}</span>{right && <span className="text-2 text-[13px] font-semibold">{right}</span>}
     </h2>
   );
 }
+
+/**
+ * Pauses an element's long-running CSS animation (a glow, a pulsing dot) while it is scrolled out of view.
+ * Use the returned ref on the animated element.
+ */
+export function useOffscreenPause<T extends Element>() {
+  const io = useRef<IntersectionObserver | null>(null);
+  return useCallback((el: T | null) => {
+    io.current?.disconnect();
+    io.current = null;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    io.current = new IntersectionObserver(([e]) => { if (e.isIntersecting) el.removeAttribute('data-offscreen'); else el.setAttribute('data-offscreen', ''); });
+    io.current.observe(el);
+  }, []);
+}
+
+/** On a phone, a sideways row fades out at its edges instead of slicing a chip in half. */
+export const FADE_X = 'max-sm:[mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-24px),transparent)]';
 
 /** A conic countdown ring with something in the middle. `share` is the part of the clock left (0–1). */
 export function Ring({ share, color, size = 46, thick = 5, track = 'var(--fill-2)', hole = 'var(--glass)', children }:
@@ -42,12 +71,13 @@ export function Ring({ share, color, size = 46, thick = 5, track = 'var(--fill-2
 /** Capsule filter chips that scroll sideways on a phone. */
 export function Chips<V extends string>({ value, onChange, options, label }: { value: V; onChange: (v: V) => void; options: { v: V; label: string; n?: number }[]; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    // The 4 px of padding above and below (cancelled by the margin) leaves room for each chip's 44 px hit area.
+    <div role="tablist" aria-label={label} className={clsx('no-scrollbar relative -mx-4 -my-1 flex gap-1.5 overflow-x-auto py-1 pl-4 pr-6 sm:mx-0 sm:pl-0 sm:pr-0', FADE_X)}>
       {options.map((o) => {
         const on = o.v === value;
         return (
           <button key={o.v} type="button" role="tab" aria-selected={on} onClick={() => onChange(o.v)}
-            className={clsx('m-press flex h-[38px] flex-none items-center gap-1.5 rounded-full px-3.5 text-[14px] font-bold', on ? 'bg-[var(--btn)] text-[color:var(--btn-text)]' : 'glass')}>
+            className={clsx("m-press relative flex h-[38px] flex-none items-center gap-1.5 rounded-full px-3.5 text-[14px] font-bold after:absolute after:inset-x-0 after:-inset-y-[3px] after:content-['']", on ? 'bg-[var(--btn)] text-[color:var(--btn-text)]' : 'glass')}>
             {o.label}{o.n != null && <span className="text-[12px] opacity-60">{o.n}</span>}
           </button>
         );
@@ -86,7 +116,9 @@ export function HoldButton({ onDone, children, ms = 900, tone = 'ink', disabled,
     iris: 'bg-iris text-white',
     red: 'bg-bad text-white',
   }[tone];
-  const fillColor = tone === 'iris' || tone === 'red' ? 'rgba(255,255,255,.28)' : tone === 'white' ? 'rgba(124,92,255,.35)' : 'color-mix(in srgb, var(--color-iris) 55%, transparent)';
+  // On the white button the fill is solid iris, and the label is white wherever the fill has reached it.
+  const fillColor = tone === 'iris' || tone === 'red' ? 'rgba(255,255,255,.28)' : tone === 'white' ? '#7c5cff' : 'color-mix(in srgb, var(--color-iris) 55%, transparent)';
+  const label = busy ? 'Working…' : children;
   return (
     <div className={className}>
       <button type="button" disabled={disabled || busy}
@@ -98,9 +130,12 @@ export function HoldButton({ onDone, children, ms = 900, tone = 'ink', disabled,
         className={clsx('relative flex h-[58px] w-full select-none items-center justify-center overflow-hidden rounded-[29px] text-[16px] font-extrabold disabled:opacity-45', look)}
         style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}>
         <motion.span aria-hidden className="absolute inset-y-0 left-0" style={{ width: `${p * 100}%`, background: fillColor }} />
-        <span className="relative">{busy ? 'Working…' : children}</span>
+        <span className="relative">{label}</span>
+        {tone === 'white' && p > 0 && (
+          <span aria-hidden className="absolute inset-0 flex items-center justify-center text-white" style={{ clipPath: `inset(0 ${100 - p * 100}% 0 0)` }}>{label}</span>
+        )}
       </button>
-      {hint && <p className="text-3 mt-2 text-center text-[12px] font-semibold">{hint}</p>}
+      {hint && <p className="text-3 mt-2 text-center text-[12px] font-semibold in-[.midnight]:text-[13px] in-[.midnight]:font-normal in-[.midnight]:text-[#9a9aa3]">{hint}</p>}
     </div>
   );
 }
@@ -123,13 +158,17 @@ export function DeptIcon({ kind, size = 17, className }: { kind: keyof typeof PA
   );
 }
 
-/** A round initial avatar in a person's colour. */
+/**
+ * A round initial avatar in a person's colour. Midnight uses the designs' pastels, which keep the dark letter
+ * readable; the classic look keeps its brighter hues.
+ */
 const HUES = ['#ffd54a', '#7c5cff', '#34d3a0', '#5ab8ff', '#ff9a6b', '#ff6b9a'];
+const PASTELS = ['#ffd54a', '#b9a8ff', '#a8f0d6', '#9fd6ff', '#ffc6a8', '#f7b3c8'];
 export function Initial({ name, size = 40, className }: { name: string; size?: number; className?: string }) {
   const n = name.trim() || '?';
-  const hue = HUES[[...n].reduce((s, c) => s + c.charCodeAt(0), 0) % HUES.length];
+  const k = [...n].reduce((s, c) => s + c.charCodeAt(0), 0) % HUES.length;
   return (
-    <span className={clsx('grid shrink-0 place-items-center rounded-full font-display font-black text-[#111]', className)}
-      style={{ width: size, height: size, background: hue, fontSize: size * 0.4 }}>{n[0].toUpperCase()}</span>
+    <span className={clsx('grid shrink-0 place-items-center rounded-full bg-[var(--hue)] font-display font-black text-[#111] in-[.midnight]:bg-[var(--pastel)]', className)}
+      style={{ width: size, height: size, fontSize: size * 0.4, '--hue': HUES[k], '--pastel': PASTELS[k] } as CSSProperties}>{n[0].toUpperCase()}</span>
   );
 }

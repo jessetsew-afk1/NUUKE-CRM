@@ -161,20 +161,22 @@ export function MidnightShiftPill({ state, worked, breakUsed, onBreak, onOpenBre
     const left = allowance - breakUsed;
     return (
       <button type="button" onClick={onOpenBreak} aria-label="On break, open the break screen"
-        className="m-press flex h-11 items-center gap-2 rounded-full bg-[#2a1f08] pl-3.5 pr-4 text-[#ffc46b]">
+        className="m-press flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#2a1f08] pl-3.5 pr-4 text-[#ffc46b]">
         <Coffee className="size-4" strokeWidth={2.4} />
         <span className="tabular font-display text-[15px] font-extrabold">{left >= 0 ? mmss(left) : `+${mmss(left)}`}</span>
       </button>
     );
   }
   return (
-    <div className="flex h-11 items-center gap-2 rounded-full bg-[var(--glass)] pl-3.5 pr-1">
-      <span className="m-live size-2.5 shrink-0 rounded-full bg-mint" aria-hidden />
+    // One line always: on the narrowest phones (iPhone SE, 375 pt) the live dot goes so the time never wraps.
+    <div className="flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--glass)] pl-3.5 pr-1 max-[379px]:pl-3">
+      <span className="m-live size-2.5 shrink-0 rounded-full bg-mint max-[379px]:hidden" aria-hidden />
       <span className="sr-only">On shift</span>
       <span className="tabular font-display text-[15px] font-extrabold">{duration(worked)}</span>
+      {/* 36 px to look at, 44 px to hit. */}
       <button type="button" disabled={busy} onClick={onBreak}
         aria-label={`Take a break, ${duration(Math.max(0, allowance - breakUsed))} left today`} title="Take a break"
-        className="m-press ml-1 grid size-9 place-items-center rounded-full bg-white text-[#0b0b10] disabled:opacity-50">
+        className="m-press relative ml-1 grid size-9 shrink-0 place-items-center rounded-full bg-white text-[#0b0b10] after:absolute after:-inset-1 after:content-[''] disabled:opacity-50">
         <Coffee className="size-[18px]" strokeWidth={2.3} />
       </button>
     </div>

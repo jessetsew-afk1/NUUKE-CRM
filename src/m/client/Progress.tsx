@@ -151,8 +151,8 @@ function BoardView({ project }: { project: ProjectWithTeam }) {
           return (
             <div key={t.id} className="m-rise flex items-center gap-3 rounded-[20px] bg-[var(--glass)] px-4 py-3.5" style={{ animationDelay: `${Math.min(i, 8) * 0.04}s` }}>
               <span className="size-2 flex-none rounded-full" style={{ background: t.status === 'in_progress' ? '#7c5cff' : t.status === 'review' ? '#ff9f0a' : '#d9d9df' }} />
-              <span className="min-w-0 flex-1"><span className="block truncate font-bold">{t.title}</span>
-                <span className="text-2 block text-[12px]">{t.status === 'review' ? 'Waiting for your review' : statusMeta(t.status).label}{t.due_on ? ` · due ${dayShort(t.due_on)}` : ''}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-bold leading-tight">{t.title}</span>
+                <span className="text-2 mt-px block truncate text-[12px] leading-tight">{t.status === 'review' ? 'Waiting for your review' : statusMeta(t.status).label}{t.due_on ? ` · due ${dayShort(t.due_on)}` : ''}</span></span>
               {who ? <Initial name={who} size={30} /> : null}
             </div>
           );

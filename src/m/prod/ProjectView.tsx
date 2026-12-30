@@ -69,20 +69,21 @@ function TeamProject({ project, tabs, active, pending, unread, canManage, mine, 
 
       <button type="button" onClick={() => mine.length > 1 && setSwitching(true)} className={clsx('mt-[18px] block max-w-full text-left', mine.length > 1 && 'm-press')}
         aria-label={mine.length > 1 ? 'Switch project' : undefined}>
-        <p className="text-2 mx-1 truncate text-[14px] font-bold">{project.client_name || project.service || 'Internal'}</p>
-        <h1 className="m-display mx-1 mt-0.5 flex items-end gap-2 text-[38px] leading-[1.02]">
-          <span className="min-w-0 break-words">{project.name}</span>
-          {mine.length > 1 && <ChevronDown className="text-3 mb-1.5 size-6 shrink-0" strokeWidth={2.6} />}
-        </h1>
+        <p className="text-2 mx-1 flex items-center gap-1 text-[14px] font-bold">
+          <span className="min-w-0 truncate">{project.client_name || project.service || 'Internal'}</span>
+          {mine.length > 1 && <ChevronDown className="size-3.5 shrink-0" strokeWidth={2.6} />}
+        </p>
+        {/* Long names drop to 30 px and stop at two lines; the switcher and the tab title show the rest. */}
+        <h1 title={project.name} className={clsx('m-display mx-1 mt-0.5 line-clamp-2 break-words leading-[1.02]', project.name.length > 26 ? 'text-[30px]' : 'text-[38px]')}>{project.name}</h1>
       </button>
 
-      <nav aria-label="Project" className="no-scrollbar -mx-4 mt-3.5 flex gap-2 overflow-x-auto px-4 pb-1.5 sm:mx-0 sm:px-0">
+      <nav aria-label="Project" className="no-scrollbar -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-1.5 pt-1 sm:mx-0 sm:px-0">
         {tabs.map((t) => {
           const on = t.key === active;
           const badge = t.key === 'files' && pending ? pending : t.key === 'messages' && unread ? unread : 0;
           return (
             <button key={t.key} type="button" aria-current={on ? 'page' : undefined} onClick={() => go(t.key)}
-              className={clsx('m-press relative flex h-9 flex-none items-center gap-1.5 rounded-full px-3.5 text-[14px] font-bold',
+              className={clsx("m-press relative flex h-9 flex-none items-center gap-1.5 rounded-full px-3.5 text-[14px] font-bold after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
                 on ? 'bg-white text-[#0b0b10]' : 'border-[1.5px] border-white/20')}>
               {t.label}
               {badge > 0 && <span className={clsx('grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-extrabold text-white', t.key === 'files' ? 'bg-bad' : 'bg-iris')}>{badge}</span>}

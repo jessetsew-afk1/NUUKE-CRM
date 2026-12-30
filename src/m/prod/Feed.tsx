@@ -64,8 +64,8 @@ export function FeedItem({ r, i, onOpen }: { r: FeedRow; i: number; onOpen: () =
           style={{ background: BADGE[r.f.review_status] ?? '#7c5cff', borderColor: white ? '#fff' : 'var(--glass)' }} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-extrabold leading-snug">{r.first} {VERB[r.f.review_status] ?? 'reviewed'} {r.f.title}</span>
-        <span className="mt-1 block text-[13px] leading-snug opacity-65">{[r.project, r.f.review_note ? `\u201c${r.f.review_note}\u201d` : r.f.version > 1 ? `v${r.f.version}` : null].filter(Boolean).join(' · ')}</span>
+        <span className="block text-[15px] font-extrabold leading-[1.3]">{r.first} {VERB[r.f.review_status] ?? 'reviewed'} {r.f.title}</span>
+        <span className="mt-1 block text-[13px] leading-[1.3] opacity-65">{[r.project, r.f.review_note ? `\u201c${r.f.review_note}\u201d` : r.f.version > 1 ? `v${r.f.version}` : null].filter(Boolean).join(' · ')}</span>
       </span>
       <span className="shrink-0 text-[12px] font-bold opacity-55">{r.f.reviewed_at ? when(r.f.reviewed_at) : ''}</span>
     </button>
@@ -105,7 +105,7 @@ export function Loved({ r, onClose }: { r: FeedRow | null; onClose: () => void }
   return (
     <Layer open={!!r} onClose={onClose} label="Approved" z={76}>
       {r && (
-        <div className="mx-auto flex h-full max-w-[480px] flex-col items-center px-6 text-center" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
+        <div className="mx-auto flex min-h-full max-w-[480px] flex-col items-center px-6 text-center" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 24px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
           <div className="relative flex flex-1 flex-col items-center justify-center">
             <Burst />
             <div className="m-pop relative h-[230px] w-[150px] -rotate-[4deg] overflow-visible rounded-[24px] shadow-[0_30px_60px_rgba(255,92,138,0.35)]"
