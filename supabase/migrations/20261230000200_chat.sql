@@ -792,7 +792,8 @@ declare
   v_project text := coalesce(public.project_name(new.project_id), 'Project');
   v_first text;
   v_conv text := 'p:' || new.project_id || ':' || new.channel;
-  v_link text := '/chats/p/' || new.project_id || '/' || new.channel;
+  -- The project's Messages tab: it opens the same thread in the new app and in the classic CRM.
+  v_link text := '/projects/' || new.project_id || '/messages' || case when new.channel = 'team' then '?chat=team' else '' end;
   v_preview text := public.chat_preview(new.body, new.attachments);
   v_reply_author uuid := (select author_id from public.project_messages where id = new.reply_to);
   v_mention boolean;
