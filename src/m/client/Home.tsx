@@ -7,8 +7,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
-import { ArrowRight, ChevronDown, FileText, MessageCircle, Receipt } from 'lucide-react';
+import { ArrowRight, Bell, ChevronDown, FileText, MessageCircle, Receipt } from 'lucide-react';
 import { useAuth } from '@/app/auth';
+import { useNotifications } from '@/app/notifications';
 import {
   clientTaskStatus, latestVersions, platformMeta, progressOf, projectStatusMeta, teamOf, useFiles, usePosts, useProjectRefresh, useSprints, useTasks, useUnread, type ProjectWithTeam,
 } from '@/data/projects';
@@ -24,6 +25,7 @@ import { SectionTitle, useOffscreenPause } from '@/m/ui';
 import { RoundButton } from '@/m/sheet';
 import { ProjectSwitcher } from '@/m/prod/Switcher';
 import { ClientMenu } from './Menu';
+import { NotificationsSheet } from './Notifications';
 import { SwipeDeck, type DeckItem } from './SwipeDeck';
 import { Welcome, useWelcome } from './Welcome';
 import { isMedia } from './media';
@@ -70,6 +72,8 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
   const [deck, setDeck] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [bell, setBell] = useState(false);
+  const { unread: alerts } = useNotifications();
   const [sent, setSent] = useState<Set<number>>(new Set());
   const welcome = useWelcome();
   const dueInvoices = (useMyInvoices().data ?? []).filter(isDue);
@@ -98,15 +102,23 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
         <button type="button" aria-label="Your menu" onClick={() => setMenu(true)}
           className="m-press grid size-11 shrink-0 place-items-center rounded-full font-display text-[17px] font-black text-[#1a1a1f]" style={{ background: project.color }}>{clientName.slice(0, 1).toUpperCase()}</button>
         <button type="button" onClick={() => mine.length > 1 && setSwitching(true)} className="min-w-0 flex-1 text-left">
-          <span className="text-2 flex items-center gap-1 truncate text-[13px] font-semibold">{[project.client_name, project.name].filter(Boolean).join(' · ')}{mine.length > 1 && <ChevronDown className="size-3.5 shrink-0" />}</span>
+          <span className="text-2 flex items-center gap-1 text-[13px] font-semibold"><span className="min-w-0 truncate">{[project.client_name, project.name].filter(Boolean).join(' · ')}</span>{mine.length > 1 && <ChevronDown className="size-3.5 shrink-0" />}</span>
           <span className="block truncate text-[17px] font-extrabold">Hi {firstName(profile?.full_name)}</span>
         </button>
-        <span className="relative">
-          <RoundButton label={chatUnread ? `Messages, ${chatUnread} unread` : 'Messages'} onClick={() => navigate(`/projects/${project.id}/messages`)}>
-            <MessageCircle className="size-5" strokeWidth={2.2} />
-          </RoundButton>
-          {chatUnread > 0 && <span className="absolute right-[9px] top-2 size-[9px] rounded-full border-2 border-[var(--fill)] bg-bad" />}
-        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="relative">
+            <RoundButton label={alerts ? `Notifications, ${alerts} unread` : 'Notifications'} onClick={() => setBell(true)}>
+              <Bell className="size-5" strokeWidth={2.2} />
+            </RoundButton>
+            {alerts > 0 && <span className="absolute right-[10px] top-2 size-[9px] rounded-full border-2 border-[var(--fill)] bg-bad" />}
+          </span>
+          <span className="relative">
+            <RoundButton label={chatUnread ? `Messages, ${chatUnread} unread` : 'Messages'} onClick={() => navigate(`/projects/${project.id}/messages`)}>
+              <MessageCircle className="size-5" strokeWidth={2.2} />
+            </RoundButton>
+            {chatUnread > 0 && <span className="absolute right-[9px] top-2 size-[9px] rounded-full border-2 border-[var(--fill)] bg-bad" />}
+          </span>
+        </div>
       </div>
 
       <Tracker project={project} sprints={sprints.data ?? []} tasks={tasks.data ?? []} />
@@ -235,6 +247,7 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
         onDecide={(it, d, note) => reviewFile(it.id, d === 'changes' ? 'changes_requested' : d, note)} />
       <ProjectSwitcher open={switching} onClose={() => setSwitching(false)} mine={mine} current={project.id} tab="overview" />
       <ClientMenu open={menu} onClose={() => setMenu(false)} projectId={project.id} onSwitch={mine.length > 1 ? () => setSwitching(true) : undefined} />
+      <NotificationsSheet open={bell} onClose={() => setBell(false)} />
       {welcome.show && <Welcome project={project} onDone={welcome.done} />}
     </div>
   );

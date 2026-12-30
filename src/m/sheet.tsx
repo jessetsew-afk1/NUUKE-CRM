@@ -34,9 +34,10 @@ function useEscape(on: boolean, close: () => void) {
 /**
  * The white sheet: 34 px corners, 8 px off the edges, rises with a spring, drag it down to close.
  * Inside it the theme flips to light (.m-paper), so the CRM's own inputs read right on it.
+ * `footer` stays pinned under the scrolling body, for the sheet's main action on short phones.
  */
-export function PaperSheet({ open, onClose, children, label, className, z = 85 }:
-  { open: boolean; onClose: () => void; children: ReactNode; label: string; className?: string; z?: number }) {
+export function PaperSheet({ open, onClose, children, label, className, z = 85, footer }:
+  { open: boolean; onClose: () => void; children: ReactNode; label: string; className?: string; z?: number; footer?: ReactNode }) {
   useScrollLock(open);
   useEscape(open, onClose);
   const drag = useDragControls();
@@ -54,7 +55,8 @@ export function PaperSheet({ open, onClose, children, label, className, z = 85 }
               className={clsx('m-paper relative mx-2 flex max-h-[calc(100dvh-env(safe-area-inset-top)-24px)] w-full max-w-[520px] flex-col overflow-hidden rounded-[34px] bg-white text-[#0b0b10] shadow-[0_30px_80px_rgba(0,0,0,0.6)]', className)}
               style={{ marginBottom: 'max(8px, env(safe-area-inset-bottom))' }}>
               <Handle drag={drag} />
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[18px] pb-[18px]">{children}</div>
+              <div className={clsx('min-h-0 flex-1 overflow-y-auto overscroll-contain px-[18px]', footer ? 'pb-2' : 'pb-[18px]')}>{children}</div>
+              {footer && <div className="shrink-0 px-[18px] pb-[18px] pt-2 shadow-[0_-12px_16px_-12px_rgba(0,0,0,0.12)]">{footer}</div>}
             </motion.section>
           </div>
         )}
@@ -72,7 +74,11 @@ function Handle({ drag }: { drag: DragControls }) {
   );
 }
 
-/** A full-screen layer over everything (tab bar included), for decks, viewers and big moments. */
+/**
+ * A full-screen layer over everything (tab bar included), for decks, viewers and big moments. It scrolls when its
+ * content is taller than the screen (iPhone SE), so the main button is always reachable; give the content
+ * column `min-h-full` rather than `h-full` so it can grow.
+ */
 export function Layer({ open, children, className, z = 75, onClose, label }:
   { open: boolean; children: ReactNode; className?: string; z?: number; onClose?: () => void; label: string }) {
   useScrollLock(open);
@@ -83,7 +89,7 @@ export function Layer({ open, children, className, z = 75, onClose, label }:
         {open && (
           <motion.div role="dialog" aria-modal="true" aria-label={label}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
-            className={clsx('fixed inset-0 overflow-hidden bg-black text-white', className)} style={{ zIndex: z }}>
+            className={clsx('fixed inset-0 overflow-y-auto overflow-x-hidden overscroll-contain bg-black text-white', className)} style={{ zIndex: z }}>
             {children}
           </motion.div>
         )}
@@ -149,7 +155,8 @@ export function MSeg<V extends string>({ value, onChange, options, label, id, cl
         const on = o.v === value;
         return (
           <button key={o.v} type="button" role="tab" aria-selected={on} onClick={() => onChange(o.v)}
-            className={clsx('relative min-w-0 rounded-full px-2 font-extrabold transition-colors duration-300', small ? 'text-[13px]' : 'text-[14px]', on ? 'text-[#0b0b10]' : 'text-white')}>
+            className={clsx("relative min-w-0 rounded-full px-2 font-extrabold transition-colors duration-300 after:absolute after:inset-x-0 after:content-['']",
+              small ? 'text-[13px] after:-inset-y-[7px]' : 'text-[14px] after:-inset-y-[3px]', on ? 'text-[#0b0b10]' : 'text-white')}>
             {on && <motion.span layoutId={`mseg-${id}`} transition={{ type: 'spring', stiffness: 420, damping: 30 }} className="absolute inset-0 rounded-full bg-white" />}
             <span className="relative truncate">{o.label}</span>
           </button>

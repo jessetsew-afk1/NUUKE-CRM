@@ -55,7 +55,7 @@ export default function MidnightPay() {
       <div className="mb-5 mt-1 flex items-center justify-end gap-3 px-1">
         <h1 className="sr-only">Pay</h1>
         <button type="button" onClick={() => setPicking(true)} aria-label={`Pay period ${cur.label}. Change`}
-          className="m-press flex h-9 items-center gap-1 rounded-full bg-[var(--glass)] px-3.5 text-[13px] font-bold text-[#c9c9d1]">{cur.label}<ChevronDown className="size-3.5" /></button>
+          className="m-press relative flex h-9 items-center gap-1 rounded-full bg-[var(--glass)] px-3.5 text-[13px] font-bold text-[#c9c9d1] after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">{cur.label}<ChevronDown className="size-3.5" /></button>
       </div>
       {pay.isLoading ? <div className="grid gap-2"><Skeleton className="h-24 rounded-[24px]" /><Skeleton className="h-40 rounded-[26px]" /><Skeleton className="h-72 rounded-[26px]" /></div>
         : !pay.data ? <p className="glass rounded-[26px] px-5 py-8 text-center"><b>No pay set up yet.</b> <span className="text-2">Once your admin adds your salary and shift, your pay and attendance show up here.</span></p>

@@ -71,12 +71,13 @@ export function Ring({ share, color, size = 46, thick = 5, track = 'var(--fill-2
 /** Capsule filter chips that scroll sideways on a phone. */
 export function Chips<V extends string>({ value, onChange, options, label }: { value: V; onChange: (v: V) => void; options: { v: V; label: string; n?: number }[]; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className={clsx('no-scrollbar relative -mx-4 flex gap-1.5 overflow-x-auto pl-4 pr-6 sm:mx-0 sm:pl-0 sm:pr-0', FADE_X)}>
+    // The 4 px of padding above and below (cancelled by the margin) leaves room for each chip's 44 px hit area.
+    <div role="tablist" aria-label={label} className={clsx('no-scrollbar relative -mx-4 -my-1 flex gap-1.5 overflow-x-auto py-1 pl-4 pr-6 sm:mx-0 sm:pl-0 sm:pr-0', FADE_X)}>
       {options.map((o) => {
         const on = o.v === value;
         return (
           <button key={o.v} type="button" role="tab" aria-selected={on} onClick={() => onChange(o.v)}
-            className={clsx('m-press flex h-[38px] flex-none items-center gap-1.5 rounded-full px-3.5 text-[14px] font-bold', on ? 'bg-[var(--btn)] text-[color:var(--btn-text)]' : 'glass')}>
+            className={clsx("m-press relative flex h-[38px] flex-none items-center gap-1.5 rounded-full px-3.5 text-[14px] font-bold after:absolute after:inset-x-0 after:-inset-y-[3px] after:content-['']", on ? 'bg-[var(--btn)] text-[color:var(--btn-text)]' : 'glass')}>
             {o.label}{o.n != null && <span className="text-[12px] opacity-60">{o.n}</span>}
           </button>
         );

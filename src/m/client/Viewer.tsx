@@ -181,7 +181,7 @@ export default function MidnightViewer() {
                         </span>
                         {canResolve ? (
                           <button type="button" onClick={(e) => { e.stopPropagation(); void resolve(c); }}
-                            className={clsx('m-press h-8 shrink-0 rounded-full px-3 text-[12px] font-bold', c.resolved_at ? 'bg-[#1f3a2f] text-mint' : paper ? 'bg-[#0b0b10] text-white' : 'bg-white text-[#0b0b10]')}>
+                            className={clsx("m-press relative h-8 shrink-0 rounded-full px-3 text-[12px] font-bold after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-['']", c.resolved_at ? 'bg-[#1f3a2f] text-mint' : paper ? 'bg-[#0b0b10] text-white' : 'bg-white text-[#0b0b10]')}>
                             {c.resolved_at ? 'Resolved' : 'Mark resolved'}
                           </button>
                         ) : c.resolved_at ? <span className="shrink-0 pt-0.5 text-[11px] font-extrabold text-mint">Fixed</span> : null}
@@ -262,7 +262,7 @@ export default function MidnightViewer() {
 
       <Layer open={!!moment} label={moment === 'approved' ? 'Approved' : 'Changes sent'} z={80}>
         {moment === 'approved' ? (
-          <div className="mx-auto flex h-full max-w-[480px] flex-col items-center px-6 text-center" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
+          <div className="mx-auto flex min-h-full max-w-[480px] flex-col items-center px-6 text-center" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 24px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
             <div className="relative flex flex-1 flex-col items-center justify-center">
               <Burst n={18} />
               <Thumb file={file} />
@@ -272,13 +272,13 @@ export default function MidnightViewer() {
             <button type="button" onClick={() => navigate(`/projects/${projectId}`)} className="m-press h-[58px] w-full rounded-[29px] bg-white text-[17px] font-bold text-[#0b0b10]">Done</button>
           </div>
         ) : (
-          <div className="mx-auto flex h-full max-w-[480px] flex-col px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 100px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
+          <div className="mx-auto flex min-h-full max-w-[480px] flex-col px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + min(100px, 12dvh))', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
             <p className="m-word font-extrabold text-[#ffb547]">Changes sent</p>
             <h1 className="m-word m-display mt-2.5 text-[52px] leading-[0.95] tracking-[-0.05em]" style={{ animationDelay: '.06s' }}>
               {mineOpen.length ? `${mineOpen.length} note${mineOpen.length === 1 ? '' : 's'} on their way to ${maker || 'the team'}.` : `On its way to ${maker || 'the team'}.`}
             </h1>
             <p className="m-word mt-3.5 text-[16px] leading-relaxed text-[#9a9aa3]" style={{ animationDelay: '.12s' }}>You'll get a ping when the next version is ready to look at.</p>
-            <div className="flex-1" />
+            <div className="min-h-6 flex-1" />
             <button type="button" onClick={() => navigate(`/projects/${projectId}/messages`)} className="m-press h-[54px] w-full rounded-full bg-[#1c1c21] text-[16px] font-bold">Talk to the team</button>
             <button type="button" onClick={() => navigate(`/projects/${projectId}`)} className="m-press mt-2 h-[58px] w-full rounded-[29px] bg-white text-[17px] font-bold text-[#0b0b10]">Back to overview</button>
           </div>

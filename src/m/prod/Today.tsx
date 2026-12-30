@@ -124,7 +124,7 @@ export default function MidnightToday() {
 
       {recent.length > 0 && (
         <>
-          <SectionTitle right={<button type="button" onClick={() => setFeedOpen(true)} className="font-bold text-iris-soft">See all</button>}>From clients</SectionTitle>
+          <SectionTitle right={<button type="button" onClick={() => setFeedOpen(true)} className="relative font-bold text-iris-soft after:absolute after:-inset-x-3 after:-inset-y-3 after:content-['']">See all</button>}>From clients</SectionTitle>
           <div className="grid gap-2">
             {recent.slice(0, 4).map((r, i) => (
               <FeedItem key={r.f.id} r={r} i={i} onOpen={() => (r.f.review_status === 'approved' ? setLoved(r) : navigate(`/projects/${r.f.project_id}/files/${r.f.id}`))} />
@@ -195,7 +195,7 @@ function Row({ t, f, group, white, today, i, ticked, onTicked, onOpen }: {
       style={{ animationDelay: `${Math.min(i, 8) * 0.04}s` }}>
       {tick ? (
         <button type="button" role="checkbox" aria-checked={ticked} aria-label={`Mark ${t.title} done`} onClick={() => void toggle()}
-          className={clsx('m-press grid size-[30px] shrink-0 place-items-center rounded-full transition-colors',
+          className={clsx("m-press relative grid size-[30px] shrink-0 place-items-center rounded-full transition-colors after:absolute after:-inset-2 after:content-['']",
             ticked ? 'bg-mint' : onWhite ? 'border-2 border-[#c9c9d1]' : 'border-2 border-[#3a3a42]')}>
           <AnimatePresence>
             {ticked && (
@@ -207,7 +207,7 @@ function Row({ t, f, group, white, today, i, ticked, onTicked, onOpen }: {
       ) : (
         // Rows that can't be ticked here (changes to upload, work with the client) wear the same empty ring and open the task.
         <button type="button" onClick={onOpen} aria-label={`Open ${t.title}`} tabIndex={-1}
-          className={clsx('size-[30px] shrink-0 rounded-full border-2', onWhite ? 'border-[#c9c9d1]' : 'border-[#3a3a42]')} />
+          className={clsx("relative size-[30px] shrink-0 rounded-full border-2 after:absolute after:-inset-2 after:content-['']", onWhite ? 'border-[#c9c9d1]' : 'border-[#3a3a42]')} />
       )}
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
         <span className={clsx('block truncate text-[15px] font-extrabold leading-tight', ticked && 'line-through decoration-2 opacity-60')}>{t.title}</span>
@@ -220,6 +220,9 @@ function Row({ t, f, group, white, today, i, ticked, onTicked, onOpen }: {
 
 /* ---------------------------------------------------------------- the task sheet */
 const STEPS = ['To do', 'In progress', 'In review', 'Done'];
+// The sheet's main actions stay pinned to its bottom edge while a long brief scrolls (iPhone SE), and sit in
+// place at the end. The negative margin and offset take over the sheet's own 18 px bottom padding.
+const STICKY = 'sticky -bottom-[18px] z-10 -mx-[18px] -mb-[18px] mt-0.5 bg-white px-[18px] pb-[18px] pt-2';
 const stageOf = (s: string) => (s === 'in_progress' ? 1 : s === 'review' ? 2 : s === 'done' ? 3 : 0);
 
 function TaskPaper({ task, file, onClose, onFeed }: { task: WorkTask | null; file?: WorkFile; onClose: () => void; onFeed: () => void }) {
@@ -320,15 +323,19 @@ function TaskBody({ task, file, view, setView, onClose, onFeed }: {
             <Link to={`/projects/${task.project_id}/messages?chat=team`} onClick={onClose} className="m-press grid h-11 flex-1 place-items-center rounded-full bg-[#f2f2f5] text-[14px] font-bold">Team chat</Link>
             <Link to={`/projects/${task.project_id}`} onClick={onClose} className="m-press grid h-11 flex-1 place-items-center rounded-full bg-[#f2f2f5] text-[14px] font-bold">Open project</Link>
           </div>
-          {(!waiting || redo) && (
-            <button type="button" onClick={() => setView('upload')} className="m-press mt-2.5 h-14 w-full rounded-[28px] bg-[#0b0b10] text-[16px] font-bold text-white">
-              {redo ? 'Upload the new version' : isClip ? 'Upload the clip' : 'Upload a file'}
-            </button>
-          )}
-          {tick && (
-            <button type="button" disabled={busy === 'done'} onClick={() => void done()} className="m-press mt-2 h-12 w-full rounded-[24px] text-[15px] font-bold text-[#0f6b4a] disabled:opacity-50">
-              {busy === 'done' ? 'Saving…' : 'Mark done'}
-            </button>
+          {((!waiting || redo) || tick) && (
+            <div className={STICKY}>
+              {(!waiting || redo) && (
+                <button type="button" onClick={() => setView('upload')} className="m-press h-14 w-full rounded-[28px] bg-[#0b0b10] text-[16px] font-bold text-white">
+                  {redo ? 'Upload the new version' : isClip ? 'Upload the clip' : 'Upload a file'}
+                </button>
+              )}
+              {tick && (
+                <button type="button" disabled={busy === 'done'} onClick={() => void done()} className="m-press mt-2 h-12 w-full rounded-[24px] text-[15px] font-bold text-[#0f6b4a] disabled:opacity-50">
+                  {busy === 'done' ? 'Saving…' : 'Mark done'}
+                </button>
+              )}
+            </div>
           )}
         </>
       )}
@@ -361,11 +368,13 @@ function TaskBody({ task, file, view, setView, onClose, onFeed }: {
           </div>
           <p className="mt-1.5 text-[13px] font-bold text-[#6e6e76]">{busy === 'upload' ? `Uploading ${picked?.name}…` : picked ? `${picked.name} · ${sizeLabel(picked.size)} · ready` : 'Nothing chosen yet'}</p>
           <MSwitch paper className="mt-3" on={ask} onChange={setAsk} label={`Ask ${who} to review it`} sub={ask ? 'They get a red \u201cReview now\u201d alert' : 'It\u2019s shared with them, no review asked'} />
-          <button type="button" disabled={!picked || busy === 'upload'} onClick={() => void send()}
-            className="m-press mt-2.5 h-14 w-full rounded-[28px] bg-[#0b0b10] text-[16px] font-bold text-white disabled:bg-[#c9c9d1]">
-            {busy === 'upload' ? 'Uploading…' : ask ? 'Upload & ask for review' : 'Upload'}
-          </button>
-          <button type="button" onClick={() => setView('task')} className="mt-1 h-11 w-full text-[14px] font-bold text-[#6e6e76]">Back</button>
+          <div className={STICKY}>
+            <button type="button" disabled={!picked || busy === 'upload'} onClick={() => void send()}
+              className="m-press h-14 w-full rounded-[28px] bg-[#0b0b10] text-[16px] font-bold text-white disabled:bg-[#c9c9d1]">
+              {busy === 'upload' ? 'Uploading…' : ask ? 'Upload & ask for review' : 'Upload'}
+            </button>
+            <button type="button" onClick={() => setView('task')} className="mt-1 h-11 w-full text-[14px] font-bold text-[#6e6e76]">Back</button>
+          </div>
         </>
       )}
 

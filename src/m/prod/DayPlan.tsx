@@ -203,7 +203,7 @@ export default function MidnightDayPlan() {
                     </button>
                     {x.taskId && (
                       <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Mark not done' : 'Mark done'}: ${x.title}`} onClick={() => void tick(x)}
-                        className={clsx('m-press mt-1.5 grid size-[30px] shrink-0 place-items-center rounded-full border-2', done ? 'border-mint bg-mint' : 'border-[#3a3a42]')}>
+                        className={clsx("m-press relative mt-1.5 grid size-[30px] shrink-0 place-items-center rounded-full border-2 after:absolute after:-inset-2 after:content-['']", done ? 'border-mint bg-mint' : 'border-[#3a3a42]')}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#04140d" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ opacity: done ? 1 : 0 }}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                       </button>
                     )}

@@ -198,7 +198,14 @@ function PlanMonth({ project, open, onClose, onDone, onOne }: { project: Project
   };
 
   return (
-    <PaperSheet open={open} onClose={onClose} label="Plan a month of clips">
+    <PaperSheet open={open} onClose={onClose} label="Plan a month of clips" footer={(
+      <>
+        <HoldButton tone="ink" ms={1000} busy={busy} disabled={!platforms.length} onDone={() => void plan()}>Hold to add {count} clips</HoldButton>
+        <button type="button" onClick={onOne} className="m-press mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold text-[#4b2fd6]">
+          <Megaphone className="size-4" />Or plan a single post
+        </button>
+      </>
+    )}>
       <h2 className="m-display text-[28px] tracking-[-0.035em]">Plan a month</h2>
       <p className="mb-3.5 mt-1 text-[14px] text-[#6e6e76]">Adds clips with post dates and a task for each. You fill them in later.</p>
       <div className="mb-2 text-[13px] font-extrabold text-[#6e6e76]">How many clips</div>
@@ -244,10 +251,6 @@ function PlanMonth({ project, open, onClose, onDone, onOne }: { project: Project
       <p className="mx-0.5 mt-2.5 text-[13px] font-semibold text-[#6e6e76]">
         {`${count} posts · ${format(parseISO(start), 'd MMM')} → ${format(parseISO(last), 'd MMM')}. Each lands in Idea with its date.`}
       </p>
-      <HoldButton className="mt-3" tone="ink" ms={1000} busy={busy} disabled={!platforms.length} onDone={() => void plan()}>Hold to add {count} clips</HoldButton>
-      <button type="button" onClick={onOne} className="m-press mt-1.5 flex h-11 w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold text-[#4b2fd6]">
-        <Megaphone className="size-4" />Or plan a single post
-      </button>
     </PaperSheet>
   );
 }

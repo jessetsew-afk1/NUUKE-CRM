@@ -105,7 +105,7 @@ export function Loved({ r, onClose }: { r: FeedRow | null; onClose: () => void }
   return (
     <Layer open={!!r} onClose={onClose} label="Approved" z={76}>
       {r && (
-        <div className="mx-auto flex h-full max-w-[480px] flex-col items-center px-6 text-center" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
+        <div className="mx-auto flex min-h-full max-w-[480px] flex-col items-center px-6 text-center" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 24px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
           <div className="relative flex flex-1 flex-col items-center justify-center">
             <Burst />
             <div className="m-pop relative h-[230px] w-[150px] -rotate-[4deg] overflow-visible rounded-[24px] shadow-[0_30px_60px_rgba(255,92,138,0.35)]"

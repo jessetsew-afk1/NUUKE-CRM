@@ -78,7 +78,7 @@ export function SwipeDeck({ open, items, who, team, onDecide, onClose }: {
   return (
     <Layer open={open} onClose={onClose} label="Review clips" z={77}>
       {!done ? (
-        <div className="relative mx-auto h-full max-w-[520px]" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="relative mx-auto h-full max-w-[520px] overflow-hidden" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <div className="absolute inset-x-4 z-[3] flex gap-1" style={{ top: 'calc(env(safe-area-inset-top) + 10px)' }}>
             {deck.map((d, k) => (
               <span key={d.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
@@ -109,9 +109,9 @@ export function SwipeDeck({ open, items, who, team, onDecide, onClose }: {
           </div>
         </div>
       ) : (
-        <div className="mx-auto flex h-full max-w-[520px] flex-col overflow-y-auto px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 80px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
+        <div className="mx-auto flex min-h-full max-w-[520px] flex-col px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + min(80px, 10dvh))', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
           <p className="m-word font-extrabold text-[#b8a6ff]">Thanks, {who}</p>
-          <h1 className="m-display mt-2.5 text-[50px] leading-[0.95] tracking-[-0.05em]">
+          <h1 className="m-display mt-2.5 text-[clamp(38px,6dvh,50px)] leading-[0.95] tracking-[-0.05em]">
             <span className="m-word block text-mint" style={{ animationDelay: '.06s' }}>{word(n('approved'), 'good', 'good')}</span>
             <span className="m-word block text-[#ffb547]" style={{ animationDelay: '.12s' }}>{word(n('changes'), 'change', 'changes')}</span>
             <span className="m-word block text-[#6e6e76]" style={{ animationDelay: '.18s' }}>{word(n('rejected'), 'not usable', 'not usable')}</span>

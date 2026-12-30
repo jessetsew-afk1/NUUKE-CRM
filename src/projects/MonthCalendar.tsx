@@ -77,11 +77,18 @@ export function MonthCalendar({
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto text-[20px] font-extrabold">{format(month, 'MMMM yyyy')}</h3>
-        <Button size="sm" variant="glass" onClick={() => { setDir(0); setMonth(startOfMonth(new Date())); }}>Today</Button>
-        <IconButton label="Previous month" onClick={() => go(-1)}><ChevronLeft className="size-5" /></IconButton>
-        <IconButton label="Next month" onClick={() => go(1)}><ChevronRight className="size-5" /></IconButton>
+      {/* One line on a phone too: the month name gives way before the buttons do. */}
+      <div className="mb-4 flex items-center gap-2">
+        <h3 className="min-w-0 flex-1 truncate text-[18px] font-extrabold sm:text-[20px]">
+          {/* On a phone the year shows only when it isn't this one ("December", "Jan 2027"), so the name fits whole. */}
+          <span className="sm:hidden">{format(month, month.getFullYear() === new Date().getFullYear() ? 'MMMM' : 'MMM yyyy')}</span>
+          <span className="hidden sm:inline">{format(month, 'MMMM yyyy')}</span>
+        </h3>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button size="sm" variant="glass" onClick={() => { setDir(0); setMonth(startOfMonth(new Date())); }}>Today</Button>
+          <IconButton label="Previous month" onClick={() => go(-1)}><ChevronLeft className="size-5" /></IconButton>
+          <IconButton label="Next month" onClick={() => go(1)}><ChevronRight className="size-5" /></IconButton>
+        </div>
       </div>
 
       {/* month grid (tablet and up) */}

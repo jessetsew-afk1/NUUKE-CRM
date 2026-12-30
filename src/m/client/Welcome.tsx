@@ -67,7 +67,7 @@ export function Welcome({ project, onDone }: { project: ProjectWithTeam; onDone:
   return (
     <Layer open label="Welcome" z={79}>
       {step === 'invite' && (
-        <div className="mx-auto flex h-full max-w-[480px] flex-col px-6" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 30px)' }}>
+        <div className="mx-auto flex min-h-full max-w-[480px] flex-col px-6" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 30px)' }}>
           <div aria-hidden className="relative -mx-6 h-[min(430px,52dvh)] shrink-0 overflow-hidden">
             <div className="absolute left-1/2 top-0 h-full w-[390px] -translate-x-1/2">
               {/* The cards are dealt in from below to where they lie, one after another, then bob gently out of step. */}
@@ -109,7 +109,7 @@ export function Welcome({ project, onDone }: { project: ProjectWithTeam; onDone:
       )}
 
       {step === 'notify' && (
-        <div className="mx-auto flex h-full max-w-[480px] flex-col items-center px-6 text-center" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 30px)' }}>
+        <div className="mx-auto flex min-h-full max-w-[480px] flex-col items-center px-6 text-center" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 24px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 30px)' }}>
           <div className="flex flex-1 flex-col items-center justify-center">
             <div className="m-pop grid size-[132px] place-items-center rounded-full shadow-[0_30px_70px_rgba(124,92,255,0.45)]" style={{ background: 'radial-gradient(circle at 35% 30%, #b8a6ff, #7c5cff 60%, #3d24b3)' }}>
               <Bell className="m-ring size-14 text-white" strokeWidth={2} />
@@ -131,7 +131,7 @@ export function Welcome({ project, onDone }: { project: ProjectWithTeam; onDone:
       )}
 
       {step === 'setup' && (
-        <div className="mx-auto flex h-full max-w-[480px] flex-col px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 100px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 30px)' }}>
+        <div className="mx-auto flex min-h-full max-w-[480px] flex-col px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + min(100px, 12dvh))', paddingBottom: 'calc(env(safe-area-inset-bottom) + 30px)' }}>
           <p className="m-word font-extrabold text-[#b8a6ff]">{ready ? 'All set' : 'One moment'}</p>
           <h1 key={String(ready)} className="m-word m-display mt-2.5 text-[44px] leading-[0.98] tracking-[-0.05em]" style={{ animationDelay: '.06s' }}>
             {ready ? `You're in, ${firstName(profile?.full_name) || 'welcome'}.` : 'Setting up your space…'}
@@ -151,7 +151,7 @@ export function Welcome({ project, onDone }: { project: ProjectWithTeam; onDone:
               );
             })}
           </div>
-          <div className="flex-1" />
+          <div className="min-h-6 flex-1" />
           <button type="button" disabled={!ready} onClick={onDone}
             className={clsx('m-press h-[58px] w-full rounded-[29px] text-[17px] font-bold transition-colors duration-300', ready ? 'bg-white text-[#0b0b10]' : 'bg-[#1c1c21] text-[#6e6e76]')}>Open my project</button>
         </div>

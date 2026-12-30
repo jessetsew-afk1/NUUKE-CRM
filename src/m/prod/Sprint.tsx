@@ -71,8 +71,8 @@ export function MidnightSprint({ project, canEdit }: { project: ProjectWithTeam;
       <div className="grid gap-1.5">
         {planned.map((s) => (
           <Row key={s.id} s={s} tasks={inSprint(s.id)}>
-            {canEdit && <button type="button" aria-label={`Edit ${s.name}`} onClick={() => setEditing(s)} className="m-press grid size-9 place-items-center rounded-full bg-[var(--fill)]"><Pencil className="size-4" /></button>}
-            {canEdit && !active && <button type="button" onClick={() => void start(s)} className="m-press flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-extrabold text-[#0b0b10]"><Play className="size-3.5" />Start</button>}
+            {canEdit && <button type="button" aria-label={`Edit ${s.name}`} onClick={() => setEditing(s)} className="m-press relative grid size-9 place-items-center rounded-full bg-[var(--fill)] after:absolute after:-inset-1 after:content-['']"><Pencil className="size-4" /></button>}
+            {canEdit && !active && <button type="button" onClick={() => void start(s)} className="m-press relative flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-extrabold text-[#0b0b10] after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"><Play className="size-3.5" />Start</button>}
           </Row>
         ))}
       </div>
@@ -91,14 +91,15 @@ export function MidnightSprint({ project, canEdit }: { project: ProjectWithTeam;
       <SprintSheet sprint={editing} project={project} sprints={list} onClose={() => setEditing(null)} />
       <Layer open={!!closed} onClose={() => setClosed(null)} label="Sprint closed" className="!bg-[radial-gradient(120%_60%_at_50%_0%,#2a1f66_0%,#000_60%)]">
         {closed && (
-          <div className="mx-auto flex h-full max-w-[520px] flex-col px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 90px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
+          <div className="mx-auto flex min-h-full max-w-[520px] flex-col px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + min(90px, 9dvh))', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
             <p className="m-word text-[15px] font-extrabold text-[#b8a6ff]">{closed.name} · closed</p>
-            <h1 className="m-display mt-3 text-[64px] leading-[0.95] tracking-[-0.05em]">
+            {/* 64 px on a normal phone; shorter screens (iPhone SE) get a smaller headline so the button stays on screen. */}
+            <h1 className="m-display mt-3 text-[clamp(40px,7.6dvh,64px)] leading-[0.95] tracking-[-0.05em]">
               <span className="m-word block" style={{ animationDelay: '.08s' }}>{closed.shipped} shipped.</span>
               {closed.onTime != null && <span className="m-word block text-mint" style={{ animationDelay: '.16s' }}>{closed.onTime}% on time.</span>}
               <span className="m-word block text-[#6e6e76]" style={{ animationDelay: '.24s' }}>{closed.carry ? `${closed.carry} carry on.` : 'Nothing left.'}</span>
             </h1>
-            <div className="flex-1" />
+            <div className="min-h-6 flex-1" />
             <div className="m-rise grid gap-2" style={{ animationDelay: '.4s' }}>
               {closed.fastest && <div className="flex justify-between rounded-[20px] bg-[#121215] px-4 py-3.5"><span className="text-[#9a9aa3]">Most done</span><span className="font-extrabold">{closed.fastest}</span></div>}
               {closed.carry > 0 && <div className="flex justify-between rounded-[20px] bg-[#121215] px-4 py-3.5"><span className="text-[#9a9aa3]">Unfinished moved to</span><span className="font-extrabold">{closed.next?.name ?? 'the backlog'}</span></div>}
