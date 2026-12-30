@@ -3,8 +3,9 @@
 // from a Google Cloud OAuth client whose redirect URI is this function's URL.
 //   POST { action: 'start' }               admin → { url } to Google's consent screen
 //   GET  ?code&state                       Google's redirect back; saves the account, returns to the app
-//   POST { action: 'invite', meeting_id }  admin → puts the meeting on the calendar with a Meet link and
-//                                          invites the closer and the prospect (Google emails them)
+//   POST { action: 'invite', meeting_id, closer_email? }  admin → puts the meeting on the calendar with a
+//                                          Meet link and invites the closer (at closer_email when given,
+//                                          else their profile email) and the prospect (Google emails them)
 //   POST { action: 'disconnect' }          admin → forgets the account
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -105,7 +106,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const me = await admin(req);
   if (!me) return json({ error: 'Only admins can do this' }, 403);
-  let body: { action?: string; meeting_id?: unknown };
+  let body: { action?: string; meeting_id?: unknown; closer_email?: unknown };
   try { body = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
 
   try {
@@ -136,6 +137,9 @@ Deno.serve(async (req) => {
       const l = m.email_lead_id ? await one(`email_leads?id=eq.${m.email_lead_id}&select=email,name,business,department,share_token`) : undefined;
       if (!l) return json({ error: 'This meeting has no prospect from outreach' }, 400);
       const closer = await one(`profiles?id=eq.${m.owner_id}&select=email,full_name`);
+      const chosen = String(body.closer_email ?? '').trim().toLowerCase();
+      if (chosen && (chosen.length > 254 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[a-z]{2,}$/.test(chosen))) return json({ error: 'That email address does not look right' }, 400);
+      const closerEmail = chosen || String(closer?.email ?? '').toLowerCase();
       const { token, email: organizer } = await accessToken();
       const tz = String(m.timezone || 'America/New_York');
       const start = new Date(String(m.starts_at));
@@ -144,7 +148,7 @@ Deno.serve(async (req) => {
       const first = String(closer?.full_name ?? '').split(' ')[0] || 'our team';
       const who = String(l.business || l.name || l.email);
       const attendees = [{ email: String(l.email), displayName: String(l.name || '') || undefined }];
-      if (closer?.email && String(closer.email).toLowerCase() !== organizer) attendees.push({ email: String(closer.email), displayName: String(closer.full_name || '') || undefined });
+      if (closerEmail && closerEmail !== organizer && closerEmail !== String(l.email).toLowerCase()) attendees.push({ email: closerEmail, displayName: String(closer?.full_name || '') || undefined });
       const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all', {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -167,7 +171,7 @@ Deno.serve(async (req) => {
         method: 'PATCH',
         body: JSON.stringify({ google_event_id: ev.id, location: ev.hangoutLink ?? ev.htmlLink ?? m.location, invite_sent_at: new Date().toISOString(), invite_error: null }),
       });
-      return json({ ok: true, meet: ev.hangoutLink ?? null, from: organizer });
+      return json({ ok: true, meet: ev.hangoutLink ?? null, from: organizer, closer_email: closerEmail || null });
     }
 
     return json({ error: 'Unknown action' }, 400);
