@@ -27,7 +27,7 @@ const K: Record<Kind, { label: string; tile: string; icon: string; ink: string; 
   call: { label: 'Client call', tile: '#ff9f0a', icon: '#1a0f00', ink: '#ffbd5a', path: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z' },
   launch: { label: 'Milestone', tile: '#ffffff', icon: '#0b0b10', ink: '#c9c9d1', path: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-.7z' },
 };
-interface Item { key: string; kind: Kind; at: number | null; mins: number; title: string; sub: string; taskId?: number; done?: boolean; to: string }
+interface Item { key: string; kind: Kind; at: number | null; mins: number; title: string; sub: string; taskId?: number; status?: string; done?: boolean; to: string }
 
 export default function MidnightDayPlan() {
   const { profile } = useAuth();
@@ -55,7 +55,7 @@ export default function MidnightDayPlan() {
     for (const t of tasks.data ?? []) {
       if (!live.has(t.project_id) || t.due_on !== iso || (mine && t.assignee_id !== profile?.id)) continue;
       out.push({ key: `t${t.id}`, kind: 'due', at: null, mins: 0, title: t.title, sub: `${name(t.project_id)}${t.assignee_id === profile?.id ? ' · yours' : ''}`,
-        taskId: t.assignee_id === profile?.id && t.status !== 'review' ? t.id : undefined, done: t.status === 'done', to: `/projects/${t.project_id}/board?task=${t.id}` });
+        taskId: t.assignee_id === profile?.id && t.status !== 'review' ? t.id : undefined, status: t.status, done: t.status === 'done', to: `/projects/${t.project_id}/board?task=${t.id}` });
     }
     for (const e of events.data ?? []) {
       if (!live.has(e.project_id) || !isSameDay(parseISO(e.starts_at), d)) continue;
@@ -88,7 +88,9 @@ export default function MidnightDayPlan() {
     if (!x.taskId) return;
     const on = !ticked.has(x.taskId) && !x.done;
     setTicked((s) => { const n = new Set(s); if (on) n.add(x.taskId!); else n.delete(x.taskId!); return n; });
-    try { await setTaskStatus(x.taskId, on ? 'done' : 'in_progress'); if (on) toast({ title: `Done · ${x.title}`, tone: 'success', duration: 2200 }); refresh(); }
+    // Unticking puts it back where it was (or To do, if it was already done when the page opened).
+    const back = x.status && x.status !== 'done' ? x.status : 'todo';
+    try { await setTaskStatus(x.taskId, on ? 'done' : back); if (on) toast({ title: `Done · ${x.title}`, tone: 'success', duration: 2200 }); refresh(); }
     catch (e) { toast({ title: 'Not saved', body: (e as Error).message, tone: 'danger' }); }
   };
 
