@@ -3198,6 +3198,32 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      my_invoices: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          brand: string
+          code: string
+          created_at: string
+          currency: string
+          discount: number
+          due_on: string | null
+          id: number
+          items: Json
+          number: string
+          paid_amount: number | null
+          paid_at: string | null
+          project_id: number | null
+          project_name: string | null
+          purpose: string
+          refunded_amount: number
+          status: string
+          subtotal: number
+          tax_amount: number
+          tax_label: string
+          tax_rate: number
+          total: number
+        }[]
+      }
       my_lead_sheets: {
         Args: Record<PropertyKey, never>
         Returns: Json

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   BarChart3, CalendarCheck, CalendarDays, ScrollText, ClipboardList, Columns3, Eye, FileSpreadsheet, FolderKanban, Gauge, Headphones, History, Kanban,
-  Clapperboard, MessageCircle, CreditCard, Landmark, LayoutDashboard, ListTodo, Mic, ListChecks, Megaphone, MessagesSquare, MessageSquareText, Rocket, Settings, Shirt, Trophy, Users, Video, Wallet, Clock, Inbox, Sparkles, Gamepad2,
+  Clapperboard, MessageCircle, CreditCard, Landmark, LayoutDashboard, ListTodo, Mic, ListChecks, Megaphone, MessagesSquare, MessageSquareText, Rocket, Settings, Shirt, Trophy, Users, Video, Wallet, Clock, Inbox, Sparkles, Gamepad2, Receipt,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 
@@ -12,6 +12,8 @@ export interface NavItem {
 }
 export interface NavContext {
   projectId?: number | null; reviews?: number; unread?: number; techManager?: boolean; games?: number;
+  /** Client invoices waiting to be paid. */
+  invoices?: number;
   /** How many live projects a salesperson is on; their project pages show only when they are on one. */
   projects?: number;
   /** Can make payment links (admins, sales, project leads); `payDecide` = their links waiting on "keep or close?". */
@@ -181,6 +183,7 @@ function baseNav(role: Role, ctx: NavContext): NavGroup[] {
             { to: `${base}/content`, label: 'Content calendar', icon: i(Megaphone) },
             { to: `${base}/sprints`, label: 'Sprints', icon: i(Rocket) },
             { to: `${base}/team`, label: 'Your team', icon: i(Users) },
+            { to: '/invoices', label: 'Invoices', icon: i(Receipt), badge: ctx.invoices },
           ],
         },
         me,

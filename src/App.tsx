@@ -54,6 +54,7 @@ const MakePage = lazy(() => import('@/samples/MakePage'));
 const CloserCard = lazy(() => import('@/samples/CloserCard'));
 const PublicSample = lazy(() => import('@/samples/PublicSample'));
 const AdminToday = lazy(() => import('@/m/AdminToday'));
+const ClientInvoices = lazy(() => import('@/m/client/Invoices'));
 const ChatsPage = lazy(loadChatsPage);
 const ThreadPage = lazy(loadThreadPage);
 
@@ -145,6 +146,7 @@ export default function App() {
             <Route path="/projects/:id/files/:fileId" element={<FileViewer />} />
             <Route path="/projects/:id/:tab?" element={<ProjectPage />} />
             <Route path="/portal/:tab?" element={<Only roles={['client']}><PortalPage /></Only>} />
+            <Route path="/invoices" element={<Only roles={['client']}><ClientInvoices /></Only>} />
 
             <Route path="/admin" element={<Only roles={A}><AdminIndex /></Only>} />
             <Route path="/admin/overview" element={<Only roles={A}><AdminHome /></Only>} />

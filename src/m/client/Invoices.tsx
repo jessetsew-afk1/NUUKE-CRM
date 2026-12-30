@@ -1,0 +1,138 @@
+/**
+ * The client's invoices: what's due first, then what's paid. An invoice opens in the white
+ * sheet with its lines and totals, and "Pay" goes to the secure PayPal page for it.
+ */
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { format, parseISO } from 'date-fns';
+import clsx from 'clsx';
+import { ArrowUpRight, Receipt } from 'lucide-react';
+import { invoiceItems, isDue, useMyInvoices, type Invoice } from '@/data/invoices';
+import { BRANDS, money, payUrl, type BrandKey } from '@/payments/brands';
+import { Skeleton } from '@/ui/kit';
+import { BigTitle, SectionTitle } from '@/m/ui';
+import { BackButton, PaperSheet } from '@/m/sheet';
+
+const day = (d: string) => format(parseISO(d), 'EEE d MMM yyyy');
+const brandName = (b: string) => BRANDS[b as BrandKey]?.name ?? 'NUUKE';
+const overdue = (i: Invoice) => isDue(i) && !!i.due_on && i.due_on < format(new Date(), 'yyyy-MM-dd');
+
+function statusOf(i: Invoice): { label: string; bg: string; ink: string } {
+  if (overdue(i)) return { label: 'Overdue', bg: '#ffe1de', ink: '#c4271b' };
+  if (isDue(i)) return { label: 'To pay', bg: '#efeaff', ink: '#4b2fd6' };
+  if (i.status === 'pending') return { label: 'Clearing', bg: '#3a2a0a', ink: '#ffcf6b' };
+  if (i.status === 'refunded') return { label: 'Refunded', bg: '#2a1414', ink: '#ff8a82' };
+  return { label: 'Paid', bg: '#0d2a20', ink: '#34d3a0' };
+}
+
+export default function ClientInvoices() {
+  const navigate = useNavigate();
+  const invoices = useMyInvoices();
+  const [open, setOpen] = useState<Invoice | null>(null);
+  const all = invoices.data ?? [];
+  const due = all.filter(isDue);
+  const done = all.filter((i) => !isDue(i));
+  const dueTotal = due.length && due.every((i) => i.currency === due[0].currency) ? money(due[0].currency, due.reduce((s, i) => s + Number(i.total), 0)) : null;
+  const back = () => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate('/'));
+
+  return (
+    <div className="mx-auto max-w-[640px] pb-6">
+      <BackButton label="Home" onClick={back} />
+      <BigTitle className="mt-5" sub={invoices.isLoading ? ' ' : due.length ? `${due.length} to pay${dueTotal ? ` · ${dueTotal}` : ''}` : all.length ? 'All paid. Thank you!' : undefined}>Invoices</BigTitle>
+
+      {invoices.isLoading ? (
+        <div className="grid gap-2"><Skeleton className="h-[76px] rounded-[22px]" /><Skeleton className="h-[76px] rounded-[22px]" /></div>
+      ) : invoices.isError ? (
+        <div className="mx-1">
+          <p className="text-2 text-[15px]">Your invoices didn't load.</p>
+          <button type="button" onClick={() => void invoices.refetch()} className="m-press mt-3 h-11 rounded-full bg-white px-5 text-[15px] font-extrabold text-[#0b0b10]">Try again</button>
+        </div>
+      ) : !all.length ? (
+        <div className="m-rise flex items-center gap-3 rounded-[22px] bg-[var(--glass)] p-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--fill)]"><Receipt className="size-[18px]" /></span>
+          <span><span className="block font-extrabold">No invoices yet</span><span className="text-2 block text-[13px]">When we send you one, it shows up here.</span></span>
+        </div>
+      ) : (
+        <>
+          {due.length > 0 && <SectionTitle>To pay</SectionTitle>}
+          <div className="grid gap-2">{due.map((i, k) => <Row key={i.id} i={i} k={k} onOpen={() => setOpen(i)} />)}</div>
+          {done.length > 0 && <SectionTitle>Paid</SectionTitle>}
+          <div className="grid gap-2">{done.map((i, k) => <Row key={i.id} i={i} k={k} onOpen={() => setOpen(i)} />)}</div>
+        </>
+      )}
+
+      <PaperSheet open={!!open} onClose={() => setOpen(null)} label="Invoice">
+        {open && <Detail i={open} />}
+      </PaperSheet>
+    </div>
+  );
+}
+
+function Row({ i, k, onOpen }: { i: Invoice; k: number; onOpen: () => void }) {
+  const s = statusOf(i);
+  const due = isDue(i);
+  const when = due ? (i.due_on ? `Due ${format(parseISO(i.due_on), 'EEE d MMM')}` : 'Due now') : i.paid_at ? `Paid ${format(parseISO(i.paid_at), 'd MMM yyyy')}` : '';
+  return (
+    <button type="button" onClick={onOpen} style={{ animationDelay: `${0.04 * k}s` }}
+      className={clsx('m-rise m-press flex w-full items-center gap-3 rounded-[22px] py-3.5 pl-4 pr-3.5 text-left', due ? 'bg-white text-[#0b0b10]' : 'bg-[var(--glass)]')}>
+      <span className={clsx('grid size-10 shrink-0 place-items-center rounded-full', due ? 'bg-[#efeaff] text-[#4b2fd6]' : 'bg-[var(--fill)]')}><Receipt className="size-[18px]" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-extrabold">{i.purpose || i.project_name || 'Invoice'}</span>
+        <span className={clsx('block truncate text-[13px]', due ? 'text-[#6e6e76]' : 'text-2')}>{[i.number, when].filter(Boolean).join(' · ')}</span>
+      </span>
+      <span className="shrink-0 text-right">
+        <span className="block font-extrabold tabular-nums">{money(i.currency, i.total)}</span>
+        <span className="mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-extrabold" style={{ background: s.bg, color: s.ink }}>{s.label}</span>
+      </span>
+    </button>
+  );
+}
+
+function Detail({ i }: { i: Invoice }) {
+  const items = invoiceItems(i);
+  const due = isDue(i);
+  const s = statusOf(i);
+  const line = (label: string, value: string, strong = false) => (
+    <div className={clsx('flex items-baseline justify-between gap-3 py-1', strong ? 'text-[17px] font-extrabold' : 'text-[14px] text-[#6e6e76]')}>
+      <span>{label}</span><span className="tabular-nums">{value}</span>
+    </div>
+  );
+  return (
+    <div className="pt-1">
+      <p className="text-[13px] font-bold text-[#6e6e76]">{brandName(i.brand)} · {i.number}</p>
+      <h2 className="m-display mt-1 text-[30px] leading-tight">{money(i.currency, i.total)}</h2>
+      <p className="mt-1 text-[15px] font-semibold">{i.purpose}</p>
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-[#6e6e76]">
+        <span className="rounded-full px-2 py-0.5 text-[11px] font-extrabold" style={{ background: s.bg, color: s.ink }}>{s.label}</span>
+        {due && i.due_on && <span>Due {day(i.due_on)}</span>}
+        {!due && i.paid_at && <span>Paid {day(i.paid_at)}</span>}
+        {i.project_name && <span>· {i.project_name}</span>}
+      </p>
+
+      {items.length > 0 && (
+        <div className="mt-4 rounded-[20px] bg-[#f4f4f7] p-4">
+          {items.map((x, k) => (
+            <div key={k} className="flex items-baseline justify-between gap-3 py-1.5 text-[14px]">
+              <span className="min-w-0">{x.description}{Number(x.quantity) !== 1 && <span className="text-[#6e6e76]"> × {x.quantity}</span>}</span>
+              <span className="shrink-0 tabular-nums">{money(i.currency, Number(x.quantity) * Number(x.unit_price))}</span>
+            </div>
+          ))}
+          <div className="mt-2 border-t border-[#e4e4ea] pt-2">
+            {line('Subtotal', money(i.currency, i.subtotal))}
+            {Number(i.discount) > 0 && line('Discount', `−${money(i.currency, i.discount)}`)}
+            {Number(i.tax_amount) > 0 && line(`${i.tax_label} (${Number(i.tax_rate)}%)`, money(i.currency, i.tax_amount))}
+            {line('Total', money(i.currency, i.total), true)}
+            {Number(i.refunded_amount) > 0 && line('Refunded', money(i.currency, i.refunded_amount))}
+          </div>
+        </div>
+      )}
+
+      <a href={payUrl(i.brand as BrandKey, i.code)} target="_blank" rel="noopener noreferrer"
+        className={clsx('m-press mt-4 flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-extrabold',
+          due ? 'bg-[#0b0b10] text-white' : 'bg-[#f2f2f5] text-[#0b0b10]')}>
+        {due ? `Pay ${money(i.currency, i.total)}` : i.status === 'pending' ? 'See payment status' : 'View receipt'} <ArrowUpRight className="size-[18px]" strokeWidth={2.6} />
+      </a>
+      {due && <p className="mt-2.5 text-center text-[12px] text-[#6e6e76]">Secure checkout with PayPal or card.</p>}
+    </div>
+  );
+}
