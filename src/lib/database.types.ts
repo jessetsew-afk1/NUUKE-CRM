@@ -2066,8 +2066,11 @@ export type Database = {
           description: string | null
           due_on: string | null
           id: number
+          kinds: string[]
           name: string
+          prelaunch: boolean
           service: string | null
+          services: string[]
           starts_on: string | null
           status: string
           updated_at: string
@@ -2081,8 +2084,11 @@ export type Database = {
           description?: string | null
           due_on?: string | null
           id?: never
+          kinds?: string[]
           name: string
+          prelaunch?: boolean
           service?: string | null
+          services?: string[]
           starts_on?: string | null
           status?: string
           updated_at?: string
@@ -2096,8 +2102,11 @@ export type Database = {
           description?: string | null
           due_on?: string | null
           id?: never
+          kinds?: string[]
           name?: string
+          prelaunch?: boolean
           service?: string | null
+          services?: string[]
           starts_on?: string | null
           status?: string
           updated_at?: string

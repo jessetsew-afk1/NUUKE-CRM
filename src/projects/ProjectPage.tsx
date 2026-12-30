@@ -23,6 +23,7 @@ import { Sprints } from './Sprints';
 import { Team } from './Team';
 import { ClientHome } from './ClientHome';
 import { PlanSheet } from './PlanSheet';
+import { projectTabs } from './kinds';
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -75,7 +76,10 @@ export default function ProjectPage() {
     );
   }
 
-  const active = (TABS.find((t) => t.key === tab)?.key ?? 'overview') as ProjectTab;
+  // The departments ticked on the project decide its tools; nothing ticked shows them all.
+  const allowed = projectTabs(project);
+  const tabs = TABS.filter((t) => !allowed || allowed.has(t.key));
+  const active = (tabs.find((t) => t.key === tab)?.key ?? 'overview') as ProjectTab;
   const pending = latestVersions(files.data ?? []).filter((g) => g.latest.review_status === 'pending').length;
   const unreadHere = unread.data?.find((u) => u.project_id === project.id)?.unread ?? 0;
   const status = projectStatusMeta(project.status);
@@ -113,7 +117,7 @@ export default function ProjectPage() {
 
       <nav className="no-scrollbar -mx-4 mb-5 flex gap-1 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
         <div className="glass flex gap-1 rounded-[20px] p-1.5">
-          {(isClient ? CLIENT_TABS : TABS).map((t) => {
+          {(isClient ? CLIENT_TABS : tabs).map((t) => {
             const on = t.key === active;
             const Icon = t.icon;
             const badge = t.key === 'files' && pending ? 'review' : t.key === 'messages' && unreadHere ? unreadHere : null;
