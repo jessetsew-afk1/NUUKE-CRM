@@ -8,8 +8,10 @@
 //   POST { action: 'disconnect' }          admin → forgets the account
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const CLIENT_ID = Deno.env.get('GOOGLE_CLIENT_ID') ?? '';
-const CLIENT_SECRET = Deno.env.get('GOOGLE_CLIENT_SECRET') ?? '';
+// Pasted secrets often carry a stray space, line break or quotes; Google rejects those as an unknown client.
+const clean = (v?: string) => (v ?? '').trim().replace(/^['"]+|['"]+$/g, '').trim();
+const CLIENT_ID = clean(Deno.env.get('GOOGLE_CLIENT_ID'));
+const CLIENT_SECRET = clean(Deno.env.get('GOOGLE_CLIENT_SECRET'));
 const SELF = `${URL_}/functions/v1/google`;
 const APP = 'https://nuuke.space';
 const DOMAIN = 'nuuke.us';
@@ -109,6 +111,8 @@ Deno.serve(async (req) => {
   try {
     if (body.action === 'start') {
       if (!CLIENT_ID || !CLIENT_SECRET) return json({ error: 'Google is not set up yet: add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the Supabase Edge Function secrets.' }, 400);
+      if (!CLIENT_ID.endsWith('.apps.googleusercontent.com')) return json({ error: 'GOOGLE_CLIENT_ID is not a Google client ID: it should end in .apps.googleusercontent.com. Check that the ID and the secret are not swapped.' }, 400);
+      if (CLIENT_SECRET.endsWith('.apps.googleusercontent.com')) return json({ error: 'GOOGLE_CLIENT_SECRET holds the client ID. Put the client secret there instead.' }, 400);
       const state = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
       await rest('google_oauth_states', { method: 'POST', body: JSON.stringify({ state, user_id: me }) });
       const q = new URLSearchParams({
