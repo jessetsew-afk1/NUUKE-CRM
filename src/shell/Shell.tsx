@@ -31,6 +31,10 @@ import { useWidgetSync } from '@/app/widgets';
 import { useChatBadge } from '@/chat';
 import { Logo } from './Logo';
 import { useSnowLedge, useSnowSwitch } from '@/xmas/SnowLayer';
+import { useMyDay } from '@/data/work';
+import { MidnightBreak, MidnightGate, MidnightOn, MidnightShiftPill, type Peek } from '@/m/prod/Shift';
+import { groupOf } from '@/m/prod/day';
+import { localISO } from '@/lib/format';
 
 const ROLE_LABEL = { admin: 'Admin', sales: 'Sales', production: 'Production', client: 'Client', setter: 'Appointment setter' } as const;
 
@@ -332,10 +336,31 @@ function ShiftPill() {
   const { state, fetchedAt, startBreak, endBreak } = useAttendance();
   const live = useLiveClock(state, fetchedAt);
   const toast = useToast();
+  const { midnight } = useLook();
+  const navigate = useNavigate();
+  // Midnight: the break takes the whole screen until it's hidden; it comes back with the next break.
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => { if (!state?.on_break) setHidden(false); }, [state?.on_break]);
   if (!tracksAttendance || !state?.clocked_in) return null;
 
   const allowance = state.break_allowance_seconds;
   const over = live.breakUsed > allowance;
+  const resume = () => endBreak.mutate(undefined, {
+    onSuccess: () => toast({ title: 'Welcome back', body: 'Break ended — the clock is running again.', tone: 'success' }),
+    onError: (e) => toast({ title: e.message, tone: 'danger' }),
+  });
+
+  if (midnight) {
+    return (
+      <>
+        <MidnightShiftPill state={state} worked={live.worked} breakUsed={live.breakUsed} busy={startBreak.isPending}
+          onBreak={() => startBreak.mutate(undefined, { onError: (e) => toast({ title: e.message, tone: 'danger' }) })}
+          onOpenBreak={() => setHidden(false)} />
+        <MidnightBreak open={state.on_break && !hidden} allowance={allowance} breakUsed={live.breakUsed} busy={endBreak.isPending}
+          onResume={resume} onHide={() => setHidden(true)} onGames={() => { setHidden(true); navigate('/games'); }} />
+      </>
+    );
+  }
 
   if (state.on_break) {
     return (
@@ -414,10 +439,48 @@ function ShiftGate() {
   const { tracksAttendance, profile, agent, signOut } = useAuth();
   const { state, clockIn } = useAttendance();
   const toast = useToast();
+  const { midnight } = useLook();
+  const navigate = useNavigate();
+  const settings = useSettings();
+  // Midnight shows a "you're on" moment after clocking in, with a peek at the day's work.
+  const [justOn, setJustOn] = useState(false);
+  const makes = profile?.role === 'production' || profile?.role === 'admin';
+  const day = useMyDay(midnight && makes && tracksAttendance && (!state?.clocked_in || justOn) ? profile?.id : undefined);
+  if (midnight && justOn && state?.clocked_in) {
+    const today = localISO();
+    const order = { changes: 0, late: 1, today: 2, tomorrow: 3, week: 4, later: 5, waiting: 6 } as const;
+    const dot = { changes: '#ff453a', late: '#ff453a', today: '#7c5cff', tomorrow: '#ff9f0a', week: '#9a9aa3', later: '#9a9aa3', waiting: '#34d3a0' } as const;
+    const sub = { changes: 'Changes asked', late: 'Late', today: 'Due today', tomorrow: 'Tomorrow', week: 'This week', later: 'Later', waiting: 'With client' } as const;
+    const peek: Peek[] = (day.data?.tasks ?? []).map((t) => ({ t, g: groupOf(t, day.data!.latest.get(t.id), today) }))
+      .filter((x) => x.g !== 'waiting').sort((a, b) => order[a.g] - order[b.g]).slice(0, 3)
+      .map(({ t, g }) => ({ id: t.id, title: t.title, sub: sub[g], dot: dot[g], white: g === 'changes' || g === 'late' }));
+    return (
+      <MidnightOn signedIn={state.first_in} breakMinutes={Math.round(state.break_allowance_seconds / 60)} late={state.late_minutes} peek={peek}
+        cta={makes ? 'Open my Today' : 'Let\u2019s go'} onGo={() => { setJustOn(false); if (makes) navigate('/today'); }} />
+    );
+  }
   if (!tracksAttendance || !state || state.clocked_in) return null;
 
   const start = state.scheduled_start ? Date.parse(state.scheduled_start) : null;
   const late = start ? Math.floor((Date.now() - start) / 60_000) : 0;
+  const startShift = () => clockIn.mutate(undefined, {
+    onSuccess: (s) => {
+      if (midnight) setJustOn(true);
+      toast({
+        title: 'Shift started',
+        body: s.arrival === 'on_time' || s.arrival === 'off_schedule' ? 'Have a great one.' : `Signed in ${s.late_minutes} min after your shift began.`,
+        tone: s.arrival === 'on_time' || s.arrival === 'off_schedule' ? 'success' : 'warning',
+      });
+    },
+    onError: (e) => toast({ title: e.message, tone: 'danger' }),
+  });
+
+  if (midnight) {
+    return (
+      <MidnightGate name={firstName(profile?.full_name)} greeting={greeting()} state={state} grace={settings.data?.grace_minutes ?? 15}
+        waiting={day.data?.tasks.filter((t) => t.status !== 'review').length} busy={clockIn.isPending} onStart={startShift} onSignOut={() => void signOut()} />
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center p-4">
@@ -446,14 +509,7 @@ function ShiftGate() {
           className="mt-6"
           icon={<Play className="size-5" />}
           loading={clockIn.isPending}
-          onClick={() => clockIn.mutate(undefined, {
-            onSuccess: (s) => toast({
-              title: 'Shift started',
-              body: s.arrival === 'on_time' || s.arrival === 'off_schedule' ? 'Have a great one.' : `Signed in ${s.late_minutes} min after your shift began.`,
-              tone: s.arrival === 'on_time' || s.arrival === 'off_schedule' ? 'success' : 'warning',
-            }),
-            onError: (e) => toast({ title: e.message, tone: 'danger' }),
-          })}
+          onClick={startShift}
         >
           {state.first_in ? 'Resume my shift' : 'Start my shift'}
         </Button>

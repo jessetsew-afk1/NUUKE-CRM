@@ -10,6 +10,8 @@ import { useSettings } from '@/data/common';
 import type { Payroll, PayrollDay } from '@/lib/types';
 import { Empty, PageHeader, Panel, PanelHeader, Picker, Pill, Skeleton } from '@/ui/kit';
 import { duration, localISO, payPeriod, pkr, time, usd } from '@/lib/format';
+import { useLook } from '@/m/look';
+import MidnightPay from '@/m/prod/Pay';
 
 export const DAY_STYLE: Record<PayrollDay['status'], { label: string; bg: string; fg: string }> = {
   present: { label: 'On time', bg: 'rgba(48,196,108,.18)', fg: '#1E9C55' },
@@ -36,6 +38,11 @@ function periodOptions(n = 6) {
 }
 
 export default function PayPage() {
+  const { midnight } = useLook();
+  return midnight ? <MidnightPay /> : <ClassicPay />;
+}
+
+function ClassicPay() {
   const { profile } = useAuth();
   const options = useMemo(() => periodOptions(), []);
   const [period, setPeriod] = useState(options[0].value);

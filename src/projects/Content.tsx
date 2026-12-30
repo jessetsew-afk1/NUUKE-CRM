@@ -131,7 +131,7 @@ function PostCard({ post, file, onOpen, onAdvance, nextLabel }: {
   );
 }
 
-function PostSheet({ post, project, canEdit, onClose }: { post: ContentPost | { new: true; day?: string } | null; project: ProjectWithTeam; canEdit: boolean; onClose: () => void }) {
+export function PostSheet({ post, project, canEdit, onClose }: { post: ContentPost | { new: true; day?: string } | null; project: ProjectWithTeam; canEdit: boolean; onClose: () => void }) {
   const p = post && !('new' in post) ? post : null;
   const files = useFiles(project.id);
   const people = usePeopleMap();
