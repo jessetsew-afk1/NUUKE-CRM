@@ -89,7 +89,7 @@ export default function TeamPage() {
 function Figure({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'muted' }) {
   return (
     <div className="min-w-0">
-      <div className="text-3 text-[11.5px] font-semibold uppercase tracking-wide">{label}</div>
+      <div className="text-3 text-[11.5px] font-semibold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{label}</div>
       <div className={clsx('tabular font-display text-[22px] font-extrabold leading-tight', tone === 'muted' && 'text-3')}>{value}</div>
       {sub && <div className="text-2 truncate text-[12px]">{sub}</div>}
     </div>

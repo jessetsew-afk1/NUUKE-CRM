@@ -88,7 +88,7 @@ export default function AdminHome() {
               const people = states.get(s) ?? [];
               return (
                 <div key={s} className="fill rounded-[20px] p-4">
-                  <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wide" style={{ color: STATE[s].color }}>
+                  <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal" style={{ color: STATE[s].color }}>
                     <span className="size-2 rounded-full" style={{ background: STATE[s].color, boxShadow: `0 0 8px ${STATE[s].color}` }} />
                     {STATE[s].label}
                   </div>

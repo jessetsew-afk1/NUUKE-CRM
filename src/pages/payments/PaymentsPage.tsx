@@ -414,7 +414,7 @@ function NewLinkSheet({ draft, setDraft, emailReady, onCreated }: {
                     style={TILE[b].card}
                   >
                     <img src={BRANDS[b].look.logo} alt="" className="h-[18px] w-auto max-w-full self-start object-contain object-left" />
-                    <span className="truncate text-[11px] font-bold uppercase tracking-[0.12em]">{BRANDS[b].name}</span>
+                    <span className="truncate text-[11px] font-bold uppercase tracking-[0.12em] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{BRANDS[b].name}</span>
                     {d.brand === b && <span className="absolute right-3 top-3 grid size-6 place-items-center rounded-full bg-iris text-white"><Check className="size-3.5" /></span>}
                   </motion.button>
                 ))}
@@ -482,7 +482,7 @@ function NewLinkSheet({ draft, setDraft, emailReady, onCreated }: {
 
           <div className="hidden lg:block">
             <div className="sticky top-0">
-              <div className="text-3 mb-2 text-[12px] font-bold uppercase tracking-wider">What the client sees</div>
+              <div className="text-3 mb-2 text-[12px] font-bold uppercase tracking-wider [.midnight_&]:normal-case [.midnight_&]:tracking-normal">What the client sees</div>
               <div className="pay pay-preview" data-brand={d.brand}>
                 <div className="pay-wrap"><InvoiceSheet link={preview} animateIn={false} /></div>
               </div>
@@ -636,7 +636,7 @@ function LinkSheet({ link, admin, emailReady, onClose, onDuplicate }: {
           )}
 
           <Panel strong className="!p-4">
-            <div className="text-3 mb-3 text-[13px] font-bold uppercase tracking-wider">History</div>
+            <div className="text-3 mb-3 text-[13px] font-bold uppercase tracking-wider [.midnight_&]:normal-case [.midnight_&]:tracking-normal">History</div>
             <ol className="grid gap-2.5 text-[13.5px]">
               <Step on>Made by {link.maker?.full_name ?? 'someone who has left'} · {dateTime(link.created_at)}</Step>
               {link.emailed_at && <Step on>Emailed to the client · {dateTime(link.emailed_at)}</Step>}
@@ -663,7 +663,7 @@ function LinkSheet({ link, admin, emailReady, onClose, onDuplicate }: {
         </div>
 
         <div>
-          <div className="text-3 mb-2 text-[12px] font-bold uppercase tracking-wider">What the client sees</div>
+          <div className="text-3 mb-2 text-[12px] font-bold uppercase tracking-wider [.midnight_&]:normal-case [.midnight_&]:tracking-normal">What the client sees</div>
           <div className="pay pay-preview" data-brand={link.brand}>
             <div className="pay-wrap">
               {link.status === 'paid' || link.status === 'refunded' ? <ReceiptSheet link={asPublic} /> : <InvoiceSheet link={asPublic} animateIn={false} />}
@@ -731,7 +731,7 @@ function Commission({ link, admin }: { link: PaymentLinkRow; admin: boolean }) {
   return (
     <Panel strong className="!p-4">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="text-3 text-[13px] font-bold uppercase tracking-wider">Commission</div>
+        <div className="text-3 text-[13px] font-bold uppercase tracking-wider [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Commission</div>
         {link.deal_id && <Pill tone="good">Won deal #{link.deal_id}</Pill>}
       </div>
       <p className="text-[14px]">{summary}</p>

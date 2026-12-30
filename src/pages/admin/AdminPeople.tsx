@@ -247,7 +247,7 @@ function PersonSheet({ person, onClose, work, onHandOver }: {
       footer={<><Button variant="glass" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>{isNew ? 'Create login' : 'Save changes'}</Button></>}>
       <div className="space-y-6">
         <section>
-          <h3 className="mb-3 text-[13px] font-extrabold uppercase tracking-wider text-iris">Account</h3>
+          <h3 className="mb-3 text-[13px] font-extrabold uppercase tracking-wider text-iris [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Account</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Full name" value={form.full_name} onChange={(e) => set('full_name', e.target.value)} autoFocus={isNew} />
             <Input label="Email (their username)" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} />
@@ -307,7 +307,7 @@ function PersonSheet({ person, onClose, work, onHandOver }: {
 
         {staff && (
           <section>
-            <h3 className="mb-3 text-[13px] font-extrabold uppercase tracking-wider text-iris">Shift & pay</h3>
+            <h3 className="mb-3 text-[13px] font-extrabold uppercase tracking-wider text-iris [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Shift & pay</h3>
             <div className="grid gap-3 sm:grid-cols-3">
               <Input label="Monthly salary (PKR)" inputMode="numeric" value={form.salary} onChange={(e) => set('salary', e.target.value)} leading={<span className="text-[12px] font-bold">Rs</span>} />
               <Input label="Shift starts" type="time" value={form.shift_start} onChange={(e) => set('shift_start', e.target.value)} />
@@ -334,7 +334,7 @@ function PersonSheet({ person, onClose, work, onHandOver }: {
 
         {form.role === 'sales' && (
           <section>
-            <h3 className="mb-3 text-[13px] font-extrabold uppercase tracking-wider text-iris">Targets</h3>
+            <h3 className="mb-3 text-[13px] font-extrabold uppercase tracking-wider text-iris [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Targets</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               <Input label="Numbers to dial per day" type="number" value={form.dial_target} onChange={(e) => set('dial_target', e.target.value)} />
               <Input label="Monthly closing target (USD)" inputMode="numeric" value={form.target_usd} onChange={(e) => set('target_usd', e.target.value)} leading={<span className="text-[13px] font-bold">$</span>} />

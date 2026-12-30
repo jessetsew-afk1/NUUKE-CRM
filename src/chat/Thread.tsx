@@ -436,7 +436,7 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
               </div>
             )}
             {divider.current?.id === m.id && (
-              <div className="my-4 flex items-center gap-3 text-[12px] font-extrabold uppercase tracking-wider text-iris">
+              <div className="my-4 flex items-center gap-3 text-[12px] font-extrabold uppercase tracking-wider text-iris [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
                 <span className="h-px flex-1 bg-iris/40" />{divider.current.count} unread message{divider.current.count === 1 ? '' : 's'}<span className="h-px flex-1 bg-iris/40" />
               </div>
             )}

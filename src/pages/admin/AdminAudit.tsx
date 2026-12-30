@@ -91,7 +91,7 @@ export default function AdminAudit() {
           <div className="space-y-5">
             {grouped.map(([d, list]) => (
               <section key={d}>
-                <div className="text-3 mb-2 px-1 text-[12px] font-bold uppercase tracking-[0.12em]">{format(parseISO(d), 'EEEE d MMMM')}</div>
+                <div className="text-3 mb-2 px-1 text-[12px] font-bold uppercase tracking-[0.12em] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{format(parseISO(d), 'EEEE d MMMM')}</div>
                 <Panel padded={false} className="divide-y divide-[var(--hairline)]">
                   {list.map((e) => {
                     const who = e.actor_id ? byId.get(e.actor_id) : null;

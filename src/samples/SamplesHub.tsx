@@ -55,8 +55,9 @@ export default function SamplesHub() {
         {current === 'sent' && <SentList />}
         {current === 'mine' && <Mine />}
         {current === 'rules' && <RulesPage />}
-        {current === 'email' && <div className="-mx-4 sm:mx-0"><EmailOutreachPage /></div>}
-        {current === 'setters' && <div className="-mx-4 sm:mx-0"><OutreachPage /></div>}
+        {/* Embedded: the hub's title is the page title, so they skip their own (on phones), and they keep the normal side margins. */}
+        {current === 'email' && <EmailOutreachPage embedded />}
+        {current === 'setters' && <OutreachPage embedded />}
       </Suspense>
     </div>
   );

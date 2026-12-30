@@ -109,7 +109,7 @@ export default function AdminPayroll() {
         </div>
         <div className="scroll-x hidden md:block">
           <table className="w-full min-w-[900px] text-left text-[13px]">
-            <thead className="text-3 text-[11px] font-bold uppercase tracking-wide">
+            <thead className="text-3 text-[11px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
               <tr className="border-b border-[var(--hairline)]">
                 <th className="px-5 py-3">Person</th><th className="px-2 py-3 text-right">Salary</th><th className="px-2 py-3 text-right">Deducted</th>
                 <th className="px-2 py-3">Sales</th><th className="px-2 py-3 text-right">Commission</th><th className="px-5 py-3 text-right">Net pay</th>
