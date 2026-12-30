@@ -11,7 +11,8 @@ import { uploadToProject } from '@/projects/Files';
 export interface WorkTask extends Pick<Task, 'id' | 'project_id' | 'title' | 'description' | 'status' | 'priority' | 'due_on' | 'labels' | 'client_visible'> {
   project: { id: number; name: string; color: string; client_name: string | null; archived_at: string | null } | null;
 }
-export type WorkFile = Pick<ProjectFile, 'id' | 'group_id' | 'version' | 'title' | 'storage_path' | 'mime_type' | 'review_status' | 'review_note' | 'created_at'> & { task_id: number | null };
+export type WorkFile = Pick<ProjectFile, 'id' | 'group_id' | 'version' | 'title' | 'storage_path' | 'mime_type' | 'review_status' | 'review_note' | 'created_at'>
+  & Partial<Pick<ProjectFile, 'reviewed_by' | 'reviewed_at'>> & { task_id: number | null };
 
 /** Open tasks given to this person, with the newest version of anything uploaded for each. */
 export function useMyDay(uid: string | undefined) {
@@ -26,7 +27,7 @@ export function useMyDay(uid: string | undefined) {
       const live = tasks.filter((t) => !t.project?.archived_at);
       const ids = live.map((t) => t.id);
       const files = ids.length ? must(await supabase.from('project_files')
-        .select('id, group_id, version, title, storage_path, mime_type, review_status, review_note, created_at, task_id')
+        .select('id, group_id, version, title, storage_path, mime_type, review_status, review_note, reviewed_by, reviewed_at, created_at, task_id')
         .in('task_id', ids).order('version', { ascending: false })) as unknown as WorkFile[] : [];
       const latest = new Map<number, WorkFile>();
       const seenGroups = new Set<number>();
@@ -60,12 +61,15 @@ export function useProjectFileUrls(paths: (string | null | undefined)[]) {
 
 const kindOf = (f: File) => (f.type.startsWith('video/') ? 'video' : f.type.startsWith('image/') ? 'design' : 'document');
 
-/** Uploads a deliverable for a task and sends it to the client for review (a new version if one exists). */
-export async function uploadDeliverable(task: Pick<WorkTask, 'id' | 'project_id' | 'title'>, file: File, previous?: WorkFile | null, title?: string) {
+/**
+ * Uploads a deliverable for a task and sends it to the client for review (a new version if one exists).
+ * `review: false` shares it with the client without asking for a review.
+ */
+export async function uploadDeliverable(task: Pick<WorkTask, 'id' | 'project_id' | 'title'>, file: File, previous?: WorkFile | null, title?: string, opts?: { review?: boolean }) {
   const path = await uploadToProject(task.project_id, file);
   const row = {
     project_id: task.project_id, title: title?.trim() || task.title, kind: kindOf(file), storage_path: path,
-    mime_type: file.type || null, size_bytes: file.size, client_visible: true, review_status: 'pending', task_id: task.id,
+    mime_type: file.type || null, size_bytes: file.size, client_visible: true, review_status: opts?.review === false ? 'none' : 'pending', task_id: task.id,
     group_id: previous ? (previous.group_id ?? previous.id) : null,
   };
   must(await supabase.from('project_files').insert(row as never).select('id'));
