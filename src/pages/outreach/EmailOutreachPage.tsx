@@ -101,6 +101,7 @@ function Priorities({ leads, loading, byEmail, onOpen }: { leads: EmailLead[]; l
   ];
   const after: { key: string; title: string; sub: string; tone: string; rows: EmailLead[] }[] = [
     { key: 'del', title: 'Delivered · waiting to book', sub: 'Follow up if they go quiet for 3 days.', tone: '#0A84FF', rows: by('delivered') },
+    { key: 'meet', title: 'Wants a meeting', sub: 'Give it to a closer on Outreach › Meetings.', tone: '#34D3A0', rows: by('meeting_requested') },
     { key: 'book', title: 'Calls booked', sub: 'Mark won or lost after the call.', tone: '#7C5CFF', rows: by('booked') },
   ];
   return (

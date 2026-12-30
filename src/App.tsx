@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/auth';
 import { NotificationsProvider } from '@/app/notifications';
 import { supabaseConfigured } from '@/lib/supabase';
@@ -7,6 +7,8 @@ import type { Role } from '@/lib/types';
 import { Shell } from '@/shell/Shell';
 import { Aurora } from '@/shell/Aurora';
 import { Splash } from '@/shell/Splash';
+import { useLook } from '@/m/look';
+import { loadChatsPage, loadThreadPage } from '@/chat';
 import LoginPage from '@/pages/LoginPage';
 import SetupPage from '@/pages/SetupPage';
 
@@ -47,6 +49,13 @@ const AdminPayroll = lazy(() => import('@/pages/admin/AdminPayroll'));
 const AdminAudit = lazy(() => import('@/pages/admin/AdminAudit'));
 const AdminSettings = lazy(() => import('@/pages/admin/AdminSettings'));
 const VaultPage = lazy(() => import('@/pages/admin/vault/VaultPage'));
+const SamplesHub = lazy(() => import('@/samples/SamplesHub'));
+const MakePage = lazy(() => import('@/samples/MakePage'));
+const CloserCard = lazy(() => import('@/samples/CloserCard'));
+const PublicSample = lazy(() => import('@/samples/PublicSample'));
+const AdminToday = lazy(() => import('@/m/AdminToday'));
+const ChatsPage = lazy(loadChatsPage);
+const ThreadPage = lazy(loadThreadPage);
 
 export const HOME: Record<Role, string> = { admin: '/admin', sales: '/sales', production: '/today', client: '/portal', setter: '/outreach' };
 /** Ashar makes the clips: he starts his day on Today, not the admin overview. */
@@ -60,11 +69,28 @@ function Only({ roles, salesLead, children }: { roles: Role[]; salesLead?: boole
   return <>{children}</>;
 }
 
+/** Admins open on Today in the phone app look, and on the full overview in the classic CRM. */
+function AdminIndex() {
+  const { midnight } = useLook();
+  return midnight ? <AdminToday /> : <AdminHome />;
+}
+
+/** Old Clips and Outreach-department links (notifications, bookmarks) land in Outreach now. */
+function ClipsRedirect() {
+  const [q] = useSearchParams();
+  const card = q.get('card');
+  return <Navigate to={card ? `/samples/card/${card}` : '/samples'} replace />;
+}
+
 export default function App() {
   const { loading, session, profile } = useAuth();
   const location = useLocation();
 
   if (!supabaseConfigured) return <><Aurora /><SetupPage /></>;
+  // A prospect's free sample: no sign-in, the link is the key.
+  if (location.pathname.startsWith('/s/')) {
+    return <Suspense fallback={<div className="min-h-dvh bg-black" />}><Routes><Route path="/s/:token" element={<PublicSample />} /></Routes></Suspense>;
+  }
   if (loading) return <><Aurora /><Splash /></>;
 
   if (!session) {
@@ -105,6 +131,9 @@ export default function App() {
             <Route path="/sales/texts" element={<Only roles={['sales', 'admin', 'setter']}><TextsPage /></Only>} />
             <Route path="/leaderboard" element={<Only roles={['admin', 'sales']}><LeaderboardPage /></Only>} />
 
+            <Route path="/chats" element={<ChatsPage />} />
+            <Route path="/chats/:kind/:id/:channel?" element={<ThreadPage />} />
+
             <Route path="/me/agent" element={<AgentPage />} />
             <Route path="/me/pay" element={<Only roles={STAFF}><PayPage /></Only>} />
 
@@ -117,7 +146,8 @@ export default function App() {
             <Route path="/projects/:id/:tab?" element={<ProjectPage />} />
             <Route path="/portal/:tab?" element={<Only roles={['client']}><PortalPage /></Only>} />
 
-            <Route path="/admin" element={<Only roles={A}><AdminHome /></Only>} />
+            <Route path="/admin" element={<Only roles={A}><AdminIndex /></Only>} />
+            <Route path="/admin/overview" element={<Only roles={A}><AdminHome /></Only>} />
             <Route path="/admin/sales" element={<Only roles={A}><AdminSales /></Only>} />
             <Route path="/admin/meetings" element={<Only roles={A}><AdminMeetingsPage /></Only>} />
             <Route path="/meetings/tech" element={<Only roles={STAFF}><TechMeetingsPage /></Only>} />
@@ -125,8 +155,13 @@ export default function App() {
             <Route path="/payments" element={<Only roles={STAFF}><PaymentsPage /></Only>} />
             <Route path="/outreach" element={<Only roles={['setter', 'admin', 'sales']}><OutreachPage /></Only>} />
             <Route path="/outreach/list" element={<Only roles={['setter', 'admin', 'sales']}><OutreachList /></Only>} />
-            <Route path="/outreach/email" element={<Only roles={['sales', 'admin']} salesLead><EmailOutreachPage /></Only>} />
-            <Route path="/outreach/clips" element={<Only roles={['sales', 'admin']} salesLead><ClipsPage /></Only>} />
+            <Route path="/outreach/email" element={<Navigate to="/samples/email" replace />} />
+            <Route path="/outreach/clips" element={<ClipsRedirect />} />
+            <Route path="/outreach/clips/classic" element={<Only roles={['sales', 'admin']} salesLead><ClipsPage /></Only>} />
+            <Route path="/outreach/email/classic" element={<Only roles={['sales', 'admin']} salesLead><EmailOutreachPage /></Only>} />
+            <Route path="/samples/card/:id" element={<Only roles={['admin', 'production', 'sales']}><MakePage /></Only>} />
+            <Route path="/samples/prospect/:id" element={<Only roles={['admin', 'sales']}><CloserCard /></Only>} />
+            <Route path="/samples/:tab?" element={<Only roles={['admin', 'production', 'sales']}><SamplesHub /></Only>} />
             <Route path="/admin/leads" element={<Only roles={A}><AdminLeads /></Only>} />
             <Route path="/admin/scripts" element={<Only roles={A}><ScriptsPage /></Only>} />
             <Route path="/admin/people" element={<Only roles={A}><AdminPeople /></Only>} />

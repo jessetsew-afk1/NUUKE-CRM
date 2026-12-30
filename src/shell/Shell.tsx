@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
 import {
-  AlertTriangle, Bell, CheckCheck, ChevronRight, Coffee, LogOut, UserX, MoreHorizontal, Moon, Play, Shirt, Snowflake, Sun, Wallet,
+  AlertTriangle, Bell, CheckCheck, ChevronRight, Coffee, LogOut, UserX, MoreHorizontal, Moon, Play, Shirt, Smartphone, Snowflake, Sun, Wallet,
 } from 'lucide-react';
 import { STAFF_ROLES, useAuth } from '@/app/auth';
 import { useAttendance, useLiveClock } from '@/app/attendance';
@@ -24,7 +24,11 @@ import { useCanTakePayments, useDecideCount } from '@/data/payments';
 import { dueCount, useProspects } from '@/data/outreach';
 import { useSettings } from '@/data/common';
 import { useTextKit } from '@/data/textKit';
-import { useClipBadge } from '@/data/clips';
+import { useSampleBadge } from '@/samples/data';
+import { useApplyLook, useLook } from '@/m/look';
+import { MidnightTabBar, tabsFor } from '@/m/TabBar';
+import { useWidgetSync } from '@/app/widgets';
+import { useChatBadge } from '@/chat';
 import { Logo } from './Logo';
 import { useSnowLedge, useSnowSwitch } from '@/xmas/SnowLayer';
 
@@ -57,17 +61,26 @@ export function Shell({ children }: { children: ReactNode }) {
   const texts = kit.length > 0;
   const textsToSend = role === 'sales' || role === 'setter' ? kit.filter((t) => t.status === 'to_text').length : 0;
   const vault = !!useVaultStatus(role === 'admin').data?.owner;
-  const clips = useClipBadge(role === 'admin' || (role === 'sales' && !!profile?.is_sales_lead)).data ?? 0;
-  const groups = useMemo(() => navFor(role, { projectId, reviews, unread: unreadCount, techManager, games, projects: onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, salesLead: !!profile?.is_sales_lead, vault, clips }),
-    [role, projectId, reviews, unreadCount, techManager, games, onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, profile?.is_sales_lead, vault, clips]);
+  const clips = useSampleBadge(role === 'admin' || role === 'production' || !!profile?.is_project_manager || (role === 'sales' && !!profile?.is_sales_lead), profile?.id).data ?? 0;
+  const chatCount = useChatBadge();
+  const groups = useMemo(() => navFor(role, { projectId, reviews, unread: unreadCount, techManager, games, projects: onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, salesLead: !!profile?.is_sales_lead, vault, clips, chats: chatCount }),
+    [role, projectId, reviews, unreadCount, techManager, games, onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, profile?.is_sales_lead, vault, clips, chatCount]);
+
+  const { midnight } = useLook();
+  useApplyLook(midnight);
+  useWidgetSync(profile?.id);
+  const tabs = useMemo(() => tabsFor({
+    role, salesLead: !!profile?.is_sales_lead, projectManager: !!profile?.is_project_manager, samples: clips, chats: chatCount,
+    reviews, outreachDue, textsToSend, projectId, hasChats: role !== 'setter',
+  }), [role, profile?.is_sales_lead, profile?.is_project_manager, clips, chatCount, reviews, outreachDue, textsToSend, projectId]);
 
   return (
     <div className="relative z-10 min-h-dvh">
-      <Sidebar groups={groups} />
-      <div className="lg:pl-[288px]">
-        <TopBar />
+      {!midnight && <Sidebar groups={groups} />}
+      <div className={midnight ? '' : 'lg:pl-[288px]'}>
+        <TopBar midnight={midnight} />
         <SignOutReminder />
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-32 pt-0 sm:px-6 lg:px-8 lg:pb-12 lg:pt-2">
+        <main className={clsx('mx-auto w-full max-w-[1440px] px-4 pb-32 pt-0 sm:px-6 lg:px-8 lg:pt-2', !midnight && 'lg:pb-12')}>
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 10 }}
@@ -79,8 +92,8 @@ export function Shell({ children }: { children: ReactNode }) {
           </motion.div>
         </main>
       </div>
-      {/* Clients move around with their project's own Home / Chat / Files tabs, so no second bar. */}
-      {role !== 'client' && <TabBar groups={groups} />}
+      {/* Clients move around with their project's own Home / Chat / Files tabs, so no second bar (classic look). */}
+      {midnight ? <MidnightTabBar tabs={tabs} groups={groups} /> : role !== 'client' && <TabBar groups={groups} />}
       <ShiftGate />
     </div>
   );
@@ -187,6 +200,7 @@ function StatusDot() {
 function UserMenu({ onClose, placement }: { onClose: () => void; placement: 'up' | 'down' }) {
   const { profile, signOut } = useAuth();
   const { theme, toggle } = useTheme();
+  const { midnight, setLook } = useLook();
   const snow = useSnowSwitch();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -205,8 +219,13 @@ function UserMenu({ onClose, placement }: { onClose: () => void; placement: 'up'
     >
       <MenuItem icon={<Shirt className="size-4" />} onClick={() => go('/me/agent')}>Dress up my agent</MenuItem>
       {profile && STAFF_ROLES.includes(profile.role) && <MenuItem icon={<Wallet className="size-4" />} onClick={() => go('/me/pay')}>Pay & attendance</MenuItem>}
-      <MenuItem icon={theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />} onClick={toggle}>
-        {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+      {!midnight && (
+        <MenuItem icon={theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />} onClick={toggle}>
+          {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+        </MenuItem>
+      )}
+      <MenuItem icon={<Smartphone className="size-4" />} onClick={() => { setLook(midnight ? 'classic' : 'midnight'); onClose(); }}>
+        {midnight ? 'Classic look' : 'Phone app look'}
       </MenuItem>
       {snow.available && (
         <MenuItem icon={<Snowflake className="size-4" />} onClick={() => snow.set(!snow.on)}>
@@ -244,7 +263,7 @@ function MenuItem({ children, icon, onClick, danger }: { children: ReactNode; ic
 }
 
 /* ================================================================== top bar */
-function TopBar() {
+function TopBar({ midnight }: { midnight: boolean }) {
   const { profile, agent } = useAuth();
   const { unread } = useNotifications();
   const [panel, setPanel] = useState(false);
@@ -264,7 +283,7 @@ function TopBar() {
     <header className={clsx('sticky top-0 z-20 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+1rem)] transition-[background-color,backdrop-filter,box-shadow] duration-300 sm:px-6 lg:px-8 lg:pb-0',
       scrolled && 'bg-[color-mix(in_srgb,var(--canvas)_80%,transparent)] shadow-[0_1px_0_var(--hairline)] backdrop-blur-xl lg:bg-transparent lg:shadow-none lg:backdrop-blur-none')}>
       <div className="mx-auto flex max-w-[1440px] items-center gap-2">
-        <div className="lg:hidden"><Logo /></div>
+        <div className={midnight ? '' : 'lg:hidden'}><Logo /></div>
         <div className="flex-1" />
         {profile?.role === 'sales' && <DialProgressPill />}
         <ShiftPill />
@@ -272,7 +291,7 @@ function TopBar() {
           <IconButton label="Notifications" badge={unread} onClick={() => setPanel(true)}>
             <Bell className="size-[19px]" />
           </IconButton>
-          <div ref={ref} className="relative lg:hidden">
+          <div ref={ref} className={clsx('relative', !midnight && 'lg:hidden')}>
             <button type="button" onClick={() => setMenu((m) => !m)} className="block rounded-full" aria-label="Your menu">
               <Agent config={agent} size={38} animated={false} />
             </button>

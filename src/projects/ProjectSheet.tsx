@@ -13,6 +13,7 @@ import { Button, Input, Label, Picker, Sheet, Switch, Textarea } from '@/ui/kit'
 import { useToast } from '@/ui/toast';
 import { celebrate } from '@/lib/celebrate';
 import { localISO } from '@/lib/format';
+import { KINDS, projectTabs, serviceLine, type Kind } from './kinds';
 
 const genPassword = () => {
   const words = ['Nova', 'Pixel', 'Orbit', 'Mango', 'Comet', 'Lotus', 'Tiger', 'Cloud', 'Spark', 'Delta'];
@@ -24,7 +25,12 @@ const genPassword = () => {
 interface Form {
   name: string; client_name: string; service: string; description: string; color: string; status: string;
   starts_on: string; due_on: string; archived: boolean;
+  kinds: Kind[]; services: string[]; prelaunch: boolean;
 }
+
+const TAB_WORDS: Record<string, string> = {
+  overview: 'Home', board: 'Board', sprints: 'Sprints', calendar: 'Calendar', files: 'Reviews & files', content: 'Content calendar', team: 'Team', messages: 'Chat',
+};
 
 /** The admin's project editor: details, the team (and its lead), and the client logins. */
 export function ProjectSheet({ project, onClose, onSaved }: { project: ProjectWithTeam | 'new' | null; onClose: () => void; onSaved?: (id: number) => void }) {
@@ -52,6 +58,7 @@ export function ProjectSheet({ project, onClose, onSaved }: { project: ProjectWi
       name: p?.name ?? '', client_name: p?.client_name ?? '', service: p?.service ?? '', description: p?.description ?? '',
       color: p?.color ?? PROJECT_COLORS[Math.floor(Math.random() * 5)], status: p?.status ?? 'active',
       starts_on: p?.starts_on ?? localISO(), due_on: p?.due_on ?? '', archived: !!p?.archived_at,
+      kinds: ((p?.kinds ?? []) as Kind[]).filter((x) => x in KINDS), services: p?.services ?? [], prelaunch: !!p?.prelaunch,
     } : null);
     setTeam(p?.members.filter((m) => m.profile?.role !== 'client').map((m) => m.profile_id) ?? []);
     setLeads(p?.members.filter((m) => m.is_lead).map((m) => m.profile_id) ?? []);
@@ -93,7 +100,9 @@ export function ProjectSheet({ project, onClose, onSaved }: { project: ProjectWi
     setBusy(true);
     try {
       const row = {
-        name: form.name.trim(), client_name: form.client_name.trim() || null, service: form.service.trim() || null,
+        name: form.name.trim(), client_name: form.client_name.trim() || null,
+        service: form.service.trim() || serviceLine(form.kinds, form.services, form.prelaunch) || null,
+        kinds: form.kinds, services: form.services, prelaunch: form.prelaunch && !form.kinds.includes('marketing'),
         description: form.description.trim() || null, color: form.color, status: form.status,
         starts_on: form.starts_on || null, due_on: form.due_on || null,
         archived_at: form.archived ? p?.archived_at ?? new Date().toISOString() : null,
@@ -129,6 +138,7 @@ export function ProjectSheet({ project, onClose, onSaved }: { project: ProjectWi
     <Sheet open={!!project} onClose={onClose} width={760} title={isNew ? 'New project' : `Edit ${p?.name}`}
       footer={<><Button variant="glass" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} onClick={save}>{isNew ? 'Create project' : 'Save'}</Button></>}>
       <div className="space-y-7">
+        <Departments form={form} set={set} />
         <section>
           <h3 className="mb-3 text-[13px] font-extrabold uppercase tracking-wider text-iris">The project</h3>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -242,5 +252,63 @@ export function ProjectSheet({ project, onClose, onSaved }: { project: ProjectWi
         )}
       </div>
     </Sheet>
+  );
+}
+
+/** What we're making: tick the departments (mix them freely) and the services inside them. */
+function Departments({ form, set }: { form: Form; set: <K extends keyof Form>(f: K, v: Form[K]) => void }) {
+  const tabs = projectTabs({ kinds: form.kinds, prelaunch: form.prelaunch });
+  const flip = (k: Kind) => {
+    const on = form.kinds.includes(k);
+    set('kinds', on ? form.kinds.filter((x) => x !== k) : [...form.kinds, k]);
+    if (on) set('services', form.services.filter((x) => !KINDS[k].services.includes(x)));
+  };
+  return (
+    <section>
+      <h3 className="mb-1 text-[13px] font-extrabold uppercase tracking-wider text-iris">What we're making</h3>
+      <p className="text-2 mb-3 text-[13px]">Tick every department this project uses. The project shows the tools they need.</p>
+      <div className="grid gap-2">
+        {(Object.keys(KINDS) as Kind[]).map((k) => {
+          const d = KINDS[k];
+          const on = form.kinds.includes(k);
+          return (
+            <div key={k} className={clsx('rounded-[22px] p-3.5 transition-colors', on ? 'bg-[var(--btn)] text-[color:var(--btn-text)]' : 'bg-[var(--fill)]')}>
+              <button type="button" role="checkbox" aria-checked={on} onClick={() => flip(k)} className="flex w-full items-center gap-3 text-left">
+                <span className={clsx('grid size-7 flex-none place-items-center rounded-lg border-2', on ? 'border-transparent' : 'border-[var(--fill-2)]')} style={on ? { background: d.color } : undefined}>
+                  {on && <Check className="size-4 text-[#0b0b10]" strokeWidth={3} />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[16px] font-extrabold">{d.label}</span>
+                  <span className={clsx('block text-[13px]', on ? 'opacity-70' : 'text-2')}>{d.blurb}</span>
+                </span>
+              </button>
+              {on && (
+                <div className="mt-3 flex flex-wrap gap-1.5 pl-10">
+                  {d.services.map((x) => {
+                    const picked = form.services.includes(x);
+                    return (
+                      <button key={x} type="button" aria-pressed={picked}
+                        onClick={() => set('services', picked ? form.services.filter((y) => y !== x) : [...form.services, x])}
+                        className={clsx('h-8 rounded-full px-3 text-[13px] font-bold', picked ? 'bg-iris text-white' : 'bg-black/10 dark:bg-white/10')}>
+                        {x}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {form.kinds.includes('build') && !form.kinds.includes('marketing') && (
+          <div className="flex items-center justify-between gap-3 rounded-[22px] bg-[var(--fill)] px-4 py-3">
+            <span><span className="block font-extrabold">Pre-launch marketing</span><span className="text-2 block text-[13px]">Adds the content calendar for the launch.</span></span>
+            <Switch checked={form.prelaunch} onChange={(v) => set('prelaunch', v)} label="Pre-launch marketing" />
+          </div>
+        )}
+      </div>
+      <p className="text-2 mt-2.5 px-1 text-[13px]">
+        {tabs ? <>The project will show: <b className="text-[color:var(--text)]">{[...tabs].map((t) => TAB_WORDS[t]).join(' · ')}</b></> : 'Nothing ticked: the project shows every tool.'}
+      </p>
+    </section>
   );
 }
