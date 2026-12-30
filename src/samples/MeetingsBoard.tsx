@@ -3,11 +3,14 @@
  * (or tap it and pick one). That makes the closer's meeting and tells the engine to confirm it
  * with the prospect, in their own time zone. Closers see Pakistan time too; prospects never do.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import clsx from 'clsx';
-import { CalendarClock, GripVertical } from 'lucide-react';
+import { CalendarCheck2, CalendarClock, GripVertical } from 'lucide-react';
 import { usePeople } from '@/data/common';
 import { firstName } from '@/lib/format';
 import { PKT, ZONES, fmtIn, isoToZonedInput, zoneMeta, zonedInputToISO } from '@/lib/timezones';
@@ -16,6 +19,27 @@ import { Button, Sheet, Skeleton } from '@/ui/kit';
 import { Initial, SectionTitle } from '@/m/ui';
 import type { Profile } from '@/lib/types';
 import { OFFER, offerOf, useSampleActions, useSamples, who, type Sample } from './data';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = supabase as unknown as SupabaseClient<any>;
+
+/** Is Google Calendar connected (invites go from that account), and as whom. */
+function useGoogle() {
+  return useQuery({
+    queryKey: ['google-status'], staleTime: 60_000,
+    queryFn: async () => ((await db.rpc('google_status')).data ?? { connected: false }) as { connected: boolean; email?: string },
+  });
+}
+
+/** Puts the meeting on the connected Google Calendar with a Meet link; Google emails the closer and the prospect. */
+async function sendInvite(meetingId: number) {
+  const { data, error } = await supabase.functions.invoke('google', { body: { action: 'invite', meeting_id: meetingId } });
+  if (error) {
+    const msg = await (error as { context?: Response }).context?.json?.().then((j: { error?: string }) => j.error, () => null);
+    throw new Error(msg || error.message);
+  }
+  return data as { ok: boolean; meet?: string | null; from?: string };
+}
 
 /** The office is open 4 pm – 4 am in Pakistan: 11:00 – 23:00 UTC. */
 export const inOfficeHours = (iso: string) => { const h = new Date(iso).getUTCHours(); return h >= 11 && h < 23; };
@@ -26,11 +50,33 @@ export default function MeetingsBoard() {
   const people = usePeople();
   const act = useSampleActions();
   const toast = useToast();
+  const google = useGoogle();
+  const qc = useQueryClient();
+  // Back from Google's consent screen.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('google');
+    if (!q) return;
+    const words: Record<string, [string, 'success' | 'warning']> = {
+      connected: ['Google Calendar connected', 'success'], wrong_account: ['Use a nuuke.us account (jesse@nuuke.us)', 'warning'],
+      expired: ['That took too long. Try connecting again.', 'warning'], cancelled: ['Google Calendar not connected', 'warning'], failed: ['Google said no. Try again.', 'warning'],
+    };
+    const [title, tone] = words[q] ?? words.failed;
+    toast({ title, tone });
+    void qc.invalidateQueries({ queryKey: ['google-status'] });
+    window.history.replaceState(null, '', window.location.pathname);
+  }, [toast, qc]);
   const closers = useMemo(() => (people.data ?? []).filter((p) => p.is_active && p.role === 'sales'), [people.data]);
   const all = board.data?.samples ?? [];
   const waiting = all.filter((s) => s.stage === 'meeting_requested').sort((a, b) => Date.parse(a.meeting_time ?? a.stage_at) - Date.parse(b.meeting_time ?? b.stage_at));
   const booked = all.filter((s) => s.stage === 'booked' && s.meeting_time).sort((a, b) => Date.parse(a.meeting_time!) - Date.parse(b.meeting_time!));
   const today = new Date().toDateString();
+  const bookedIds = booked.map((s) => s.meeting_id).filter((x): x is number => x != null);
+  const invites = useQuery({
+    queryKey: ['samples', 'invites', bookedIds.join(',')], enabled: bookedIds.length > 0,
+    queryFn: async () => new Map(((await db.from('meetings').select('id,invite_sent_at,invite_error').in('id', bookedIds)).data ?? [])
+      .map((m: { id: number; invite_sent_at: string | null; invite_error: string | null }) => [m.id, m])),
+  });
+  const [sending, setSending] = useState<number | null>(null);
   const load = (id: string) => booked.filter((s) => s.closer_id === id && new Date(s.meeting_time!).toDateString() === today).length;
 
   const [drag, setDrag] = useState<{ s: Sample; x: number; y: number; over: string | null } | null>(null);
@@ -52,6 +98,7 @@ export default function MeetingsBoard() {
       <p className="text-2 -mt-1 mb-3 px-1 text-[14px] font-semibold">
         {waiting.length ? `${waiting.length} to give out · drag a card onto a closer` : 'Nobody is waiting for a closer.'}
       </p>
+      {google.data && !google.data.connected && <ConnectGoogle />}
       <div className="grid gap-2">
         {waiting.map((s, i) => {
           const tz = theirTz(s);
@@ -115,6 +162,20 @@ export default function MeetingsBoard() {
                     <span className="text-2 block truncate text-[13px]">{`${firstName(c?.full_name) || 'Closer'} · ${fmtIn(s.meeting_time!, theirTz(s), 'full')} ${zoneMeta(theirTz(s)).short}`}</span>
                   </span>
                   <span className="text-3 flex-none text-[12px] font-bold">{`${fmtIn(s.meeting_time!, PKT, 'time')} PKT`}</span>
+                  {google.data?.connected && s.meeting_id && invites.data && !invites.data.get(s.meeting_id)?.invite_sent_at && (
+                    <button type="button" disabled={sending === s.meeting_id}
+                      title={invites.data.get(s.meeting_id)?.invite_error ?? 'No calendar invite yet'}
+                      onClick={async (e) => {
+                        e.preventDefault();
+                        setSending(s.meeting_id);
+                        try { const r = await sendInvite(s.meeting_id!); toast({ title: `Invite sent from ${r.from ?? 'Google'}`, tone: 'success' }); void invites.refetch(); }
+                        catch (err) { toast({ title: (err as Error).message, tone: 'danger' }); }
+                        setSending(null);
+                      }}
+                      className="m-press flex-none rounded-full bg-iris px-3 py-1.5 text-[12px] font-extrabold text-white disabled:opacity-50">
+                      {sending === s.meeting_id ? 'Sending…' : 'Send invite'}
+                    </button>
+                  )}
                 </Link>
               );
             })}
@@ -147,9 +208,19 @@ export default function MeetingsBoard() {
       <AssignSheet pick={pick} closers={closers} onClose={() => setPick(null)}
         onAssign={async (s, closer, iso, tz) => {
           try {
-            await act.assign(s.id, closer.id, iso, tz);
-            toast({ title: `Given to ${firstName(closer.full_name)}`, body: `${fmtIn(iso, tz, 'full')} their time · ${fmtIn(iso, PKT, 'time')} PKT. The engine confirms it with ${firstName(s.name) || 'them'} by email.`, tone: 'success' });
+            const meetingId = await act.assign(s.id, closer.id, iso, tz);
             setPick(null);
+            const when = `${fmtIn(iso, tz, 'full')} their time · ${fmtIn(iso, PKT, 'time')} PKT.`;
+            if (!google.data?.connected) {
+              toast({ title: `Given to ${firstName(closer.full_name)}`, body: `${when} Connect Google Calendar to send invites automatically; until then ${firstName(closer.full_name)} sends the Meet invite.`, tone: 'success' });
+              return;
+            }
+            try {
+              const r = await sendInvite(meetingId);
+              toast({ title: `Invite sent from ${r.from ?? google.data.email}`, body: `${when} ${firstName(closer.full_name)} and ${firstName(s.name) || 'the prospect'} have it, with a Meet link.`, tone: 'success' });
+            } catch (e) {
+              toast({ title: `Given to ${firstName(closer.full_name)}, but the invite failed`, body: `${(e as Error).message} Try again from the booked list.`, tone: 'warning' });
+            }
           } catch (e) { toast({ title: (e as Error).message, tone: 'danger' }); }
         }} />
     </div>
@@ -216,5 +287,32 @@ function AssignSheet({ pick, closers, onClose, onAssign }:
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** Once, on a computer: sign in as jesse@nuuke.us so invites go from that calendar. */
+function ConnectGoogle() {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="glass mb-3 flex items-center gap-3 rounded-[22px] p-4">
+      <CalendarCheck2 className="size-6 flex-none text-iris" />
+      <div className="min-w-0 flex-1">
+        <div className="font-extrabold">Send invites from jesse@nuuke.us</div>
+        <div className="text-2 text-[13px] leading-snug">Connect Google Calendar once. Then every meeting you give out gets a Meet link, and Google invites the closer and the prospect.</div>
+      </div>
+      <Button size="sm" variant="primary" loading={busy} onClick={async () => {
+        setBusy(true);
+        const { data, error } = await supabase.functions.invoke('google', { body: { action: 'start' } });
+        setBusy(false);
+        const url = (data as { url?: string } | null)?.url;
+        if (error || !url) {
+          const msg = await (error as { context?: Response } | null)?.context?.json?.().then((j: { error?: string }) => j.error, () => null);
+          toast({ title: msg || 'Google Calendar is not set up yet', tone: 'warning' });
+          return;
+        }
+        window.location.href = url;
+      }}>Connect</Button>
+    </div>
   );
 }
