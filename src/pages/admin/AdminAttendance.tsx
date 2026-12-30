@@ -60,7 +60,7 @@ export default function AdminAttendance() {
         <div className="space-y-6">
           {groups.map(([state, rows]) => (
             <section key={state}>
-              <div className="text-3 mb-2 px-1 text-[12px] font-bold uppercase tracking-[0.12em]">{STATE[state]?.label ?? state}</div>
+              <div className="text-3 mb-2 px-1 text-[12px] font-bold uppercase tracking-[0.12em] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{STATE[state]?.label ?? state}</div>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {rows.map((r, i) => <PersonCard key={r.profile_id} r={r} i={i} onOpen={() => setOpen(r)} />)}
               </div>

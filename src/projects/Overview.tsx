@@ -12,6 +12,7 @@ import { Button, Panel, PanelHeader, Ring } from '@/ui/kit';
 import { dayShort, friendly, localISO } from '@/lib/format';
 import { ActivityFeed, ReviewDot } from './bits';
 import { FileThumb } from './Files';
+import { useLook } from '@/m/look';
 
 export function Overview({ project, isClient }: { project: ProjectWithTeam; isClient: boolean }) {
   const tasks = useTasks(project.id);
@@ -21,6 +22,7 @@ export function Overview({ project, isClient }: { project: ProjectWithTeam; isCl
   const posts = usePosts(project.id);
   const activity = useActivity(project.id, 25);
   const navigate = useNavigate();
+  const { midnight } = useLook();
   const go = (tab: string) => navigate(`/projects/${project.id}/${tab}`);
 
   const prog = progressOf(tasks.data ?? []);
@@ -68,7 +70,7 @@ export function Overview({ project, isClient }: { project: ProjectWithTeam; isCl
           <div className="absolute -left-10 -top-10 size-48 rounded-full bg-bad/20 blur-3xl" />
           <ReviewDot size="xl" count={pending.length} className="ml-3" />
           <div className="relative min-w-[220px] flex-1">
-            <div className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-bad">Your review is needed</div>
+            <div className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-bad [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Your review is needed</div>
             <div className="mt-1 text-[24px] font-black leading-tight">
               {pending.length === 1 ? `“${pending[0].title}” is ready for you` : `${pending.length} things are ready for you`}
             </div>
@@ -82,17 +84,18 @@ export function Overview({ project, isClient }: { project: ProjectWithTeam; isCl
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Panel className="flex items-center gap-4">
-          <Ring value={prog.done} max={Math.max(1, prog.total)} size={92} stroke={10} color={project.color}>
+          {/* Midnight shows progress in mint everywhere (the project header ring too), not in the project's colour. */}
+          <Ring value={prog.done} max={Math.max(1, prog.total)} size={92} stroke={10} color={midnight ? '#34d3a0' : project.color}>
             <span className="tabular text-[20px] font-black">{Math.round(prog.ratio * 100)}%</span>
           </Ring>
           <div>
-            <div className="text-3 text-[11px] font-bold uppercase tracking-wider">Overall progress</div>
+            <div className="text-3 text-[11px] font-bold uppercase tracking-wider [.midnight_&]:text-[13px] [.midnight_&]:font-extrabold [.midnight_&]:text-[#9a9aa3] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Overall progress</div>
             <div className="mt-1 text-[15px] font-extrabold">{prog.done} of {prog.total} tasks</div>
             {project.due_on && <div className="text-2 text-[13px]">Due {dayShort(project.due_on)}</div>}
           </div>
         </Panel>
         <Panel className="cursor-pointer" onClick={() => go('sprints')}>
-          <div className="text-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider"><Rocket className="size-4 text-iris" />Current sprint</div>
+          <div className="text-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider [.midnight_&]:text-[13px] [.midnight_&]:font-extrabold [.midnight_&]:text-[#9a9aa3] [.midnight_&]:normal-case [.midnight_&]:tracking-normal"><Rocket className="size-4 text-iris" />Current sprint</div>
           {active ? (
             <>
               <div className="mt-2 truncate text-[17px] font-extrabold">{active.name}</div>
@@ -102,7 +105,7 @@ export function Overview({ project, isClient }: { project: ProjectWithTeam; isCl
           ) : <div className="text-2 mt-2 text-[14px]">No sprint running right now.</div>}
         </Panel>
         <Panel className="cursor-pointer" onClick={() => go('files')}>
-          <div className="text-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider">
+          <div className="text-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider [.midnight_&]:text-[13px] [.midnight_&]:font-extrabold [.midnight_&]:text-[#9a9aa3] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
             {pending.length ? <ReviewDot size="sm" /> : <CheckCircle2 className="size-4 text-ok" />}
             {isClient ? 'Waiting on you' : 'Waiting on the client'}
           </div>
@@ -110,7 +113,7 @@ export function Overview({ project, isClient }: { project: ProjectWithTeam; isCl
           <div className="text-2 mt-1 text-[13px]">{pending.length ? 'review' + (pending.length === 1 ? '' : 's') + ' pending' : 'All caught up'}</div>
         </Panel>
         <Panel className="cursor-pointer" onClick={() => go('team')}>
-          <div className="text-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider"><Users className="size-4 text-sky" />The team</div>
+          <div className="text-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider [.midnight_&]:text-[13px] [.midnight_&]:font-extrabold [.midnight_&]:text-[#9a9aa3] [.midnight_&]:normal-case [.midnight_&]:tracking-normal"><Users className="size-4 text-sky" />The team</div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {team.slice(0, 6).map((m) => <AgentAvatar key={m.profile_id} who={m.profile} size={36} />)}
           </div>

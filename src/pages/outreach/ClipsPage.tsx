@@ -239,7 +239,7 @@ function CardSheet({ row, onClose, onReview, meAshar }: { row: Row | null; onClo
         </div>
 
         <div className="fill rounded-2xl p-4 text-[14px]">
-          <div className="text-3 mb-1 text-[11px] font-bold uppercase tracking-wide">What to make</div>
+          <div className="text-3 mb-1 text-[11px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">What to make</div>
           {q?.start_with ? <p className="font-semibold">{q.start_with}</p> : <p className="text-2">No brief on file. Check their reply and the thread in Outreach department.</p>}
           {q?.hook_text && <p className="text-2 mt-2 line-clamp-4">“{q.hook_text}”</p>}
           {l.last_reply && <p className="mt-2"><b>Their reply:</b> <span className="text-2">{l.last_reply}</span></p>}

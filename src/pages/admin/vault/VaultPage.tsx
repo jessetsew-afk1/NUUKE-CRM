@@ -219,7 +219,7 @@ function VaultHero({ company, onExport, onLock }: { company: string; onExport: (
       <div className="pointer-events-none absolute inset-0 opacity-[.07]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.6) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.6) 1px, transparent 1px)', backgroundSize: '32px 32px', maskImage: 'radial-gradient(ellipse at 30% 0%, black, transparent 70%)' }} />
       <div className="relative flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.18em] text-[#B9B2FF]"><ShieldCheck className="size-3.5" />Private · only you</div>
+          <div className="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.18em] text-[#B9B2FF] [.midnight_&]:normal-case [.midnight_&]:tracking-normal"><ShieldCheck className="size-3.5" />Private · only you</div>
           <h1 className="mt-1.5 font-display text-[32px] font-extrabold leading-none tracking-tight sm:text-[38px]">Finance vault</h1>
           <p className="mt-2 text-[13.5px] text-white/60">{company} · {periodLabel(months)}</p>
         </div>
@@ -231,12 +231,12 @@ function VaultHero({ company, onExport, onLock }: { company: string; onExport: (
       <div className="relative mt-6 grid grid-cols-2 gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))_1.3fr]">
         {stats.map((x) => (
           <div key={x.label} className="rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 backdrop-blur-sm">
-            <div className="text-[10.5px] font-bold uppercase tracking-wider text-white/50">{x.label}</div>
+            <div className="text-[10.5px] font-bold uppercase tracking-wider text-white/50 [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{x.label}</div>
             <CountUp value={x.value} fmt={x.fmt} className="tabular mt-1 block font-display text-[22px] font-extrabold leading-tight sm:text-[24px]" />
           </div>
         ))}
         <div className="col-span-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 lg:col-span-1">
-          <div className="text-[10.5px] font-bold uppercase tracking-wider text-white/50">Net profit · 12 months</div>
+          <div className="text-[10.5px] font-bold uppercase tracking-wider text-white/50 [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Net profit · 12 months</div>
           <Sparkline values={trend.byMonth.map((b) => (b.pnl.revenue || b.pnl.opex || b.pnl.costOfSales ? b.pnl.netProfit : null))} color="#8BE9B3" height={44} className="mt-1" />
         </div>
       </div>

@@ -96,7 +96,7 @@ function InvestorStrip() {
       <PanelHeader title="Investors at a glance" sub="Their share for this period and their account to date" />
       <div className="scroll-x">
         <table className="w-full min-w-[640px] text-[13.5px]">
-          <thead className="text-3 text-left text-[11.5px] font-bold uppercase tracking-wide">
+          <thead className="text-3 text-left text-[11.5px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
             <tr><th className="py-2">Investor</th><th>Share</th><th className="text-right">Earned this period</th><th className="text-right">Invested</th><th className="text-right">Earned to date</th><th className="text-right">Paid</th><th className="text-right">Owed now</th><th className="text-right">ROI</th></tr>
           </thead>
           <tbody>

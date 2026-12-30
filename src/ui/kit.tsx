@@ -3,7 +3,7 @@
  * (iOS-style) and every surface is frosted glass over the aurora.
  */
 import {
-  forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes,
+  forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes,
   type ReactNode, type RefObject, type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -42,6 +42,30 @@ const sizes: Record<Size, string> = {
   lg: 'h-12 px-5 text-[15px] gap-2 rounded-2xl',
   xl: 'h-16 px-8 text-lg gap-3 rounded-[22px]',
 };
+// The phone look (Midnight): capsules you can touch. Pills, and at least 44 px tall from md up.
+// Inside the white paper sheets (.m-paper) --btn flips to ink, so primary reads dark on white there.
+const midnightSizes: Record<Size, string> = {
+  sm: '[.midnight_&]:rounded-full [.midnight_&]:px-3.5 [.midnight_&]:font-bold',
+  md: '[.midnight_&]:h-11 [.midnight_&]:rounded-full [.midnight_&]:px-[18px] [.midnight_&]:text-[15px] [.midnight_&]:font-bold',
+  lg: '[.midnight_&]:h-[52px] [.midnight_&]:rounded-full [.midnight_&]:px-6 [.midnight_&]:text-[16px] [.midnight_&]:font-extrabold',
+  xl: '[.midnight_&]:h-[58px] [.midnight_&]:rounded-full [.midnight_&]:text-[16px] [.midnight_&]:font-extrabold',
+};
+
+/** True while the phone look is on (set on <html> before React starts, see index.html and src/m/look.ts). */
+export const isMidnight = () => typeof document !== 'undefined' && document.documentElement.classList.contains('midnight');
+// One watcher on <html class>, so components that render differently in Midnight follow a switch of look.
+const lookListeners = new Set<() => void>();
+let lookWatcher: MutationObserver | null = null;
+function onLookChange(cb: () => void) {
+  lookListeners.add(cb);
+  if (!lookWatcher && typeof MutationObserver !== 'undefined') {
+    lookWatcher = new MutationObserver(() => lookListeners.forEach((f) => f()));
+    lookWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  }
+  return () => { lookListeners.delete(cb); };
+}
+/** isMidnight() as a hook: re-renders when the look changes. */
+export const useMidnight = () => useSyncExternalStore(onLookChange, isMidnight, () => false);
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant = 'glass', size = 'md', loading, icon, iconRight, children, className, disabled, block, ...rest },
@@ -56,7 +80,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={clsx(
         'relative inline-flex select-none items-center justify-center whitespace-nowrap font-semibold transition-[filter,background,opacity] duration-200',
         'disabled:cursor-not-allowed disabled:opacity-45',
-        variants[variant], sizes[size], block && 'w-full', className,
+        variants[variant], sizes[size], midnightSizes[size], block && 'w-full', className,
       )}
       {...rest}
     >
@@ -77,7 +101,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={clsx(
-        'relative grid size-10 shrink-0 place-items-center rounded-[14px] transition-colors',
+        'relative grid size-10 shrink-0 place-items-center rounded-[14px] transition-colors [.midnight_&]:rounded-full',
         active ? 'bg-[var(--btn)] text-[color:var(--btn-text)]' : 'hover:bg-[var(--fill-2)]',
         className,
       )}
@@ -317,7 +341,7 @@ export function Picker<V extends string = string>({
               lastGroup = o.group;
               return (
                 <li key={o.value}>
-                  {header && <div className="text-3 px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider">{header}</div>}
+                  {header && <div className="text-3 px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider [.midnight_&]:text-[12px] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{header}</div>}
                   <button
                     type="button"
                     role="option"
@@ -483,7 +507,7 @@ export function Sheet({
   }, [open, onClose]);
 
   // The phone look (Midnight) uses its white paper sheet: 8 px off the edges, 34 px corners, light inside.
-  const midnight = typeof document !== 'undefined' && document.documentElement.classList.contains('midnight');
+  const midnight = isMidnight();
   // On document.body, so a sheet opened from inside a card covers the whole screen, not just that card.
   return (
     <Floating>
@@ -604,8 +628,8 @@ export function Stat({
 }: { label: ReactNode; value: ReactNode; sub?: ReactNode; icon?: ReactNode; accent?: string; className?: string }) {
   return (
     <Panel className={clsx('relative overflow-hidden', className)}>
-      {accent && <div className="absolute -right-8 -top-8 size-28 rounded-full opacity-25 blur-2xl" style={{ background: accent }} />}
-      <div className="text-2 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide">
+      {accent && <div className="absolute -right-8 -top-8 size-28 rounded-full opacity-25 blur-2xl [.midnight_&]:hidden" style={{ background: accent }} />}
+      <div className="text-2 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide [.midnight_&]:font-extrabold [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
         {icon && <span className="grid size-7 place-items-center rounded-xl" style={{ background: `${accent ?? '#7C5CFF'}22`, color: accent ?? '#7C5CFF' }}>{icon}</span>}
         {label}
       </div>
@@ -618,6 +642,21 @@ export function Stat({
 export function PageHeader({
   title, sub, right, eyebrow,
 }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; eyebrow?: ReactNode }) {
+  // The phone look: the big Archivo title the Midnight screens use (as BigTitle in src/m/ui.tsx), with a
+  // sentence-case grey kicker instead of the iris uppercase eyebrow. Actions sit on the right.
+  const midnight = useMidnight();
+  if (midnight) {
+    return (
+      <div className="mb-5 mt-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-3 px-1">
+        <div className="min-w-0 max-w-full">
+          {eyebrow && <div className="mb-1.5 text-[14px] font-bold text-[#9a9aa3]">{eyebrow}</div>}
+          <h1 className="m-display break-words text-[40px] sm:text-[44px]">{title}</h1>
+          {sub && <p className="text-2 mt-2 max-w-2xl text-[14px] font-semibold leading-snug">{sub}</p>}
+        </div>
+        {right && <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">{right}</div>}
+      </div>
+    );
+  }
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">

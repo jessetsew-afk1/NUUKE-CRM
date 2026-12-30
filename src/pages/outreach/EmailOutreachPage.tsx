@@ -6,6 +6,7 @@
  * - Analytics: volume, reply and yes rates, by department, niche, inbox and source.
  */
 import { useMemo, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { differenceInCalendarDays, format, parseISO } from 'date-fns';
 import {
   CalendarCheck, Check, CircleAlert, ExternalLink, FolderOpen, Hammer, Inbox, Mail, MailOpen, Search, Send, Sparkles, ThumbsUp, Trophy, X,
@@ -21,9 +22,12 @@ import {
   Button, Empty, Input, PageHeader, Panel, PanelHeader, Picker, Pill, Segmented, Sheet, Skeleton, Stat, Textarea,
 } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useLook } from '@/m/look';
+import { MSeg } from '@/m/sheet';
 import { ago, count, dateTime, pct } from '@/lib/format';
 
 type Tab = 'priorities' | 'replies' | 'leads' | 'analytics';
+const TABS: Tab[] = ['priorities', 'replies', 'leads', 'analytics'];
 type Range = 'today' | '7' | '30' | '90' | 'all';
 
 const todayPk = () => pkDay(new Date());
@@ -31,8 +35,10 @@ const daysAgoPk = (n: number) => pkDay(new Date(Date.now() - n * 86_400_000));
 const isSend = (m: EmailMessage) => m.direction === 'out' && m.kind.startsWith('email');
 const rate = (n: number, of: number) => (of ? pct(n / of, n / of < 0.1 ? 1 : 0) : '–');
 
-export default function EmailOutreachPage() {
-  const [tab, setTab] = useState<Tab>('priorities');
+export default function EmailOutreachPage({ embedded }: { embedded?: boolean } = {}) {
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (TABS.includes(params.get('tab') as Tab) ? params.get('tab') as Tab : 'priorities'));
+  const { midnight } = useLook();
   const [openId, setOpenId] = useState<number | null>(null);
   const leads = useEmailLeads();
   const messages = useEmailMessages();
@@ -54,19 +60,27 @@ export default function EmailOutreachPage() {
 
   const open = L.find((l) => l.id === openId) ?? null;
 
+  const repliesLabel = <>Replies{waiting.length ? <span className="ml-1.5 rounded-full bg-bad px-1.5 text-[11px] text-white">{waiting.length}</span> : null}</>;
   return (
     <>
-      <PageHeader
-        eyebrow="Outreach department"
-        title="Cold email"
-        sub="Every email Sellbird sends from the 19 inboxes, every reply, Ashar's priorities and the numbers. Updates every 10 minutes."
-        right={<Segmented value={tab} onChange={setTab} options={[
-          { value: 'priorities', label: 'Priorities' },
-          { value: 'replies', label: <>Replies{waiting.length ? <span className="ml-1.5 rounded-full bg-bad px-1.5 text-[11px] text-white">{waiting.length}</span> : null}</> },
-          { value: 'leads', label: 'Leads' },
-          { value: 'analytics', label: 'Analytics' },
-        ]} />}
-      />
+      {embedded && midnight ? (
+        // Inside Outreach on a phone: the hub's big "Email" is the title, so just the section switch.
+        <MSeg id="email-tab" label="Email sections" className="mb-4" value={tab} onChange={setTab} options={[
+          { v: 'priorities', label: 'Priorities' }, { v: 'replies', label: repliesLabel }, { v: 'leads', label: 'Leads' }, { v: 'analytics', label: 'Analytics' },
+        ]} />
+      ) : (
+        <PageHeader
+          eyebrow="Outreach department"
+          title="Cold email"
+          sub="Every email Sellbird sends from the 19 inboxes, every reply, Ashar's priorities and the numbers. Updates every 10 minutes."
+          right={<Segmented value={tab} onChange={setTab} options={[
+            { value: 'priorities', label: 'Priorities' },
+            { value: 'replies', label: repliesLabel },
+            { value: 'leads', label: 'Leads' },
+            { value: 'analytics', label: 'Analytics' },
+          ]} />}
+        />
+      )}
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Waiting on you" value={drafts.data ? waiting.length : '–'} sub="Replies to approve" icon={<CircleAlert className="size-4" />} accent="#FF453A" />
@@ -78,7 +92,7 @@ export default function EmailOutreachPage() {
 
       {tab === 'priorities' && <Priorities leads={L} loading={leads.isLoading} byEmail={byEmail} onOpen={setOpenId} />}
       {tab === 'replies' && <Replies drafts={drafts.data} messages={messages.data} leads={L} onOpen={setOpenId} />}
-      {tab === 'leads' && <Leads leads={L} loading={leads.isLoading} byEmail={byEmail} onOpen={setOpenId} />}
+      {tab === 'leads' && <Leads leads={L} loading={leads.isLoading} byEmail={byEmail} onOpen={setOpenId} initialStage={params.get('stage')} />}
       {tab === 'analytics' && <Analytics leads={L} messages={messages.data} queue={queue.data} byEmail={byEmail} />}
 
       <LeadSheet lead={open} q={open ? byEmail.get(open.email.toLowerCase()) : undefined} onClose={() => setOpenId(null)} />
@@ -290,10 +304,11 @@ function DraftCard({ d, lead, onOpen }: { d: Draft; lead?: EmailLead; onOpen: (i
 }
 
 /* ================================================================= Leads */
-function Leads({ leads, loading, byEmail, onOpen }: { leads: EmailLead[]; loading: boolean; byEmail: Map<string, QueueRow>; onOpen: (id: number) => void }) {
+function Leads({ leads, loading, byEmail, onOpen, initialStage }: { leads: EmailLead[]; loading: boolean; byEmail: Map<string, QueueRow>; onOpen: (id: number) => void; initialStage?: string | null }) {
   const [q, setQ] = useState('');
   const [pod, setPod] = useState<string>('all');
-  const [stage, setStage] = useState<string>('all');
+  // ?tab=leads&stage=question (Admin Today's "Questions for you") opens on that stage.
+  const [stage, setStage] = useState<string>(() => (initialStage && initialStage in STAGE ? initialStage : 'all'));
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     return leads
@@ -308,12 +323,12 @@ function Leads({ leads, loading, byEmail, onOpen }: { leads: EmailLead[]; loadin
         <div className="w-full sm:w-72"><Input leading={<Search className="size-4" />} placeholder="Name, email, business or inbox" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <Picker value={pod} onChange={setPod} options={[{ value: 'all', label: 'All departments' }, ...Object.entries(PODS).map(([k, v]) => ({ value: k, label: v.label, dot: v.color }))]} />
         <Picker value={stage} onChange={setStage} options={[{ value: 'all', label: 'Every stage' }, ...Object.entries(STAGE).map(([k, v]) => ({ value: k, label: v.label }))]} />
-        <span className="text-3 ml-auto text-[13px]">{count(rows.length)} people</span>
+        <span className="text-3 ml-auto text-[13px]">{count(rows.length)} {rows.length === 1 ? 'person' : 'people'}</span>
       </div>
       {rows.length === 0 ? <Empty title="No one matches" /> : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-[13px]">
-            <thead className="text-3 text-left text-[11px] uppercase tracking-wide">
+            <thead className="text-3 text-left text-[11px] uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
               <tr><th className="pb-2 font-semibold">Person</th><th className="pb-2 font-semibold">Department · niche</th><th className="pb-2 font-semibold">Stage</th><th className="pb-2 font-semibold">Inbox</th><th className="pb-2 text-right font-semibold">Last activity</th></tr>
             </thead>
             <tbody className="divide-y divide-[var(--fill-2)]">
@@ -595,7 +610,7 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-[13px]">
-        <thead className="text-3 text-[11px] uppercase tracking-wide">
+        <thead className="text-3 text-[11px] uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
           <tr>{head.map((h, i) => <th key={h} className={clsx('pb-2 font-semibold', i ? 'text-right' : 'text-left')}>{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-[var(--fill-2)]">

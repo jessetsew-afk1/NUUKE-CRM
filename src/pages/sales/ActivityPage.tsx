@@ -75,7 +75,7 @@ export default function ActivityPage() {
         <div className="space-y-6">
           {byDay.map(([d, list]) => (
             <section key={d}>
-              <div className="text-3 mb-2 flex items-center gap-2 px-1 text-[12px] font-bold uppercase tracking-[0.12em]">
+              <div className="text-3 mb-2 flex items-center gap-2 px-1 text-[12px] font-bold uppercase tracking-[0.12em] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
                 {d === today ? 'Today' : format(parseISO(d), 'EEEE d MMMM')}
                 <span className="fill rounded-full px-2 normal-case tracking-normal">{list.filter((x) => x.action === 'call').length} calls</span>
               </div>

@@ -218,7 +218,7 @@ export function Journey({ res, compact }: { res: ReturnType<typeof computePaymen
       <div className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-[#7C5CFF] opacity-40 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-[#30C46C] opacity-25 blur-3xl" />
       <div className="relative">
-        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#B9B2FF]"><Landmark className="size-3.5" />The money's journey</div>
+        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#B9B2FF] [.midnight_&]:normal-case [.midnight_&]:tracking-normal"><Landmark className="size-3.5" />The money's journey</div>
         {!res?.steps.length ? (
           <p className="mt-6 text-[14px] text-white/60">Type what the client paid and watch it travel to your bank.</p>
         ) : (
@@ -266,7 +266,7 @@ export function Journey({ res, compact }: { res: ReturnType<typeof computePaymen
 }
 const Chip = ({ label, value, tone }: { label: string; value: string; tone?: string }) => (
   <div className="rounded-2xl bg-white/[0.07] px-3 py-2.5">
-    <div className="text-[10.5px] font-bold uppercase tracking-wider text-white/50">{label}</div>
+    <div className="text-[10.5px] font-bold uppercase tracking-wider text-white/50 [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{label}</div>
     <div className="tabular mt-0.5 font-display text-[16px] font-extrabold" style={{ color: tone }}>{value}</div>
   </div>
 );

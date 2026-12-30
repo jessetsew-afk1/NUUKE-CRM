@@ -57,7 +57,7 @@ export default function ProjectsPage() {
                   <AgentAvatar who={m.profiles} size={36} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 text-[13px]">
-                      <b className="truncate">{m.profiles.full_name}</b>
+                      <b className="truncate">{m.profiles?.full_name || 'Someone'}</b>
                       <span className="text-3 truncate">· {names.get(m.project_id)}</span>
                       {isUnread && <span className="size-2 shrink-0 rounded-full bg-iris" />}
                     </span>

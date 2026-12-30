@@ -185,7 +185,7 @@ export default function AdminLeads() {
       <Panel padded={false} className="overflow-hidden">
         <div className="scroll-x">
           <table className="w-full min-w-[980px] text-left text-[13px]">
-            <thead className="text-3 text-[11px] font-bold uppercase tracking-wide">
+            <thead className="text-3 text-[11px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
               <tr className="border-b border-[var(--hairline)]">
                 <th className="w-10 px-4 py-3">
                   <input type="checkbox" className="size-4 accent-[#7C5CFF]" checked={allPageSelected || allMatching}

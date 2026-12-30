@@ -70,7 +70,7 @@ export function PayView({ p, showToday }: { p: Payroll; showToday?: boolean }) {
         <Panel strong className="relative overflow-hidden !p-7">
           <div className="absolute -right-16 -top-16 size-56 rounded-full bg-mint/25 blur-3xl" />
           <div className="relative">
-            <div className="text-2 flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider">
+            <div className="text-2 flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
               <Wallet className="size-4" />{p.released_at ? 'Released payslip' : p.is_current ? 'Estimated so far' : 'Estimated'}
               {p.released_at && <Pill tone="good"><BadgeCheck className="size-3" />Released</Pill>}
             </div>
@@ -229,7 +229,7 @@ function TodayShift() {
 function Mini({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub?: string }) {
   return (
     <div className="fill rounded-2xl px-3 py-2.5">
-      <div className="text-3 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide">{icon}{label}</div>
+      <div className="text-3 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{icon}{label}</div>
       <div className="tabular mt-1 text-[17px] font-extrabold">{value}</div>
       {sub && <div className="text-3 text-[12px]">{sub}</div>}
     </div>

@@ -122,7 +122,7 @@ export default function MeetingsPage() {
         <div className="space-y-6">
           {groups.map(([label, ms]) => (
             <section key={label}>
-              <div className="text-3 mb-2 px-1 text-[12px] font-bold uppercase tracking-[0.12em]">{label}</div>
+              <div className="text-3 mb-2 px-1 text-[12px] font-bold uppercase tracking-[0.12em] [.midnight_&]:normal-case [.midnight_&]:tracking-normal">{label}</div>
               <div className="space-y-2">{ms.map((m) => <MeetingRow key={m.id} m={m} onOpen={() => setEditing(m)} />)}</div>
             </section>
           ))}

@@ -84,7 +84,7 @@ export function ProfitAndLoss({ scope, detailed, title }: { scope: 'company' | n
       <div className="scroll-x">
         <table className="w-full text-[13.5px]" style={{ minWidth: cols.length ? 260 + cols.length * 96 : undefined }}>
           {cols.length > 0 && (
-            <thead className="text-3 text-[11.5px] font-bold uppercase tracking-wide">
+            <thead className="text-3 text-[11.5px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">
               <tr>
                 <th className="sticky left-0 bg-[var(--glass-solid,transparent)] py-2 text-left" />
                 {cols.map((m) => <th key={m} className="whitespace-nowrap px-2 text-right">{monthLabel(m)}</th>)}
@@ -155,14 +155,14 @@ function CashFlow() {
   return (
     <Panel>
       <PanelHeader title="Cash flow statement" sub={`${periodLabel(months)} · where cash came from and went`} />
-      <div className="text-3 mb-1 text-[11.5px] font-bold uppercase tracking-wide">Operating</div>
+      <div className="text-3 mb-1 text-[11.5px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Operating</div>
       <Line label="Net profit" value={p.netProfit} />
       <Line label="Add back depreciation" value={p.depreciation} def="Depreciation is a cost on paper only: no cash left this month for it." indent />
       <Line label="Cash from operations" value={p.operatingCashFlow} strong def="Cash the day-to-day business produced." />
-      <div className="text-3 mb-1 mt-3 text-[11.5px] font-bold uppercase tracking-wide">Investing</div>
+      <div className="text-3 mb-1 mt-3 text-[11.5px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Investing</div>
       <Line label="Equipment & assets bought" value={-p.capex} indent def="Laptops, furniture and other long-lasting purchases." />
       <Line label="Free cash flow" value={p.freeCashFlow} strong def="Cash left after running the business and buying equipment." />
-      <div className="text-3 mb-1 mt-3 text-[11.5px] font-bold uppercase tracking-wide">Financing</div>
+      <div className="text-3 mb-1 mt-3 text-[11.5px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Financing</div>
       <Line label="Investment received" value={p.capitalIn} indent />
       <Line label="Capital returned to investors" value={-p.capitalOut} indent />
       <Line label="Profit share paid to investors" value={-p.payouts} indent />
@@ -195,13 +195,13 @@ function BalanceSheet() {
         <p className="text-2 text-[13.5px]">Add the month-end cash, money owed to us, bills we owe and loans in <b>Monthly numbers</b> to see the balance sheet.</p>
       ) : (
         <>
-          <div className="text-3 mb-1 text-[11.5px] font-bold uppercase tracking-wide">What we own (assets)</div>
+          <div className="text-3 mb-1 text-[11.5px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">What we own (assets)</div>
           <Line label="Cash in bank" value={cash} indent />
           <Line label="Owed to us (receivables)" value={ar} indent />
           <Line label="Other short-term assets" value={oa} indent />
           <Line label="Equipment (book value)" value={fa} indent />
           <Line label="Total assets" value={assets} strong />
-          <div className="text-3 mb-1 mt-3 text-[11.5px] font-bold uppercase tracking-wide">What we owe (liabilities)</div>
+          <div className="text-3 mb-1 mt-3 text-[11.5px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">What we owe (liabilities)</div>
           <Line label="Bills we owe (payables)" value={ap} indent />
           <Line label="Other short-term debts" value={ol} indent />
           <Line label="Loans" value={debt} indent />
@@ -209,7 +209,7 @@ function BalanceSheet() {
           <Line label="Net assets (assets − liabilities)" value={assets - liabilities} strong def="What the company is worth on these numbers: everything owned minus everything owed." />
         </>
       )}
-      <div className="text-3 mb-1 mt-3 text-[11.5px] font-bold uppercase tracking-wide">Equity from the books</div>
+      <div className="text-3 mb-1 mt-3 text-[11.5px] font-bold uppercase tracking-wide [.midnight_&]:normal-case [.midnight_&]:tracking-normal">Equity from the books</div>
       <Line label="Investor capital (net of returns)" value={capital} indent />
       <Line label="Retained earnings" value={equityBook - capital} indent def="All net profit to date minus everything paid out to investors." />
       <Line label="Book equity" value={equityBook} strong />

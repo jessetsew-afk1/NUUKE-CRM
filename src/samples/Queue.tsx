@@ -16,7 +16,9 @@ import { DEPT, OFFER, OPEN, clockColor, clockOf, deptOf, hm, hms, offerOf, prior
 
 const BACKLOG_MS = 48 * 3600_000;
 const what = (s: Sample) => `${OFFER[offerOf(s)].label}${s.niche ? ` · ${s.niche}` : s.business ? ` · ${s.business}` : ''}`;
-const pri = (s: Sample, late: boolean): [string, string] => (late ? ['#fff', '#ff453a'] : priorityOf(s) === 1 ? ['#ff453a', '#fff'] : ['var(--fill-2)', 'var(--text-2)']);
+/** The late hero's red: deep enough that white text on it passes 4.5:1 (#ff453a only reaches 3.4:1). */
+const LATE = '#d92d20';
+const pri = (s: Sample, late: boolean): [string, string] => (late ? ['#fff', LATE] : priorityOf(s) === 1 ? ['#ff453a', '#fff'] : ['var(--fill-2)', 'var(--text-2)']);
 
 export default function Queue() {
   const { profile } = useAuth();
@@ -104,23 +106,23 @@ function Hero({ s, now, owner, me }: { s: Sample; now: number; owner?: string; m
   const cta = !s.taken_by ? 'Start' : s.taken_by === me ? 'Keep going' : `${owner ?? 'Someone'} has it`;
   return (
     <Link to={`/samples/card/${s.id}`}
-      className={clsx('m-rise m-press relative mt-3.5 block overflow-hidden rounded-[30px] p-[18px]', late ? 'm-throb bg-bad text-white' : 'bg-white text-[#0b0b10]')}>
+      className={clsx('m-rise m-press relative mt-3.5 block overflow-hidden rounded-[30px] p-[18px]', late ? 'm-throb bg-[#d92d20] text-white' : 'bg-white text-[#0b0b10]')}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <Tag bg={pBg} ink={pInk} className="h-6 px-[9px] text-[11px]">{priorityOf(s) === 1 ? 'P1 · 6 h' : 'P2 · 24 h'}</Tag>
-            <span className="text-[12px] font-extrabold opacity-75">{DEPT[deptOf(s)].label}</span>
+            <span className={clsx('text-[12px] font-extrabold', !late && 'opacity-75')}>{DEPT[deptOf(s)].label}</span>
           </div>
           <div className="m-display mt-2.5 text-[26px] leading-[1.05] tracking-[-0.03em]">{who(s)}</div>
-          <div className="mt-1 text-[14px] opacity-75">{what(s)}</div>
+          <div className={clsx('mt-1 text-[14px]', !late && 'opacity-75')}>{what(s)}</div>
         </div>
-        <Ring share={late ? 1 : c.share} color={ring} size={86} thick={8} track={late ? 'rgba(255,255,255,.25)' : 'rgba(11,11,16,.1)'} hole={late ? '#ff453a' : '#fff'}>
-          <span className="m-display text-[15px] leading-[1.1] tracking-normal">{late ? hm(c.left) : hms(c.left)}<span className="block font-sans text-[10px] font-bold opacity-70">{late ? 'late' : 'left'}</span></span>
+        <Ring share={late ? 1 : c.share} color={ring} size={86} thick={8} track={late ? 'rgba(255,255,255,.25)' : 'rgba(11,11,16,.1)'} hole={late ? LATE : '#fff'}>
+          <span className="m-display text-[15px] leading-[1.1] tracking-normal">{late ? hm(c.left) : hms(c.left)}<span className={clsx('block font-sans text-[10px] font-bold', !late && 'opacity-70')}>{late ? 'late' : 'left'}</span></span>
         </Ring>
       </div>
       <div className="mt-4 flex items-center justify-between gap-2.5">
-        <span className="min-w-0 flex-1 truncate text-[12px] font-bold opacity-70">{`Goes back from ${s.inbox || 'the same inbox'}`}</span>
-        <span className={clsx('flex h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-[18px] text-[14px] font-extrabold', late ? 'bg-white text-bad' : 'bg-[#0b0b10] text-white')}>{cta} →</span>
+        <span className={clsx('min-w-0 flex-1 truncate text-[12px] font-bold', !late && 'opacity-70')}>{`Goes back from ${s.inbox || 'the same inbox'}`}</span>
+        <span className={clsx('flex h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-[18px] text-[14px] font-extrabold', late ? 'bg-white text-[#d92d20]' : 'bg-[#0b0b10] text-white')}>{cta} →</span>
       </div>
     </Link>
   );
