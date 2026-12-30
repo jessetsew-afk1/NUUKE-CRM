@@ -23,6 +23,7 @@ import { useToast } from '@/ui/toast';
 import { SectionTitle } from '@/m/ui';
 import { RoundButton } from '@/m/sheet';
 import { ProjectSwitcher } from '@/m/prod/Switcher';
+import { ClientMenu } from './Menu';
 import { SwipeDeck, type DeckItem } from './SwipeDeck';
 import { Welcome, useWelcome } from './Welcome';
 import { isMedia } from './media';
@@ -59,6 +60,7 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
   const { files, groups, toSwipe, toOpen } = useClientReviews(project);
   const [deck, setDeck] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [sent, setSent] = useState<Set<number>>(new Set());
   const welcome = useWelcome();
   const dueInvoices = (useMyInvoices().data ?? []).filter(isDue);
@@ -84,7 +86,8 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
   return (
     <div className="mx-auto max-w-[640px] pb-6">
       <div className="flex items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-full font-display text-[17px] font-black text-[#1a1a1f]" style={{ background: project.color }}>{clientName.slice(0, 1).toUpperCase()}</span>
+        <button type="button" aria-label="Your menu" onClick={() => setMenu(true)}
+          className="m-press grid size-11 shrink-0 place-items-center rounded-full font-display text-[17px] font-black text-[#1a1a1f]" style={{ background: project.color }}>{clientName.slice(0, 1).toUpperCase()}</button>
         <button type="button" onClick={() => mine.length > 1 && setSwitching(true)} className="min-w-0 flex-1 text-left">
           <span className="text-2 flex items-center gap-1 truncate text-[13px] font-semibold">{[project.client_name, project.name].filter(Boolean).join(' · ')}{mine.length > 1 && <ChevronDown className="size-3.5 shrink-0" />}</span>
           <span className="block truncate text-[17px] font-extrabold">Hi {firstName(profile?.full_name)}</span>
@@ -137,15 +140,15 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
       ))}
 
       {dueInvoices.length > 0 && (
-        <Link to="/invoices" className="m-rise m-press mt-2.5 flex items-center gap-3 rounded-[22px] bg-white py-3.5 pl-4 pr-3.5 text-[#0b0b10]">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#efeaff] text-[#4b2fd6]"><Receipt className="size-[18px]" /></span>
+        <Link to="/invoices" className="m-rise m-press mt-2.5 flex items-center gap-3 rounded-[22px] bg-[var(--glass)] py-3.5 pl-4 pr-3.5">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#2a1f08] text-[#ffc46b]"><Receipt className="size-[18px]" /></span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-extrabold">{dueInvoices.length === 1 ? `Invoice ${dueInvoices[0].number}` : `${dueInvoices.length} invoices to pay`}</span>
-            <span className="block truncate text-[13px] text-[#6e6e76]">
+            <span className="text-2 block truncate text-[13px]">
               {dueInvoices.length === 1 ? [money(dueInvoices[0].currency, dueInvoices[0].total), dueInvoices[0].due_on ? `due ${format(parseISO(dueInvoices[0].due_on), 'EEE d MMM')}` : 'due now'].join(' · ') : 'Tap to see them'}
             </span>
           </span>
-          <span className="flex h-9 items-center rounded-full bg-[#0b0b10] px-4 text-[13px] font-extrabold text-white">Pay</span>
+          <span className="flex h-9 items-center rounded-full bg-white px-4 text-[13px] font-extrabold text-[#0b0b10]">Pay</span>
         </Link>
       )}
 
@@ -219,6 +222,7 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
         onClose={() => { setDeck(false); refresh(project.id); }}
         onDecide={(it, d, note) => reviewFile(it.id, d === 'changes' ? 'changes_requested' : d, note)} />
       <ProjectSwitcher open={switching} onClose={() => setSwitching(false)} mine={mine} current={project.id} tab="overview" />
+      <ClientMenu open={menu} onClose={() => setMenu(false)} projectId={project.id} onSwitch={mine.length > 1 ? () => setSwitching(true) : undefined} />
       {welcome.show && <Welcome project={project} onDone={welcome.done} />}
     </div>
   );

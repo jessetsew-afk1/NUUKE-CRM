@@ -6,8 +6,9 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import clsx from 'clsx';
-import { CalendarCheck, CalendarDays, ChevronRight, FolderKanban, Headphones, Inbox, LayoutDashboard, ListChecks, MessageCircle, Mic, MoreHorizontal, Sparkles, Star, MessageSquareText, Eye } from 'lucide-react';
-import { Sheet, spring } from '@/ui/kit';
+import { CalendarCheck, CalendarDays, ChartNoAxesColumn, ChevronRight, FolderKanban, Headphones, House, Inbox, LayoutDashboard, ListChecks, MessageCircle, Mic, MoreHorizontal, Sparkles, SquarePlay, Star, MessageSquareText } from 'lucide-react';
+import { spring } from '@/ui/kit';
+import { PaperSheet } from './sheet';
 import type { Role } from '@/lib/types';
 import type { NavGroup, NavItem } from '@/shell/nav';
 import { useLook } from './look';
@@ -42,14 +43,15 @@ export function tabsFor(c: TabContext): NavItem[] {
       return [{ to: '/outreach', label: 'Today', icon: ic(Mic), end: true, badge: c.outreachDue }, { to: '/outreach/list', label: 'Prospects', icon: ic(ListChecks) },
         { to: '/sales/texts', label: 'Texts', icon: ic(MessageSquareText), badge: c.textsToSend }, { to: '/me/agent', label: 'Me', icon: ic(Sparkles) }];
     default: {
+      // Clients: their project's four places, as in the designs. Everything else is on Overview's menu.
       const base = c.projectId ? `/projects/${c.projectId}` : '/portal';
-      return [{ to: base, label: 'Home', icon: ic(LayoutDashboard), end: true }, { to: `${base}/files`, label: 'Reviews', icon: ic(Eye), badge: c.reviews, urgent: true },
-        chats({ to: `${base}/messages`, label: 'Chat', icon: ic(MessageCircle), badge: c.chats }), { to: `${base}/board`, label: 'Progress', icon: ic(ListChecks) }];
+      return [{ to: base, label: 'Overview', icon: ic(House), end: true }, { to: `${base}/files`, label: 'Reviews', icon: ic(SquarePlay), badge: c.reviews, urgent: true },
+        { to: `${base}/board`, label: 'Progress', icon: ic(ChartNoAxesColumn) }, { to: `${base}/messages`, label: 'Messages', icon: ic(MessageCircle), badge: c.chats, urgent: true }];
     }
   }
 }
 
-export function MidnightTabBar({ tabs, groups, extra }: { tabs: NavItem[]; groups: NavGroup[]; extra?: ReactNode }) {
+export function MidnightTabBar({ tabs, groups, extra, more: hasMore = true }: { tabs: NavItem[]; groups: NavGroup[]; extra?: ReactNode; more?: boolean }) {
   const [more, setMore] = useState(false);
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -60,42 +62,57 @@ export function MidnightTabBar({ tabs, groups, extra }: { tabs: NavItem[]; group
   return (
     <>
       <nav aria-label="Main"
-        className="fixed inset-x-4 z-30 grid h-[68px] grid-cols-5 rounded-[34px] bg-[rgba(28,28,33,0.82)] p-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.5)] backdrop-blur-[24px] lg:inset-x-auto lg:left-1/2 lg:w-[460px] lg:-translate-x-1/2"
+        className={clsx('fixed inset-x-4 z-30 grid h-[68px] rounded-[34px] bg-[rgba(28,28,33,0.82)] p-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.5)] backdrop-blur-[24px] lg:inset-x-auto lg:left-1/2 lg:w-[460px] lg:-translate-x-1/2',
+          hasMore ? 'grid-cols-5' : 'grid-cols-4')}
         style={{ bottom: 'max(14px, calc(env(safe-area-inset-bottom) + 4px))' }}>
         {tabs.map((t) => (
           <NavLink key={t.to} to={t.to} end={t.end} className="relative block">
             {({ isActive }) => <Tab item={t} active={isActive} />}
           </NavLink>
         ))}
-        <button type="button" onClick={() => setMore(true)} className="relative block" aria-haspopup="dialog">
-          <Tab item={{ to: '', label: 'More', icon: ic(MoreHorizontal) }} active={moreActive} />
-        </button>
+        {hasMore && (
+          <button type="button" onClick={() => setMore(true)} className="relative block" aria-haspopup="dialog">
+            <Tab item={{ to: '', label: 'More', icon: ic(MoreHorizontal) }} active={moreActive} />
+          </button>
+        )}
       </nav>
-      <Sheet open={more} onClose={() => setMore(false)} title="Everything">
-        <div className="grid gap-4 pb-2">
-          {rest.map((g) => (
-            <div key={g.label}>
-              <div className="text-3 mb-1 px-3 text-[11px] font-bold uppercase tracking-[0.14em]">{g.label}</div>
-              <div className="grid gap-0.5">
-                {g.items.map((item) => (
-                  <button key={item.to} type="button" onClick={() => { navigate(item.to); setMore(false); }}
-                    className="m-press flex min-h-12 items-center gap-3 rounded-2xl px-3 text-left text-[15px] font-semibold hover:bg-[var(--fill)]">
-                    <span className="text-2">{item.icon}</span><span className="flex-1">{item.label}</span>
-                    {!!item.badge && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1.5 text-[11px] font-extrabold text-white">{item.badge > 99 ? '99+' : item.badge}</span>}
-                    <ChevronRight className="text-3 size-4" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
+      {hasMore && (
+        <PaperSheet open={more} onClose={() => setMore(false)} label="Everything">
+          <EverythingList groups={rest} onGo={(to) => { navigate(to); setMore(false); }} />
           {extra}
           <button type="button" onClick={() => { setLook('classic'); setMore(false); }}
-            className="text-3 mx-auto mt-1 text-[13px] font-semibold underline-offset-4 hover:underline">
+            className="mx-auto mt-3 block text-[13px] font-semibold text-[#6e6e76] underline-offset-4 hover:underline">
             Use the classic look on this device
           </button>
-        </div>
-      </Sheet>
+        </PaperSheet>
+      )}
     </>
+  );
+}
+
+/** The white "Everything" list: sentence-case group titles, one row per page, red counts. */
+export function EverythingList({ groups, onGo, title = 'Everything' }: { groups: NavGroup[]; onGo: (to: string) => void; title?: string }) {
+  return (
+    <div className="pt-1">
+      <h2 className="m-display mb-2 text-[28px]">{title}</h2>
+      <div className="grid gap-4">
+        {groups.map((g) => (
+          <div key={g.label}>
+            <div className="mb-1 px-3 text-[13px] font-extrabold text-[#6e6e76]">{g.label}</div>
+            <div className="grid gap-0.5">
+              {g.items.map((item) => (
+                <button key={item.to} type="button" onClick={() => onGo(item.to)}
+                  className="m-press flex min-h-12 items-center gap-3 rounded-2xl px-3 text-left text-[15px] font-bold text-[#0b0b10] hover:bg-[#f2f2f5]">
+                  <span className="text-[#6e6e76] [&_svg]:size-5">{item.icon}</span><span className="flex-1">{item.label}</span>
+                  {!!item.badge && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1.5 text-[11px] font-extrabold text-white">{item.badge > 99 ? '99+' : item.badge}</span>}
+                  <ChevronRight className="size-4 text-[#9a9aa3]" />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -108,7 +125,7 @@ function Tab({ item, active }: { item: NavItem; active: boolean }) {
       <span className="relative">{item.label}</span>
       {!!item.badge && (
         <span className={clsx('absolute right-[14%] top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full px-[5px] text-[11px] font-extrabold text-white',
-          item.urgent ? 'bg-bad' : 'bg-iris')}>{item.badge > 99 ? '99+' : item.badge}</span>
+          'bg-bad')}>{item.badge > 99 ? '99+' : item.badge}</span>
       )}
     </motion.span>
   );

@@ -482,14 +482,16 @@ export function Sheet({
     return () => { document.removeEventListener('keydown', onKey); unlock(); };
   }, [open, onClose]);
 
+  // The phone look (Midnight) uses its white paper sheet: 8 px off the edges, 34 px corners, light inside.
+  const midnight = typeof document !== 'undefined' && document.documentElement.classList.contains('midnight');
   // On document.body, so a sheet opened from inside a card covers the whole screen, not just that card.
   return (
     <Floating>
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6">
+        <div className={clsx('fixed inset-0 z-[80] flex items-end justify-center', !midnight && 'sm:items-center sm:p-6')}>
           <motion.div
-            className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-[6px]"
+            className={midnight ? 'absolute inset-0 bg-black/60' : 'absolute inset-0 bg-[var(--scrim)] backdrop-blur-[6px]'}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -499,25 +501,27 @@ export function Sheet({
             layoutId={layoutId}
             role="dialog"
             aria-modal="true"
-            initial={layoutId ? undefined : { y: 40, opacity: 0, scale: 0.98 }}
-            animate={layoutId ? undefined : { y: 0, opacity: 1, scale: 1 }}
-            exit={layoutId ? undefined : { y: 30, opacity: 0, scale: 0.98 }}
-            transition={softSpring}
-            style={{ maxWidth: width }}
+            initial={layoutId ? undefined : midnight ? { y: '105%' } : { y: 40, opacity: 0, scale: 0.98 }}
+            animate={layoutId ? undefined : midnight ? { y: 0 } : { y: 0, opacity: 1, scale: 1 }}
+            exit={layoutId ? undefined : midnight ? { y: '105%' } : { y: 30, opacity: 0, scale: 0.98 }}
+            transition={midnight ? { type: 'spring', stiffness: 380, damping: 36 } : softSpring}
+            style={midnight ? { maxWidth: Math.min(width, 520), marginBottom: 'max(8px, env(safe-area-inset-bottom))' } : { maxWidth: width }}
             className={clsx(
-              'glass-strong relative flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-1rem))] w-full flex-col overflow-hidden rounded-t-[30px] pb-[env(safe-area-inset-bottom)] sm:rounded-[30px] sm:pb-0',
+              midnight
+                ? 'm-paper relative mx-2 flex max-h-[calc(100dvh-env(safe-area-inset-top)-24px)] w-full flex-col overflow-hidden rounded-[34px] bg-white text-[#0b0b10] shadow-[0_30px_80px_rgba(0,0,0,0.6)]'
+                : 'glass-strong relative flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-1rem))] w-full flex-col overflow-hidden rounded-t-[30px] pb-[env(safe-area-inset-bottom)] sm:rounded-[30px] sm:pb-0',
               className,
             )}
           >
-            <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-[var(--fill-2)] sm:hidden" />
+            <div className={midnight ? 'mx-auto mt-2.5 h-[5px] w-10 shrink-0 rounded-full bg-[#dcdce2]' : 'mx-auto mt-2 h-1.5 w-10 rounded-full bg-[var(--fill-2)] sm:hidden'} />
             {title && (
-              <div className="flex items-center justify-between gap-3 px-6 pb-2 pt-5">
-                <h2 className="text-lg font-extrabold">{title}</h2>
+              <div className={clsx('flex items-center justify-between gap-3 pb-2', midnight ? 'px-[18px] pt-3' : 'px-6 pt-5')}>
+                <h2 className={midnight ? 'm-display text-[26px]' : 'text-lg font-extrabold'}>{title}</h2>
                 <IconButton label="Close" onClick={onClose} className="-mr-2"><X className="size-5" /></IconButton>
               </div>
             )}
-            <div className="scroll-y min-h-0 flex-1 px-6 pb-6 pt-2">{children}</div>
-            {footer && <div className="hairline flex items-center justify-end gap-2 border-t px-6 py-4">{footer}</div>}
+            <div className={clsx('scroll-y min-h-0 flex-1 pt-2', midnight ? 'px-[18px] pb-[18px]' : 'px-6 pb-6')}>{children}</div>
+            {footer && <div className={clsx('hairline flex items-center justify-end gap-2 border-t py-4', midnight ? 'px-[18px]' : 'px-6')}>{footer}</div>}
           </motion.div>
         </div>
       )}
@@ -645,7 +649,7 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={clsx('relative h-[30px] w-[50px] rounded-full transition-colors duration-300', checked ? 'bg-ok' : 'bg-[var(--fill-2)]')}
+        className={clsx('relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors duration-300', checked ? 'bg-ok [.midnight_&]:bg-iris' : 'bg-[var(--fill-2)]')}
       >
         <motion.span
           layout

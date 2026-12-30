@@ -9,7 +9,6 @@ import { Pencil, Play, Plus } from 'lucide-react';
 import { progressOf, statusMeta, teamOf, useProjectRefresh, useSprints, useTasks, type ProjectWithTeam } from '@/data/projects';
 import { rpc } from '@/lib/supabase';
 import type { Sprint, Task } from '@/lib/types';
-import { celebrate } from '@/lib/celebrate';
 import { addDaysISO, firstName, localISO } from '@/lib/format';
 import { Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
@@ -49,7 +48,6 @@ export function MidnightSprint({ project, canEdit }: { project: ProjectWithTeam;
       const per = new Map<string, number>();
       for (const t of done) if (t.assignee_id) per.set(t.assignee_id, (per.get(t.assignee_id) ?? 0) + 1);
       const top = [...per.entries()].sort((a, b) => b[1] - a[1])[0];
-      celebrate('big');
       setClosed({ name: s.name, shipped: done.length, onTime, carry: ts.length - done.length, next,
         fastest: top ? `${firstName(names.get(top[0]))} · ${top[1]} task${top[1] === 1 ? '' : 's'}` : null });
       refresh(project.id);

@@ -17,7 +17,6 @@ import { reviewFile } from '@/data/work';
 import { supabase } from '@/lib/supabase';
 import type { FileComment, ProjectFile } from '@/lib/types';
 import { ago, firstName } from '@/lib/format';
-import { celebrate } from '@/lib/celebrate';
 import { Floating, Spinner } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { UploadSheet } from '@/projects/Files';
@@ -107,7 +106,6 @@ export default function MidnightViewer() {
     setBusy(d);
     try {
       await reviewFile(file.id, d, note);
-      if (d === 'approved') celebrate('big');
       setAsking(false); setAskNote('');
       refresh(file.project_id);
       void qc.invalidateQueries({ queryKey: ['file-comments', file.id] });

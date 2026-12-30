@@ -103,8 +103,9 @@ export function MidnightGate({ name, greeting, state, waiting, grace, busy, onSt
 
 /* ==================================================== "you're on" moment */
 export interface Peek { id: number; title: string; sub: string; dot: string; white?: boolean }
-export function MidnightOn({ signedIn, breakMinutes, late, peek, cta, onGo }: {
+export function MidnightOn({ signedIn, breakMinutes, late, peek, cta, onGo, worked, onBreak, busy }: {
   signedIn: string | null; breakMinutes: number; late: number; peek: Peek[]; cta: string; onGo: () => void;
+  worked: number; onBreak: () => void; busy?: boolean;
 }) {
   useScrollLock(true);
   return (
@@ -113,7 +114,18 @@ export function MidnightOn({ signedIn, breakMinutes, late, peek, cta, onGo }: {
         className="fixed inset-0 z-[70] flex flex-col overflow-y-auto bg-black px-4 text-white"
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 56px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
         <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col">
-          <div className="m-pop mx-auto mt-6 grid size-[92px] place-items-center rounded-full bg-mint">
+          <div className="m-rise flex items-center gap-2.5">
+            <span className="flex h-[52px] min-w-0 flex-1 items-center gap-2.5 rounded-full bg-[#121215] px-4">
+              <span className="m-live size-2.5 shrink-0 rounded-full bg-mint" aria-hidden />
+              <span className="font-extrabold">On shift</span>
+              <span className="tabular ml-auto font-display text-[17px] font-extrabold">{duration(worked)}</span>
+            </span>
+            <button type="button" aria-label="Take a break" title="Take a break" disabled={busy} onClick={onBreak}
+              className="m-press grid size-[52px] shrink-0 place-items-center rounded-full bg-white text-[#0b0b10] disabled:opacity-50">
+              <Coffee className="size-[22px]" strokeWidth={2.3} />
+            </button>
+          </div>
+          <div className="m-pop mx-auto mt-10 grid size-[92px] place-items-center rounded-full bg-mint">
             <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#04140d" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
           </div>
           <h1 className="m-rise m-display mt-5 text-center text-[38px]" style={{ animationDelay: '.1s' }}>{late >= 15 ? 'You\u2019re on.' : 'You\u2019re on. Nice.'}</h1>

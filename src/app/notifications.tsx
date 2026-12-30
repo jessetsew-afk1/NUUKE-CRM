@@ -5,7 +5,7 @@ import type { Notification } from '@/lib/types';
 import { useToast } from '@/ui/toast';
 import { celebrate } from '@/lib/celebrate';
 import { useAuth } from './auth';
-import { pushOn, useKeepPushSaved } from './push';
+import { isNativeApp, pushOn, useKeepPushSaved } from './push';
 
 interface Value {
   items: Notification[];
@@ -51,9 +51,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       return;
     }
     const fresh = query.data.filter((n) => !seen.current!.has(n.id)).reverse();
+    // In the iPhone app with notifications on, iOS already shows its own banner for each push,
+    // so a second in-app banner would show the same thing twice.
+    const iosBanners = isNativeApp() && pushOn();
     for (const n of fresh) {
       seen.current.add(n.id);
-      toast({ title: n.title, body: n.body, tone: n.tone as never });
+      if (!iosBanners) toast({ title: n.title, body: n.body, tone: n.tone as never });
       if (n.tone === 'celebrate') celebrate('big');
       desktopAlert(n);
     }
