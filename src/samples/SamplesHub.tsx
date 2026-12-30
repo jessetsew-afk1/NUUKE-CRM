@@ -2,14 +2,17 @@
  * Outreach, in one place: the samples queue, meetings to give out, what was sent, the email
  * department and the appointment setters, plus the house rules. Which tabs show depends on the job.
  */
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase';
+import { useToast } from '@/ui/toast';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Eye } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import { ago } from '@/lib/format';
 import { PKT, fmtIn, zoneMeta } from '@/lib/timezones';
 import { Skeleton } from '@/ui/kit';
-import { BigTitle, Chips, Initial } from '@/m/ui';
+import { BigTitle, Chips, HoldButton, Initial } from '@/m/ui';
 import { OFFER, offerOf, useMyProspects, useSamples, who } from './data';
 import Queue from './Queue';
 
@@ -39,6 +42,7 @@ export default function SamplesHub() {
   return (
     <div className="mx-auto max-w-[760px]">
       <BigTitle>{TITLE[current]}</BigTitle>
+      {role === 'admin' && <Launch />}
       {tabs.length > 1 && (
         <div className="mb-4">
           <Chips label="Outreach" value={current} onChange={(t) => navigate(t === 'queue' ? '/samples' : `/samples/${t}`)}
@@ -102,6 +106,32 @@ function Mine() {
           </Link>
         );
       })}
+    </div>
+  );
+}
+
+/** Admins, once: after the new app is live on nuuke.space, turn on the reminders and the prospect's page. */
+function Launch() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const flag = useQuery({
+    queryKey: ['samples', 'live'], staleTime: 5 * 60_000,
+    queryFn: async () => ((await supabase.from('app_flags' as never).select('key,on_').eq('key', 'sample_alerts')).data as { on_: boolean }[] | null)?.[0]?.on_ ?? true,
+  });
+  if (flag.data !== false) return null;
+  return (
+    <div className="glass mb-4 rounded-[24px] p-4">
+      <div className="font-extrabold">Reminders and the prospect page are off</div>
+      <p className="text-2 mt-1 text-[13px] leading-snug">Until launch, new yeses still ping Ashar and Isaiah the old way. Once this app is live on nuuke.space, hold below: every project manager gets the reminder ladder, finished samples get their link, and the engine starts replying with them.</p>
+      <HoldButton className="mt-3" tone="iris" busy={busy} onDone={async () => {
+        setBusy(true);
+        const { data, error } = await supabase.rpc('samples_go_live' as never);
+        setBusy(false);
+        if (error) { toast({ title: error.message, tone: 'danger' }); return; }
+        toast({ title: 'Samples are live', body: `${Number(data) || 0} old yeses are listed as backlog. New ones ping everyone from now on.`, tone: 'celebrate' });
+        void qc.invalidateQueries({ queryKey: ['samples'] });
+      }}>Hold to launch samples</HoldButton>
     </div>
   );
 }
