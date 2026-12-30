@@ -245,7 +245,7 @@ function Burndown({ sprint, tasks }: { sprint: Sprint; tasks: Task[] }) {
   );
 }
 
-function SprintSheet({ sprint, project, sprints, onClose }: { sprint: Sprint | 'new' | null; project: ProjectWithTeam; sprints: Sprint[]; onClose: () => void }) {
+export function SprintSheet({ sprint, project, sprints, onClose }: { sprint: Sprint | 'new' | null; project: ProjectWithTeam; sprints: Sprint[]; onClose: () => void }) {
   const s = sprint && sprint !== 'new' ? sprint : null;
   const [form, setForm] = useState({ name: '', goal: '', starts_on: '', ends_on: '' });
   const [key, setKey] = useState<string | null>(null);

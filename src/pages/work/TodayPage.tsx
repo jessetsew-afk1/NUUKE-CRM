@@ -15,8 +15,11 @@ import { localISO } from '@/lib/format';
 import { Button, Empty, PageHeader, Pill, Sheet, Skeleton, type Tone } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { PushToggle } from '@/app/push';
+import { useLook } from '@/m/look';
+import { changed, groupOf, type DayKey } from '@/m/prod/day';
+import MidnightToday from '@/m/prod/Today';
 
-type Key = 'changes' | 'late' | 'today' | 'tomorrow' | 'week' | 'waiting' | 'later';
+type Key = DayKey;
 const GROUPS: { key: Key; title: string; hint: string; tone: string }[] = [
   { key: 'changes', title: 'Changes asked', hint: 'The client left notes. Upload the new version.', tone: '#FF453A' },
   { key: 'late', title: 'Late', hint: 'Past the due date.', tone: '#FF453A' },
@@ -27,17 +30,12 @@ const GROUPS: { key: Key; title: string; hint: string; tone: string }[] = [
   { key: 'later', title: 'Later', hint: 'Further out, or no date yet.', tone: '#8E8AA0' },
 ];
 
-const changed = (f?: WorkFile) => !!f && (f.review_status === 'changes_requested' || f.review_status === 'rejected');
-
-function groupOf(t: WorkTask, f: WorkFile | undefined, today: string): Key {
-  if (changed(f)) return 'changes';
-  if (t.status === 'review' || f?.review_status === 'pending') return 'waiting';
-  if (!t.due_on) return 'later';
-  const d = differenceInCalendarDays(parseISO(t.due_on), parseISO(today));
-  return d < 0 ? 'late' : d === 0 ? 'today' : d === 1 ? 'tomorrow' : d <= 7 ? 'week' : 'later';
+export default function TodayPage() {
+  const { midnight } = useLook();
+  return midnight ? <MidnightToday /> : <ClassicToday />;
 }
 
-export default function TodayPage() {
+function ClassicToday() {
   const { profile } = useAuth();
   const day = useMyDay(profile?.id);
   const prospects = useClipBadge(profile?.role === 'admin' || !!profile?.is_sales_lead);

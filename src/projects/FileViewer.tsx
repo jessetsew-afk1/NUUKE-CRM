@@ -20,8 +20,16 @@ import { celebrate } from '@/lib/celebrate';
 import { ago, dateTime } from '@/lib/format';
 import { ReviewDot, usePeopleMap } from './bits';
 import { UploadSheet } from './Files';
+import { useLook } from '@/m/look';
+import MidnightViewer from '@/m/client/Viewer';
 
+/** Midnight opens the full-screen viewer; the classic CRM keeps this page. */
 export default function FileViewer() {
+  const { midnight } = useLook();
+  return midnight ? <MidnightViewer /> : <ClassicFileViewer />;
+}
+
+function ClassicFileViewer() {
   const { id, fileId } = useParams();
   const projectId = Number(id);
   const { profile } = useAuth();

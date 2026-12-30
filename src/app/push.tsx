@@ -92,6 +92,25 @@ export function useKeepPushSaved(signedIn: boolean) {
   }, [signedIn]);
 }
 
+/** Whether this device could be asked for notifications right now ('prompt'), or already answered. */
+export async function pushPermission(): Promise<Perm | 'unsupported'> {
+  if (isNativeApp()) {
+    const { receive } = await (await nativePush()).checkPermissions();
+    return receive === 'granted' || receive === 'denied' ? receive : 'prompt';
+  }
+  if (!pushSupported()) return 'unsupported';
+  return Notification.permission === 'default' ? 'prompt' : Notification.permission;
+}
+
+/** Asks for notifications (iPhone app or browser) and saves this device. True when they're on. */
+export async function turnOnPush(): Promise<boolean> {
+  if (isNativeApp()) return (await enableNativePush(true)) === 'granted';
+  if (!pushSupported()) return false;
+  const p = await Notification.requestPermission();
+  if (p === 'granted') await enablePush();
+  return p === 'granted';
+}
+
 /** "Turn on notifications": a small button for headers, or a card for home screens. */
 export function PushToggle({ variant = 'button' }: { variant?: 'button' | 'card' }) {
   return isNativeApp() ? <NativeToggle variant={variant} /> : pushSupported() ? <WebToggle variant={variant} /> : null;

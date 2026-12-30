@@ -8,8 +8,15 @@ import { Video } from 'lucide-react';
 import { Chip, PageHeader, Panel, Switch } from '@/ui/kit';
 import { CAL_LEGEND, calendarItems } from '@/projects/Calendar';
 import { MonthCalendar } from '@/projects/MonthCalendar';
+import { useLook } from '@/m/look';
+import MidnightDayPlan from '@/m/prod/DayPlan';
 
 export default function WorkCalendarPage() {
+  const { midnight } = useLook();
+  return midnight ? <MidnightDayPlan /> : <ClassicCalendar />;
+}
+
+function ClassicCalendar() {
   const { profile } = useAuth();
   const projects = useProjects();
   const tasks = useTaskIndex();

@@ -24,6 +24,8 @@ import { Team } from './Team';
 import { ClientHome } from './ClientHome';
 import { PlanSheet } from './PlanSheet';
 import { projectTabs } from './kinds';
+import { useLook } from '@/m/look';
+import { MidnightProject } from '@/m/prod/ProjectView';
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -55,6 +57,7 @@ export default function ProjectPage() {
   const [editing, setEditing] = useState(false);
   const [params, setParams] = useSearchParams();
   const [planning, setPlanning] = useState(false);
+  const { midnight } = useLook();
   const isNew = params.get('new') === '1';
   useEffect(() => { if (isNew) setPlanning(true); }, [isNew]);
 
@@ -84,6 +87,24 @@ export default function ProjectPage() {
   const unreadHere = unread.data?.find((u) => u.project_id === project.id)?.unread ?? 0;
   const status = projectStatusMeta(project.status);
   const canEdit = !isClient;
+  const sheets = (
+    <>
+      {canManage && <ProjectSheet project={editing ? project : null} onClose={() => setEditing(false)} />}
+      {!isClient && <PlanSheet project={project} open={planning} isNew={isNew}
+        onClose={() => { setPlanning(false); if (isNew) setParams((p) => { p.delete('new'); return p; }, { replace: true }); }} />}
+    </>
+  );
+
+  if (midnight) {
+    return (
+      <>
+        <MidnightProject project={project} tabs={tabs}
+          active={isClient ? (['files', 'board', 'messages', 'calendar', 'content', 'sprints', 'team'].includes(tab) ? tab : 'overview') : active} pending={pending} unread={Number(unreadHere)} isClient={isClient}
+          canManage={canManage} mine={mine} onPlan={() => setPlanning(true)} onEdit={() => setEditing(true)} />
+        {sheets}
+      </>
+    );
+  }
 
   return (
     <>
@@ -147,9 +168,7 @@ export default function ProjectPage() {
         {active === 'messages' && <Messages project={project} isClient={isClient} />}
       </motion.div>
 
-      {canManage && <ProjectSheet project={editing ? project : null} onClose={() => setEditing(false)} />}
-      {!isClient && <PlanSheet project={project} open={planning} isNew={isNew}
-        onClose={() => { setPlanning(false); if (isNew) setParams((p) => { p.delete('new'); return p; }, { replace: true }); }} />}
+      {sheets}
     </>
   );
 }
