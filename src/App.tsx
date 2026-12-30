@@ -8,6 +8,7 @@ import { Shell } from '@/shell/Shell';
 import { Aurora } from '@/shell/Aurora';
 import { Splash } from '@/shell/Splash';
 import { useLook } from '@/m/look';
+import { loadChatsPage, loadThreadPage } from '@/chat';
 import LoginPage from '@/pages/LoginPage';
 import SetupPage from '@/pages/SetupPage';
 
@@ -53,6 +54,8 @@ const MakePage = lazy(() => import('@/samples/MakePage'));
 const CloserCard = lazy(() => import('@/samples/CloserCard'));
 const PublicSample = lazy(() => import('@/samples/PublicSample'));
 const AdminToday = lazy(() => import('@/m/AdminToday'));
+const ChatsPage = lazy(loadChatsPage);
+const ThreadPage = lazy(loadThreadPage);
 
 export const HOME: Record<Role, string> = { admin: '/admin', sales: '/sales', production: '/today', client: '/portal', setter: '/outreach' };
 /** Ashar makes the clips: he starts his day on Today, not the admin overview. */
@@ -127,6 +130,9 @@ export default function App() {
             <Route path="/team" element={<Only roles={['sales', 'admin']}><TeamPage /></Only>} />
             <Route path="/sales/texts" element={<Only roles={['sales', 'admin', 'setter']}><TextsPage /></Only>} />
             <Route path="/leaderboard" element={<Only roles={['admin', 'sales']}><LeaderboardPage /></Only>} />
+
+            <Route path="/chats" element={<ChatsPage />} />
+            <Route path="/chats/:kind/:id/:channel?" element={<ThreadPage />} />
 
             <Route path="/me/agent" element={<AgentPage />} />
             <Route path="/me/pay" element={<Only roles={STAFF}><PayPage /></Only>} />

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   BarChart3, CalendarCheck, CalendarDays, ScrollText, ClipboardList, Columns3, Eye, FileSpreadsheet, FolderKanban, Gauge, Headphones, History, Kanban,
-  Clapperboard, CreditCard, Landmark, LayoutDashboard, ListTodo, Mic, ListChecks, Megaphone, MessagesSquare, MessageSquareText, Rocket, Settings, Shirt, Trophy, Users, Video, Wallet, Clock, Inbox, Sparkles, Gamepad2,
+  Clapperboard, MessageCircle, CreditCard, Landmark, LayoutDashboard, ListTodo, Mic, ListChecks, Megaphone, MessagesSquare, MessageSquareText, Rocket, Settings, Shirt, Trophy, Users, Video, Wallet, Clock, Inbox, Sparkles, Gamepad2,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
 
@@ -26,6 +26,8 @@ export interface NavContext {
   vault?: boolean;
   /** Free samples for prospects who said yes: open ones nobody has taken, plus this person's own. */
   clips?: number;
+  /** Unread chats (client chats, team chats, DMs). */
+  chats?: number;
 }
 export interface NavGroup { label: string; items: NavItem[] }
 
@@ -71,6 +73,10 @@ export function navFor(role: Role, ctx: NavContext = {}): NavGroup[] {
   }
   if (ctx.techManager && role !== 'client' && role !== 'setter') {
     groups[0].items.push({ to: '/meetings/tech', label: 'Client meetings', short: 'Meetings', icon: i(Video) });
+  }
+  // Chats: every project's client and team chat, and DMs with the team.
+  if (role !== 'client' && role !== 'setter') {
+    groups[0].items.splice(1, 0, { to: '/chats', label: 'Chats', icon: i(MessageCircle), badge: ctx.chats });
   }
   // Break-time games for everyone on the team.
   if (role !== 'client' && role !== 'setter') {

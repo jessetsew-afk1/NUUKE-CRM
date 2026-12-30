@@ -28,6 +28,7 @@ import { useSampleBadge } from '@/samples/data';
 import { useApplyLook, useLook } from '@/m/look';
 import { MidnightTabBar, tabsFor } from '@/m/TabBar';
 import { useWidgetSync } from '@/app/widgets';
+import { useChatBadge } from '@/chat';
 import { Logo } from './Logo';
 import { useSnowLedge, useSnowSwitch } from '@/xmas/SnowLayer';
 
@@ -61,16 +62,17 @@ export function Shell({ children }: { children: ReactNode }) {
   const textsToSend = role === 'sales' || role === 'setter' ? kit.filter((t) => t.status === 'to_text').length : 0;
   const vault = !!useVaultStatus(role === 'admin').data?.owner;
   const clips = useSampleBadge(role === 'admin' || role === 'production' || !!profile?.is_project_manager || (role === 'sales' && !!profile?.is_sales_lead), profile?.id).data ?? 0;
-  const groups = useMemo(() => navFor(role, { projectId, reviews, unread: unreadCount, techManager, games, projects: onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, salesLead: !!profile?.is_sales_lead, vault, clips }),
-    [role, projectId, reviews, unreadCount, techManager, games, onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, profile?.is_sales_lead, vault, clips]);
+  const chatCount = useChatBadge();
+  const groups = useMemo(() => navFor(role, { projectId, reviews, unread: unreadCount, techManager, games, projects: onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, salesLead: !!profile?.is_sales_lead, vault, clips, chats: chatCount }),
+    [role, projectId, reviews, unreadCount, techManager, games, onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, profile?.is_sales_lead, vault, clips, chatCount]);
 
   const { midnight } = useLook();
   useApplyLook(midnight);
   useWidgetSync(profile?.id);
   const tabs = useMemo(() => tabsFor({
-    role, salesLead: !!profile?.is_sales_lead, projectManager: !!profile?.is_project_manager, samples: clips, chats: unreadCount,
-    reviews, outreachDue, textsToSend, projectId, hasChats: false,
-  }), [role, profile?.is_sales_lead, profile?.is_project_manager, clips, unreadCount, reviews, outreachDue, textsToSend, projectId]);
+    role, salesLead: !!profile?.is_sales_lead, projectManager: !!profile?.is_project_manager, samples: clips, chats: chatCount,
+    reviews, outreachDue, textsToSend, projectId, hasChats: role !== 'setter',
+  }), [role, profile?.is_sales_lead, profile?.is_project_manager, clips, chatCount, reviews, outreachDue, textsToSend, projectId]);
 
   return (
     <div className="relative z-10 min-h-dvh">

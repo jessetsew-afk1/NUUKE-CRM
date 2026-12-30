@@ -276,9 +276,9 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
   const subtitle = typers.length ? (pair ? 'typing…' : typingLine(typers))
     : kind === 'p'
       ? isClient ? (staffHere.length ? `${people.get(staffHere[0])?.full_name?.split(' ')[0]} is here` : members.filter((m) => m.member && m.role !== 'client').map((m) => m.name.split(' ')[0]).slice(0, 3).join(', ') || 'The NUUKE team')
-        : team ? `Team only · ${members.filter((m) => m.member).length} people` : clientClock ? `${clientClock} · client time` : `Client chat${row?.client_name ? ` · ${row.client_name}` : ''}`
+        : team ? `Team only · ${plural(members.filter((m) => m.member).length, 'person', 'people')}` : clientClock ? `${clientClock} · client time` : `Client chat${row?.client_name ? ` · ${row.client_name}` : ''}`
       : pair ? (otherPerson && online.has(otherPerson.id) ? 'online' : otherPerson?.title || '')
-        : `${dmOthers.length + 1} people`;
+        : plural(dmOthers.length + 1, 'person', 'people');
   const avatar = (size: number) => (kind === 'p'
     ? isClient
       ? <GroupAvatar size={size} people={members.filter((m) => m.member && m.role !== 'client').map((m) => m.profile)} />
@@ -569,3 +569,5 @@ function PinnedBar({ pins, people, onJump }: { pins: { id: number; message: Pick
   );
 }
 
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
