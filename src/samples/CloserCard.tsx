@@ -3,8 +3,10 @@
  * who they are in ten seconds, what we made them and whether they watched it, the whole email
  * thread, and a short plan. Outcomes are logged on Meetings, as for every other call.
  */
-import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import clsx from 'clsx';
 import { CalendarDays, Eye, Mail, Video } from 'lucide-react';
 import { must, supabase } from '@/lib/supabase';
@@ -13,7 +15,8 @@ import { dateTime, firstName } from '@/lib/format';
 import { PKT, fmtIn, zoneMeta } from '@/lib/timezones';
 import type { Meeting } from '@/lib/types';
 import { Skeleton } from '@/ui/kit';
-import { Initial, SectionTitle } from '@/m/ui';
+import { HoldButton, Initial, SectionTitle } from '@/m/ui';
+import { useToast } from '@/ui/toast';
 import { OFFER, hms, offerOf, useFileUrls, useSample, useTick, who } from './data';
 
 export default function CloserCard() {
@@ -124,6 +127,31 @@ export default function CloserCard() {
           <div className="grid gap-1.5">{notes.map((n) => <div key={n.id} className="glass rounded-[18px] px-3.5 py-2.5 text-[14px]">{n.body}</div>)}</div>
         </>
       )}
+      <Signed leadId={s.id} won={s.stage === 'won'} notes={s.notes} />
     </div>
+  );
+}
+
+/** They signed: make their project with the same people the WhatsApp groups had, and open it. */
+function Signed({ leadId, won, notes }: { leadId: number; won: boolean; notes: string }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const existing = notes.match(/Project: \/projects\/(\d+)/)?.[1];
+  if (won && existing) {
+    return <Link to={`/projects/${existing}`} className="m-press mt-6 flex h-[58px] items-center justify-center rounded-full bg-mint font-extrabold text-[#04140d]">Open their project</Link>;
+  }
+  return (
+    <HoldButton className="mt-6" tone="white" busy={busy} hint="Makes their project with you, the project manager who made the sample, and the admins, then opens it."
+      onDone={async () => {
+        setBusy(true);
+        const { data, error } = await (supabase as unknown as SupabaseClient<any>).rpc('start_client_project', { p_lead: leadId }); // eslint-disable-line @typescript-eslint/no-explicit-any
+        setBusy(false);
+        if (error) { toast({ title: error.message, tone: 'danger' }); return; }
+        toast({ title: 'Signed. Their project is ready.', tone: 'celebrate' });
+        navigate(`/projects/${data}?new=1`);
+      }}>
+      Hold · they signed
+    </HoldButton>
   );
 }
