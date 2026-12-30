@@ -11,10 +11,10 @@ import { useAuth } from '@/app/auth';
 import { useAttendance, useLiveClock } from '@/app/attendance';
 import { usePayroll } from '@/data/pay';
 import { useSettings } from '@/data/common';
-import type { Payroll, PayrollDay } from '@/lib/types';
+import type { Payroll, PayrollDay, Settings } from '@/lib/types';
 import { localISO, payPeriod, time, usd } from '@/lib/format';
 import { Skeleton } from '@/ui/kit';
-import { BigTitle, SectionTitle } from '@/m/ui';
+import { SectionTitle } from '@/m/ui';
 import { PaperSheet } from '@/m/sheet';
 
 const ST: Record<PayrollDay['status'], { label: string; bg: string; ink: string }> = {
@@ -51,10 +51,12 @@ export default function MidnightPay() {
   const cur = list.find((p) => p.start === period) ?? list[0];
   return (
     <div className="mx-auto max-w-[640px] pb-6">
-      <BigTitle sub="Pay runs from the 20th to the 20th."
-        right={<button type="button" onClick={() => setPicking(true)} className="m-press flex h-9 items-center gap-1 rounded-full bg-[var(--glass)] px-3.5 text-[13px] font-bold text-[#c9c9d1]">{cur.label}<ChevronDown className="size-3.5" /></button>}>
-        Pay
-      </BigTitle>
+      {/* As in the design: no page title, the pay period top right. The big number says what this is. */}
+      <div className="mb-5 mt-1 flex items-center justify-end gap-3 px-1">
+        <h1 className="sr-only">Pay</h1>
+        <button type="button" onClick={() => setPicking(true)} aria-label={`Pay period ${cur.label}. Change`}
+          className="m-press flex h-9 items-center gap-1 rounded-full bg-[var(--glass)] px-3.5 text-[13px] font-bold text-[#c9c9d1]">{cur.label}<ChevronDown className="size-3.5" /></button>
+      </div>
       {pay.isLoading ? <div className="grid gap-2"><Skeleton className="h-24 rounded-[24px]" /><Skeleton className="h-40 rounded-[26px]" /><Skeleton className="h-72 rounded-[26px]" /></div>
         : !pay.data ? <p className="glass rounded-[26px] px-5 py-8 text-center"><b>No pay set up yet.</b> <span className="text-2">Once your admin adds your salary and shift, your pay and attendance show up here.</span></p>
           : <View p={pay.data} current={cur.current} />}
@@ -151,7 +153,7 @@ function View({ p, current }: { p: Payroll; current: boolean }) {
             const tap = !!d && !future && d.status !== 'off' && d.status !== 'untracked';
             return (
               <button key={iso} type="button" disabled={!tap} onClick={() => d && setOpen(d)} aria-label={`${format(parseISO(iso), 'EEEE d MMMM')}: ${isNow ? 'Today' : s.label}`}
-                className={clsx('m-pop m-press aspect-square rounded-[14px] text-[13px] font-extrabold', future && 'border-[1.5px] border-dashed border-[#2c2c33]', isNow && 'ring-2 ring-white ring-offset-2 ring-offset-[#121215]')}
+                className={clsx('m-pop m-press aspect-square rounded-[14px] text-[13px] font-extrabold [--press:0.92]', future && 'border-[1.5px] border-dashed border-[#2c2c33]', isNow && 'ring-2 ring-white ring-offset-2 ring-offset-[#121215]')}
                 style={{ background: isNow && d?.status === 'pending' ? '#ffffff' : future ? 'transparent' : s.bg, color: isNow && d?.status === 'pending' ? '#0b0b10' : future ? '#6e6e76' : s.ink, animationDelay: `${Math.min(i, 40) * 0.012}s` }}>
                 {format(parseISO(iso), 'd')}
               </button>
@@ -166,7 +168,7 @@ function View({ p, current }: { p: Payroll; current: boolean }) {
       </div>
 
       <PaperSheet open={!!open} onClose={() => setOpen(null)} label="Day details">
-        {open && <DaySheet d={open} rate={p.daily_rate_pkr} today={open.date === today} live={live} state={state} onClose={() => setOpen(null)} />}
+        {open && <DaySheet d={open} rate={p.daily_rate_pkr} today={open.date === today} live={live} state={state} settings={settings} onClose={() => setOpen(null)} />}
       </PaperSheet>
       <PaperSheet open={how} onClose={() => setHow(false)} label="How your pay is worked out">
         <h2 className="m-display mb-3 text-[26px] tracking-[-0.035em]">How pay works</h2>
@@ -206,8 +208,9 @@ function Tile({ v, s, ink }: { v: React.ReactNode; s: string; ink?: string }) {
   );
 }
 
-function DaySheet({ d, rate, today, live, state, onClose }: {
-  d: PayrollDay; rate: number; today: boolean; live: { worked: number; breakUsed: number }; state?: { break_allowance_seconds: number } | null; onClose: () => void;
+function DaySheet({ d, rate, today, live, state, settings, onClose }: {
+  d: PayrollDay; rate: number; today: boolean; live: { worked: number; breakUsed: number }; state?: { break_allowance_seconds: number } | null;
+  settings?: Settings; onClose: () => void;
 }) {
   const s = today && d.status === 'pending' ? { label: 'Today', bg: '#0b0b10', ink: '#fff' } : ST[d.status];
   const rows: [string, string, string?][] = [];
@@ -219,7 +222,7 @@ function DaySheet({ d, rate, today, live, state, onClose }: {
     if (state) rows.push(['Break used', `${Math.round(live.breakUsed / 60)} of ${Math.round(state.break_allowance_seconds / 60)} min`]);
   }
   rows.push(['Pay change', d.deduction_days ? `−${num(d.deduction_days * rate)} · ${d.deduction_days === 0.5 ? '½' : d.deduction_days} day` : d.status === 'short' ? 'None · warning' : 'None', d.deduction_days ? '#d92d20' : '#0b7a55']);
-  const note = d.note ?? (d.status === 'present' ? 'Signed in on time. Nothing taken off.' : d.status === 'paid_leave' || d.status === 'holiday' ? 'Paid in full.' : null);
+  const note = d.note || dayNote(d, settings);
   return (
     <>
       <div className="flex items-center gap-3">
@@ -235,4 +238,28 @@ function DaySheet({ d, rate, today, live, state, onClose }: {
       <button type="button" onClick={onClose} className="m-press mt-3.5 h-[54px] w-full rounded-full bg-[#0b0b10] text-[16px] font-bold text-white">Done</button>
     </>
   );
+}
+
+/** What a day means for pay, in a sentence, when the day has no note of its own. */
+function dayNote(d: PayrollDay, st?: Settings): string | null {
+  const free = st?.free_short_days ?? 1;
+  const halves = st?.reduced_half_days ?? 1;
+  switch (d.status) {
+    case 'present': return 'Signed in on time. Nothing taken off.';
+    case 'paid_leave': case 'holiday': return 'Paid in full.';
+    case 'short':
+      if (d.deduction_days && free < 1) return 'A short day takes a day\u2019s pay.';
+      if (d.deduction_days) return `You\u2019ve used this period\u2019s ${free === 1 ? 'warning' : `${free} warnings`}, so this short day takes a day\u2019s pay.`;
+      return free === 1 ? 'Your first short day this period only warns you. The next one takes a day\u2019s pay.'
+        : `Your first ${free} short days this period only warn you. After that, each one takes a day\u2019s pay.`;
+    case 'half':
+      if (d.deduction_days >= 1 && halves < 1) return 'A half day takes a full day\u2019s pay.';
+      if (d.deduction_days >= 1) return `You\u2019ve had this period\u2019s ${halves === 1 ? 'half-price half day' : `${halves} half-price half days`}, so this one takes a full day.`;
+      return halves === 1 ? 'Your first half day this period is paid at half. The next one takes a full day.'
+        : `Your first ${halves} half days this period are paid at half. After that, each one takes a full day.`;
+    case 'late_absent':
+      return st ? `Signed in more than ${st.half_day_max_minutes} minutes late, so the day counts as missed and a day\u2019s pay is taken off.`
+        : 'Signed in too late for the day to count, so a day\u2019s pay is taken off.';
+    default: return null;
+  }
 }

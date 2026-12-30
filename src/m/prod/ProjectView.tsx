@@ -69,11 +69,11 @@ function TeamProject({ project, tabs, active, pending, unread, canManage, mine, 
 
       <button type="button" onClick={() => mine.length > 1 && setSwitching(true)} className={clsx('mt-[18px] block max-w-full text-left', mine.length > 1 && 'm-press')}
         aria-label={mine.length > 1 ? 'Switch project' : undefined}>
-        <p className="text-2 mx-1 truncate text-[14px] font-bold">{project.client_name || project.service || 'Internal'}</p>
-        <h1 className="m-display mx-1 mt-0.5 flex items-end gap-2 text-[38px] leading-[1.02]">
-          <span className="min-w-0 break-words">{project.name}</span>
-          {mine.length > 1 && <ChevronDown className="text-3 mb-1.5 size-6 shrink-0" strokeWidth={2.6} />}
-        </h1>
+        <p className="text-2 mx-1 flex items-center gap-1 text-[14px] font-bold">
+          <span className="min-w-0 truncate">{project.client_name || project.service || 'Internal'}</span>
+          {mine.length > 1 && <ChevronDown className="size-3.5 shrink-0" strokeWidth={2.6} />}
+        </p>
+        <h1 className="m-display mx-1 mt-0.5 block break-words text-[38px] leading-[1.02]">{project.name}</h1>
       </button>
 
       <nav aria-label="Project" className="no-scrollbar -mx-4 mt-3.5 flex gap-2 overflow-x-auto px-4 pb-1.5 sm:mx-0 sm:px-0">

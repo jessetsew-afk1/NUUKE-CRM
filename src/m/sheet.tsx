@@ -100,18 +100,18 @@ export function BigChoices<V extends string>({ open, onClose, kicker, title, opt
   return (
     <Layer open={open} onClose={onClose} label={kicker} className="!bg-black/85 backdrop-blur-[20px]" z={78}>
       <div className="mx-auto flex h-full max-w-[520px] flex-col px-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 56px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}>
-        <p className="m-word text-[14px] font-bold text-[#9a9aa3]">{kicker}</p>
-        <p className="m-word mb-5 mt-0.5 line-clamp-2 text-[18px] font-extrabold" style={{ animationDelay: '.03s' }}>{title}</p>
+        <p className="m-word m-word-quick text-[14px] font-bold text-[#9a9aa3]">{kicker}</p>
+        <p className="m-word m-word-quick mb-5 mt-0.5 line-clamp-2 text-[18px] font-extrabold" style={{ animationDelay: '.03s' }}>{title}</p>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {options.map((o, i) => (
             <button key={o.v} type="button" onClick={() => onPick(o.v)}
-              className={clsx('m-word m-press flex w-full items-center gap-4 py-1.5 text-left font-display text-[38px] font-black leading-[1.12] tracking-[-0.045em]',
+              className={clsx('m-word m-word-quick m-press flex w-full items-center gap-4 py-1.5 text-left font-display text-[38px] font-black leading-[1.12] tracking-[-0.045em]',
                 o.v === value ? 'text-white' : 'text-[#55555d] hover:text-[#c9c9d1]')}
               style={{ animationDelay: `${0.06 + i * 0.045}s` }}>
               {o.icon}{o.label}
             </button>
           ))}
-          {foot && <div className="m-word mt-5 text-[14px] leading-relaxed text-[#9a9aa3]" style={{ animationDelay: '.3s' }}>{foot}</div>}
+          {foot && <div className="m-word m-word-quick mt-5 text-[14px] leading-relaxed text-[#9a9aa3]" style={{ animationDelay: '.3s' }}>{foot}</div>}
         </div>
         {extra}
         <button type="button" aria-label="Close" onClick={onClose}

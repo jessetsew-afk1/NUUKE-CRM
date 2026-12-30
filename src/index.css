@@ -269,7 +269,8 @@ textarea.field { resize: vertical; min-height: 96px; line-height: 1.5; }
 .midnight h1, .midnight h2 { letter-spacing: -0.03em; }
 .m-display { font-family: var(--font-display); font-weight: 900; letter-spacing: -0.045em; line-height: 1; }
 .m-press { transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s, color 0.25s; }
-.m-press:active { transform: scale(0.96); }
+/* How far a press squeezes: .96 by default, set --press for a firmer one (deck buttons .9, pay days .92). */
+.m-press:active { transform: scale(var(--press, 0.96)); }
 .m-rise { animation: m-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .m-beat { animation: m-beat 1.6s ease-out infinite; }
 .m-throb { animation: m-throb 1.2s ease-in-out infinite; }
@@ -296,17 +297,55 @@ textarea.field { resize: vertical; min-height: 96px; line-height: 1.5; }
   color: var(--text);
 }
 .m-pop { animation: m-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
-.m-word { animation: m-word 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.m-word { animation: m-word 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* The quicker, lighter blur-in for big-type choosers that open on a tap (Move). */
+.m-word.m-word-quick { animation-name: m-word-quick; animation-duration: 0.45s; }
 .m-breathe { animation: m-breathe 8s ease-in-out infinite; }
 .m-live { animation: m-live 1.8s ease-out infinite; }
 .m-shake { animation: m-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
 .m-snap { scroll-snap-type: x mandatory; }
 .m-snap > * { scroll-snap-align: start; }
 @keyframes m-pop { from { opacity: 0; transform: scale(0.5); } }
-@keyframes m-word { from { opacity: 0; transform: translateY(16px); filter: blur(6px); } }
+@keyframes m-word { from { opacity: 0; transform: translateY(18px); filter: blur(10px); } }
+@keyframes m-word-quick { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } }
 @keyframes m-breathe { 0%, 100% { transform: scale(0.72); } 50% { transform: scale(1); } }
 @keyframes m-live { from { box-shadow: 0 0 0 0 rgba(52, 211, 160, 0.6); } to { box-shadow: 0 0 0 10px rgba(52, 211, 160, 0); } }
 @keyframes m-shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-6px); } 40%, 60% { transform: translateX(6px); } }
+
+/* Open pins pulse: a copy of the pin's shape grows and fades behind it. Transform and opacity only, so it stays
+   on the compositor. The pin's positioned, transformed parent is the stacking context it sits behind in. */
+.m-ping { position: relative; }
+.m-ping::before {
+  content: ""; position: absolute; inset: -3px; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: rgba(124, 92, 255, 0.6); animation: m-ping 1.8s ease-out infinite;
+}
+@keyframes m-ping { from { transform: scale(1); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+/* The red "now" dot on the day plan breathes out the same way. */
+.m-now { position: relative; }
+.m-now::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: rgba(255, 69, 58, 0.6); animation: m-now 2s ease-out infinite;
+}
+@keyframes m-now { from { transform: scale(1); opacity: 1; } to { transform: scale(2.8); opacity: 0; } }
+/* A glow that swells behind a card: an overlay with the big shadow, faded in and out (opacity only). */
+.m-glow { box-shadow: 0 18px 70px rgba(124, 92, 255, 0.55); opacity: 0; animation: m-glow 2.6s ease-in-out infinite; will-change: opacity; }
+@keyframes m-glow { 50% { opacity: 1; } }
+/* A chart line that draws itself (give the path pathLength="100"), and what fades in after it. */
+.m-draw { stroke-dasharray: 100; animation: m-draw 1.4s cubic-bezier(0.4, 0, 0.2, 1) 0.2s both; }
+@keyframes m-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.m-fade-late { animation: m-fade 0.8s ease 0.9s both; }
+@keyframes m-fade { from { opacity: 0; } }
+/* Cards dealt in from below to where they sit (their own rotate), then bobbing gently; a bell that rings once. */
+.m-deal { animation: m-deal 0.9s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+@keyframes m-deal { from { opacity: 0; translate: 0 220px; rotate: 0deg; scale: 0.8; } }
+.m-bob { animation: m-bob 6s ease-in-out infinite; }
+@keyframes m-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+.m-ring { transform-origin: 50% 10%; animation: m-ring 1.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.5s both; }
+@keyframes m-ring { 0%, 100% { rotate: 0deg; } 10%, 30%, 50% { rotate: 14deg; } 20%, 40% { rotate: -14deg; } 60% { rotate: 0deg; } }
+/* Long-running animations stop while their element is scrolled out of view (see useOffscreenPause). */
+[data-offscreen], [data-offscreen]::before, [data-offscreen]::after { animation-play-state: paused !important; }
+
 @media (prefers-reduced-motion: reduce) {
-  .m-pop, .m-word, .m-breathe, .m-live, .m-shake { animation: none !important; }
+  .m-pop, .m-word, .m-breathe, .m-live, .m-shake, .m-draw, .m-fade-late, .m-deal, .m-bob, .m-ring, .m-glow { animation: none !important; }
+  .m-ping::before, .m-now::after { animation: none !important; opacity: 0; }
 }

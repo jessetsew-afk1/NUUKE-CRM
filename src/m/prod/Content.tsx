@@ -19,7 +19,7 @@ import { Floating, Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { PostSheet } from '@/projects/Content';
 import { MonthCalendar } from '@/projects/MonthCalendar';
-import { HoldButton } from '@/m/ui';
+import { FADE_X, HoldButton } from '@/m/ui';
 import { MSeg, PaperSheet } from '@/m/sheet';
 
 const DOTS: Record<string, string> = { idea: '#9a9aa3', drafting: '#ff9f0a', ready: '#7c5cff', scheduled: '#4fb4ff', posted: '#34d3a0' };
@@ -83,9 +83,10 @@ export function MidnightContent({ project, canEdit }: { project: ProjectWithTeam
 
   return (
     <div className="pb-24">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-2 mx-1 min-w-0 truncate text-[14px] font-semibold">{[platforms, `${all.length} post${all.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</p>
-        <MSeg id="content-view" label="View" small className="w-[170px] shrink-0" value={view} onChange={setView} options={[{ v: 'stages', label: 'Stages' }, { v: 'calendar', label: 'Calendar' }]} />
+      {/* The count and platforms in full; on a phone the view switch runs full width under them. */}
+      <div className="mb-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <p className="text-2 mx-1 min-w-0 text-[14px] font-semibold leading-snug">{[platforms, `${all.length} post${all.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</p>
+        <MSeg id="content-view" label="View" className="w-full shrink-0 sm:h-9 sm:w-[170px]" value={view} onChange={setView} options={[{ v: 'stages', label: 'Stages' }, { v: 'calendar', label: 'Calendar' }]} />
       </div>
 
       {posts.isLoading ? <div className="grid grid-cols-2 gap-2"><Skeleton className="h-64 rounded-[24px]" /><Skeleton className="h-64 rounded-[24px]" /></div>
@@ -96,7 +97,7 @@ export function MidnightContent({ project, canEdit }: { project: ProjectWithTeam
           </div>
         ) : (
           <>
-            <div ref={chips} role="tablist" aria-label="Stage" className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <div ref={chips} role="tablist" aria-label="Stage" className={clsx('no-scrollbar relative -mx-4 flex gap-1.5 overflow-x-auto pl-4 pr-6 sm:mx-0 sm:pl-0 sm:pr-0', FADE_X)}>
               {POST_STATUSES.map((s) => {
                 const on = s.key === st;
                 return (
@@ -119,7 +120,7 @@ export function MidnightContent({ project, canEdit }: { project: ProjectWithTeam
             ) : (
               <div className="m-rise glass rounded-[24px] px-5 py-8 text-center">
                 <div className="font-extrabold">Nothing in {postStatusMeta(st).label.toLowerCase()}</div>
-                <div className="text-2 mt-1 text-[13px]">{canEdit ? 'Plan a post, or a whole month of clips.' : 'The team will add posts here.'}</div>
+                <div className="text-2 mt-1 text-[13px]">{canEdit ? 'Plan a whole month of clips, or a single post.' : 'The team will add posts here.'}</div>
               </div>
             )}
           </>
@@ -127,19 +128,19 @@ export function MidnightContent({ project, canEdit }: { project: ProjectWithTeam
 
       {canEdit && (
         <Floating>
-          <div className="pointer-events-none fixed inset-x-0 z-[25] flex justify-center gap-2 px-4" style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom) + 4px) + 80px)' }}>
+          {/* One centred action, as in the design. A single post is planned from its sheet, or from the calendar. */}
+          <div className="pointer-events-none fixed inset-x-0 z-[25] flex justify-center px-4" style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom) + 4px) + 80px)' }}>
             <button type="button" onClick={() => setPlanning(true)}
-              className="m-press pointer-events-auto flex h-[54px] items-center gap-2.5 whitespace-nowrap rounded-full bg-white pl-3 pr-5 text-[16px] font-extrabold text-[#0b0b10] shadow-[0_18px_40px_rgba(0,0,0,0.6)]">
-              <span className="grid size-[30px] place-items-center rounded-full bg-iris text-white"><Plus className="size-4" strokeWidth={3} /></span>Plan a month of clips
+              className="m-press pointer-events-auto flex h-[58px] items-center gap-3 whitespace-nowrap rounded-full bg-white pl-[18px] pr-6 text-[17px] font-extrabold text-[#0b0b10] shadow-[0_18px_40px_rgba(0,0,0,0.6)]">
+              <span className="grid size-[34px] place-items-center rounded-full bg-iris text-white"><Plus className="size-[18px]" strokeWidth={3} /></span>Plan a month of clips
             </button>
-            <button type="button" onClick={() => setOpen({ new: true })} aria-label="Plan one post"
-              className="m-press pointer-events-auto grid size-[54px] place-items-center rounded-full bg-[#1c1c21] text-white shadow-[0_18px_40px_rgba(0,0,0,0.6)]"><Megaphone className="size-5" /></button>
           </div>
         </Floating>
       )}
 
       <PostSheet post={open} project={project} canEdit={canEdit} onClose={() => setOpen(null)} />
-      <PlanMonth project={project} open={planning} onClose={() => setPlanning(false)} onDone={() => setStage('idea')} />
+      <PlanMonth project={project} open={planning} onClose={() => setPlanning(false)} onDone={() => setStage('idea')}
+        onOne={() => { setPlanning(false); setOpen({ new: true }); }} />
     </div>
   );
 }
@@ -171,7 +172,7 @@ function PostTile({ p, i, file, canEdit, onOpen, onAdvance }: { p: ContentPost; 
 /* ------------------------------------------------------------- plan a month */
 const CHOICES = ['instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'x'];
 
-function PlanMonth({ project, open, onClose, onDone }: { project: ProjectWithTeam; open: boolean; onClose: () => void; onDone: () => void }) {
+function PlanMonth({ project, open, onClose, onDone, onOne }: { project: ProjectWithTeam; open: boolean; onClose: () => void; onDone: () => void; onOne: () => void }) {
   const toast = useToast();
   const refresh = useProjectRefresh();
   const [count, setCount] = useState(12);
@@ -210,8 +211,13 @@ function PlanMonth({ project, open, onClose, onDone }: { project: ProjectWithTea
       <div className="mt-3.5 flex gap-2.5">
         <label className="min-w-0 flex-1">
           <span className="mb-2 block text-[13px] font-extrabold text-[#6e6e76]">First post</span>
-          <input type="date" value={start} onChange={(e) => e.target.value && setStart(e.target.value)}
-            className="h-12 w-full rounded-full bg-[#f2f2f5] px-4 text-[15px] font-extrabold outline-none focus:ring-2 focus:ring-iris" />
+          {/* The day reads "Mon 4 Jan" in a capsule; the browser's own date picker sits invisibly on top of it. */}
+          <span className="relative block rounded-full has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-iris">
+            <span aria-hidden className="grid h-12 place-items-center rounded-full bg-[#f2f2f5] px-3 text-[15px] font-extrabold">{format(parseISO(start), 'EEE d MMM')}</span>
+            <input type="date" value={start} aria-label="First post" onChange={(e) => e.target.value && setStart(e.target.value)}
+              onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* the field still takes typing */ } }}
+              className="absolute inset-0 size-full cursor-pointer appearance-none rounded-full opacity-0" />
+          </span>
         </label>
         <div className="min-w-0 flex-1">
           <div className="mb-2 text-[13px] font-extrabold text-[#6e6e76]">Every</div>
@@ -239,6 +245,9 @@ function PlanMonth({ project, open, onClose, onDone }: { project: ProjectWithTea
         {`${count} posts · ${format(parseISO(start), 'd MMM')} → ${format(parseISO(last), 'd MMM')}. Each lands in Idea with its date.`}
       </p>
       <HoldButton className="mt-3" tone="ink" ms={1000} busy={busy} disabled={!platforms.length} onDone={() => void plan()}>Hold to add {count} clips</HoldButton>
+      <button type="button" onClick={onOne} className="m-press mt-1.5 flex h-11 w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold text-[#4b2fd6]">
+        <Megaphone className="size-4" />Or plan a single post
+      </button>
     </PaperSheet>
   );
 }

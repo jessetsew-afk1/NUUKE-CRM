@@ -70,20 +70,26 @@ export function Welcome({ project, onDone }: { project: ProjectWithTeam; onDone:
         <div className="mx-auto flex h-full max-w-[480px] flex-col px-6" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 30px)' }}>
           <div aria-hidden className="relative -mx-6 h-[min(430px,52dvh)] shrink-0 overflow-hidden">
             <div className="absolute left-1/2 top-0 h-full w-[390px] -translate-x-1/2">
+              {/* The cards are dealt in from below to where they lie, one after another, then bob gently out of step. */}
               {cards.map((c, k) => (
-                <div key={k} className="m-pop absolute" style={{ left: pos[k].x, top: pos[k].y, rotate: `${pos[k].r}deg`, animationDelay: `${0.06 + k * 0.08}s` }}>
-                  <div className="relative overflow-hidden rounded-[22px] shadow-[0_24px_50px_rgba(0,0,0,0.55)]" style={{ width: pos[k].w, height: pos[k].h, background: c.bg }}>
+                <div key={k} className="m-deal absolute" style={{ left: pos[k].x, top: pos[k].y, rotate: `${pos[k].r}deg`, animationDelay: `${0.06 + k * 0.08}s` }}>
+                  <div className="m-bob relative overflow-hidden rounded-[22px] shadow-[0_24px_50px_rgba(0,0,0,0.55)]" style={{ width: pos[k].w, height: pos[k].h, background: c.bg, animationDelay: `${-k * 1.1}s` }}>
                     {c.url && (c.image ? <img src={c.url} alt="" className="absolute inset-0 size-full object-cover" /> : <video src={`${c.url}#t=0.5`} muted playsInline preload="metadata" className="absolute inset-0 size-full object-cover" />)}
+                    {c.url && c.chip && <span className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/35 to-transparent" />}
                     {c.chip && <span className={clsx('absolute left-3 top-3 flex h-[22px] items-center rounded-full px-2 text-[11px] font-extrabold', c.chip === 'Approved' ? 'bg-mint text-[#04140d]' : 'bg-white text-[#0b0b10]')}>{c.chip}</span>}
                     <span className="absolute inset-x-3 bottom-3 text-[13px] font-extrabold leading-tight text-white drop-shadow">{c.label}</span>
                   </div>
                 </div>
               ))}
-              <div className="m-pop absolute left-[60px] top-[300px] w-[170px] -rotate-3 rounded-[22px] bg-white p-3 text-[13px] font-extrabold leading-tight text-[#0b0b10] shadow-[0_24px_50px_rgba(0,0,0,0.55)]" style={{ animationDelay: '.3s' }}>
-                {pending ? `${firstName(lead?.profile?.full_name) || 'The team'}: ${pending} new ${pending === 1 ? 'thing is' : 'things are'} ready for you` : `Your team of ${team.length} is on it`}
+              <div className="m-deal absolute left-[60px] top-[300px] -rotate-3" style={{ animationDelay: '.3s' }}>
+                <div className="m-bob w-[170px] rounded-[22px] bg-white p-3 text-[13px] font-extrabold leading-tight text-[#0b0b10] shadow-[0_24px_50px_rgba(0,0,0,0.55)]" style={{ animationDelay: '-3.3s' }}>
+                  {pending ? `${firstName(lead?.profile?.full_name) || 'The team'}: ${pending} new ${pending === 1 ? 'thing is' : 'things are'} ready for you` : `Your team of ${team.length} is on it`}
+                </div>
               </div>
-              <div className="m-pop absolute left-[236px] top-[316px] w-[118px] rotate-6 rounded-[22px] bg-iris p-3 text-[13px] font-extrabold leading-tight text-white shadow-[0_24px_50px_rgba(0,0,0,0.55)]" style={{ animationDelay: '.38s' }}>
-                {next ? `Posting ${format(new Date(next.scheduled_at!), 'EEE h a')}` : project.name}
+              <div className="m-deal absolute left-[236px] top-[316px] rotate-6" style={{ animationDelay: '.38s' }}>
+                <div className="m-bob w-[118px] rounded-[22px] bg-iris p-3 text-[13px] font-extrabold leading-tight text-white shadow-[0_24px_50px_rgba(0,0,0,0.55)]" style={{ animationDelay: '-4.4s' }}>
+                  {next ? `Posting ${format(new Date(next.scheduled_at!), 'EEE h a')}` : project.name}
+                </div>
               </div>
             </div>
             <div className="absolute inset-x-0 bottom-0 h-[140px] bg-gradient-to-b from-transparent to-black" />
@@ -106,7 +112,7 @@ export function Welcome({ project, onDone }: { project: ProjectWithTeam; onDone:
         <div className="mx-auto flex h-full max-w-[480px] flex-col items-center px-6 text-center" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 30px)' }}>
           <div className="flex flex-1 flex-col items-center justify-center">
             <div className="m-pop grid size-[132px] place-items-center rounded-full shadow-[0_30px_70px_rgba(124,92,255,0.45)]" style={{ background: 'radial-gradient(circle at 35% 30%, #b8a6ff, #7c5cff 60%, #3d24b3)' }}>
-              <Bell className="size-14 text-white" strokeWidth={2} />
+              <Bell className="m-ring size-14 text-white" strokeWidth={2} />
             </div>
             <h1 className="m-word m-display mt-8 text-[36px] leading-[1.02]" style={{ animationDelay: '.1s' }}>Know when there's something to see</h1>
             <p className="m-word mt-2 text-[16px] leading-relaxed text-[#9a9aa3]" style={{ animationDelay: '.16s' }}>We only ping you for new work to review, messages from your team and big moments.</p>

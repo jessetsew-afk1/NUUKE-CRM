@@ -144,7 +144,7 @@ function Active({ sprint, tasks, names, canEdit, busy, next, onEdit, onFinish }:
     <div>
       <div className="mb-3 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="m-display mx-1 text-[34px]">{sprint.name}</h2>
+          <h2 className="m-display mx-1 text-[24px] leading-[1.05] tracking-[-0.03em]">{sprint.name}</h2>
           <p className="text-2 mx-1 mt-1 text-[14px] font-semibold">{range(sprint)} · {daysLeft ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} left` : 'ends today'}</p>
         </div>
         {canEdit && <button type="button" aria-label="Edit sprint" onClick={onEdit} className="m-press grid size-11 shrink-0 place-items-center rounded-full bg-[var(--fill)]"><Pencil className="size-[18px]" /></button>}
@@ -156,9 +156,9 @@ function Active({ sprint, tasks, names, canEdit, busy, next, onEdit, onFinish }:
         <svg viewBox="0 0 326 150" width="100%" height="150" role="img" aria-label={`Burndown: ${tasks.length - prog.done} of ${tasks.length} tasks left`} className="mt-2 block overflow-visible">
           <line x1="10" y1="140" x2="316" y2="140" stroke="#ececf0" strokeWidth="2" />
           <line x1="10" y1="10" x2="316" y2="140" stroke="#c9c9d1" strokeWidth="2" strokeDasharray="5 6" />
-          {chart.pts.length > 1 && <polygon points={`${line} ${chart.last![0]},140 10,140`} fill="rgba(124,92,255,.12)" />}
-          {chart.pts.length > 1 && <polyline points={line} fill="none" stroke="#7c5cff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
-          {chart.last && <circle cx={chart.last[0]} cy={chart.last[1]} r="7" fill="#7c5cff" stroke="#fff" strokeWidth="3" />}
+          {chart.pts.length > 1 && <polygon className="m-fade-late" points={`${line} ${chart.last![0]},140 10,140`} fill="rgba(124,92,255,.12)" />}
+          {chart.pts.length > 1 && <polyline className="m-draw" pathLength={100} points={line} fill="none" stroke="#7c5cff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
+          {chart.last && <circle className="m-fade-late" cx={chart.last[0]} cy={chart.last[1]} r="7" fill="#7c5cff" stroke="#fff" strokeWidth="3" />}
           <text x="10" y="156" fontSize="10" fill="#9a9aa3">{format(parseISO(sprint.starts_on), 'd MMM')}</text>
           <text x="316" y="156" fontSize="10" fill="#9a9aa3" textAnchor="end">{format(parseISO(sprint.ends_on), 'd MMM')}</text>
         </svg>
@@ -177,7 +177,7 @@ function Active({ sprint, tasks, names, canEdit, busy, next, onEdit, onFinish }:
           return (
             <div key={t.id} className="m-rise flex items-center gap-3 rounded-[20px] bg-[var(--glass)] px-4 py-3.5" style={{ animationDelay: `${Math.min(i, 8) * 0.04}s` }}>
               <span className="size-2 shrink-0 rounded-full" style={{ background: t.status === 'in_progress' ? '#7c5cff' : t.status === 'review' ? '#ff9f0a' : '#3a3a42' }} />
-              <span className="min-w-0 flex-1"><span className="block truncate font-bold">{t.title}</span><span className="text-2 block text-[12px]">{statusMeta(t.status).label}{t.due_on ? ` · due ${format(parseISO(t.due_on), 'd MMM')}` : ''}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-bold leading-tight">{t.title}</span><span className="text-2 mt-px block truncate text-[12px] leading-tight">{statusMeta(t.status).label}{t.due_on ? ` · due ${format(parseISO(t.due_on), 'd MMM')}` : ''}</span></span>
               {who ? <Initial name={who} size={30} /> : <span className="size-[30px] rounded-full border-2 border-dashed border-[#3a3a42]" title="Nobody yet" />}
             </div>
           );

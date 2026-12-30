@@ -64,8 +64,8 @@ export function FeedItem({ r, i, onOpen }: { r: FeedRow; i: number; onOpen: () =
           style={{ background: BADGE[r.f.review_status] ?? '#7c5cff', borderColor: white ? '#fff' : 'var(--glass)' }} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-extrabold leading-snug">{r.first} {VERB[r.f.review_status] ?? 'reviewed'} {r.f.title}</span>
-        <span className="mt-1 block text-[13px] leading-snug opacity-65">{[r.project, r.f.review_note ? `\u201c${r.f.review_note}\u201d` : r.f.version > 1 ? `v${r.f.version}` : null].filter(Boolean).join(' · ')}</span>
+        <span className="block text-[15px] font-extrabold leading-[1.3]">{r.first} {VERB[r.f.review_status] ?? 'reviewed'} {r.f.title}</span>
+        <span className="mt-1 block text-[13px] leading-[1.3] opacity-65">{[r.project, r.f.review_note ? `\u201c${r.f.review_note}\u201d` : r.f.version > 1 ? `v${r.f.version}` : null].filter(Boolean).join(' · ')}</span>
       </span>
       <span className="shrink-0 text-[12px] font-bold opacity-55">{r.f.reviewed_at ? when(r.f.reviewed_at) : ''}</span>
     </button>

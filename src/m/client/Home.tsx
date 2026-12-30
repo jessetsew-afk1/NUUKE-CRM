@@ -10,7 +10,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, ChevronDown, FileText, MessageCircle, Receipt } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import {
-  clientTaskStatus, latestVersions, platformMeta, progressOf, projectStatusMeta, useFiles, usePosts, useProjectRefresh, useSprints, useTasks, useUnread, type ProjectWithTeam,
+  clientTaskStatus, latestVersions, platformMeta, progressOf, projectStatusMeta, teamOf, useFiles, usePosts, useProjectRefresh, useSprints, useTasks, useUnread, type ProjectWithTeam,
 } from '@/data/projects';
 import { reviewFile, useProjectFileUrls } from '@/data/work';
 import { isDue, useMyInvoices } from '@/data/invoices';
@@ -20,7 +20,7 @@ import { firstName } from '@/lib/format';
 import { PushToggle } from '@/app/push';
 import { Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
-import { SectionTitle } from '@/m/ui';
+import { SectionTitle, useOffscreenPause } from '@/m/ui';
 import { RoundButton } from '@/m/sheet';
 import { ProjectSwitcher } from '@/m/prod/Switcher';
 import { ClientMenu } from './Menu';
@@ -41,11 +41,20 @@ export function useClientReviews(project: ProjectWithTeam) {
   return { files, groups, pending, toSwipe, toOpen };
 }
 
-export function deckItems(files: ProjectFile[], urls: Map<string, string | null> | undefined): DeckItem[] {
+/** The deck's cards. `project` gives each card the first name of the team member who made it, when known. */
+export function deckItems(files: ProjectFile[], urls: Map<string, string | null> | undefined, project?: ProjectWithTeam): DeckItem[] {
+  const team = new Map(teamOf(project).map((m) => [m.profile_id, firstName(m.profile?.full_name)]));
   return files.map((f) => ({
     id: f.id, url: f.storage_path ? urls?.get(f.storage_path) : undefined, title: f.title, image: !!f.mime_type?.startsWith('image/'),
     meta: [f.version > 1 ? `New version · v${f.version}` : 'New', f.kind === 'video' ? 'Clip' : null].filter(Boolean).join(' · '),
+    by: (f.uploaded_by && team.get(f.uploaded_by)) || undefined,
   }));
+}
+
+/** The purple "Review N new clips" card's slow glow: an overlay behind it that fades in and out. */
+export function ReviewGlow() {
+  const ref = useOffscreenPause<HTMLSpanElement>();
+  return <span ref={ref} aria-hidden className="m-glow pointer-events-none absolute inset-0 rounded-[30px]" />;
 }
 
 export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: ProjectWithTeam[] }) {
@@ -103,25 +112,28 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
       <Tracker project={project} sprints={sprints.data ?? []} tasks={tasks.data ?? []} />
 
       {toSwipe.length > 0 && (
-        <button type="button" onClick={() => setDeck(true)}
-          className="m-rise m-press relative mt-2.5 block w-full overflow-hidden rounded-[30px] p-5 text-left shadow-[0_18px_50px_-14px_rgba(124,92,255,0.8)]"
-          style={{ background: 'linear-gradient(150deg, #8f74ff, #5a3be6)', animationDelay: '.08s' }}>
-          <span aria-hidden className="absolute right-0.5 top-3.5 flex origin-top-right scale-[0.8]">
-            {toSwipe.slice(0, 3).map((f, k) => {
-              const u = f.storage_path ? urls.data?.get(f.storage_path) : undefined;
-              return (
-                <span key={f.id} className="block h-[104px] w-[62px] overflow-hidden rounded-[14px] shadow-[0_10px_24px_rgba(0,0,0,0.3)]"
-                  style={{ background: GRADS[(k + 4) % 6], rotate: `${[-10, 2, 12][k]}deg`, translate: `${[22, 6, -10][k]}px ${[6, 0, 8][k]}px` }}>
-                  {u && (f.mime_type?.startsWith('image/') ? <img src={u} alt="" className="size-full object-cover" /> : <video src={`${u}#t=0.5`} muted playsInline preload="metadata" className="size-full object-cover" />)}
-                </span>
-              );
-            })}
-          </span>
-          <span className="relative block text-[13px] font-extrabold text-[#e4dcff]">Ready for you</span>
-          <span className="m-display relative mt-1.5 block max-w-[190px] text-[32px] tracking-[-0.04em] text-white">Review {toSwipe.length} new {toSwipe.length === 1 ? 'clip' : 'clips'}</span>
-          <span className="relative mt-2.5 block max-w-[230px] text-[14px] leading-snug text-[#e4dcff]">Swipe right if you love it, left if it won't work, up for changes.</span>
-          <span className="relative mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-white px-[18px] text-[15px] font-extrabold text-[#0b0b10]">Start reviewing <ArrowRight className="size-4" strokeWidth={2.6} /></span>
-        </button>
+        <div className="m-rise relative mt-2.5" style={{ animationDelay: '.08s' }}>
+          <ReviewGlow />
+          <button type="button" onClick={() => setDeck(true)}
+            className="m-press relative block w-full overflow-hidden rounded-[30px] p-5 text-left shadow-[0_18px_50px_rgba(124,92,255,0.35)]"
+            style={{ background: 'linear-gradient(150deg, #8f74ff, #5a3be6)' }}>
+            <span aria-hidden className="absolute right-0.5 top-3.5 flex origin-top-right scale-[0.8]">
+              {toSwipe.slice(0, 3).map((f, k) => {
+                const u = f.storage_path ? urls.data?.get(f.storage_path) : undefined;
+                return (
+                  <span key={f.id} className="block h-[104px] w-[62px] overflow-hidden rounded-[14px] shadow-[0_10px_24px_rgba(0,0,0,0.3)]"
+                    style={{ background: GRADS[(k + 4) % 6], rotate: `${[-10, 2, 12][k]}deg`, translate: `${[22, 6, -10][k]}px ${[6, 0, 8][k]}px` }}>
+                    {u && (f.mime_type?.startsWith('image/') ? <img src={u} alt="" className="size-full object-cover" /> : <video src={`${u}#t=0.5`} muted playsInline preload="metadata" className="size-full object-cover" />)}
+                  </span>
+                );
+              })}
+            </span>
+            <span className="relative block text-[13px] font-extrabold text-[#e4dcff]">Ready for you</span>
+            <span className="m-display relative mt-1.5 block max-w-[190px] text-[32px] tracking-[-0.04em] text-white">Review {toSwipe.length} new {toSwipe.length === 1 ? 'clip' : 'clips'}</span>
+            <span className="relative mt-2.5 block max-w-[230px] text-[14px] leading-snug text-[#e4dcff]">Swipe right if you love it, left if it won't work, up for changes.</span>
+            <span className="relative mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-white px-[18px] text-[15px] font-extrabold text-[#0b0b10]">Start reviewing <ArrowRight className="size-4" strokeWidth={2.6} /></span>
+          </button>
+        </div>
       )}
       {!toSwipe.length && !toOpen.length && (
         <div className="m-rise mt-2.5 flex items-center gap-3 rounded-[22px] bg-[var(--glass)] p-4">
@@ -162,8 +174,8 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
                 <div key={t.id} className={clsx('m-rise flex items-center gap-3 rounded-[22px] py-3.5 pl-4 pr-3.5 transition-colors duration-300', d ? 'bg-[#0b0b10] text-[#6e6e76]' : 'bg-white text-[#0b0b10]')}
                   style={{ animationDelay: `${0.12 + i * 0.04}s` }}>
                   <span className="min-w-0 flex-1">
-                    <span className={clsx('block font-extrabold', d && 'line-through')}>{t.title}</span>
-                    <span className="mt-0.5 block text-[13px] opacity-60">{d ? 'Done · the team has it' : t.description?.split('\n')[0] || (t.due_on ? `By ${format(parseISO(t.due_on), 'EEE d MMM')}` : 'When you can')}</span>
+                    <span className={clsx('block font-extrabold leading-tight', d && 'line-through')}>{t.title}</span>
+                    <span className="mt-1 block text-[13px] leading-tight opacity-60">{d ? 'Done · the team has it' : t.description?.split('\n')[0] || (t.due_on ? `By ${format(parseISO(t.due_on), 'EEE d MMM')}` : 'When you can')}</span>
                   </span>
                   <button type="button" disabled={d} onClick={() => void done(t.id)}
                     className={clsx('m-press h-9 shrink-0 rounded-full px-3.5 text-[13px] font-extrabold', d ? 'bg-[#0d2a20] text-mint' : 'bg-[#0b0b10] text-white')}>{d ? 'Done' : 'Mark done'}</button>
@@ -218,7 +230,7 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
       <div className="mt-6"><PushToggle variant="card" /></div>
       <div className="mt-4 flex justify-center"><Link to={`/projects/${project.id}/files`} className="text-[14px] font-bold text-iris-soft">See all files</Link></div>
 
-      <SwipeDeck open={deck} items={deckItems(toSwipe, urls.data)} who={firstName(profile?.full_name)} team="the team"
+      <SwipeDeck open={deck} items={deckItems(toSwipe, urls.data, project)} who={firstName(profile?.full_name)} team="the team"
         onClose={() => { setDeck(false); refresh(project.id); }}
         onDecide={(it, d, note) => reviewFile(it.id, d === 'changes' ? 'changes_requested' : d, note)} />
       <ProjectSwitcher open={switching} onClose={() => setSwitching(false)} mine={mine} current={project.id} tab="overview" />
