@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import clsx from 'clsx';
@@ -23,6 +23,7 @@ import { Sprints } from './Sprints';
 import { Team } from './Team';
 import { ClientHome } from './ClientHome';
 import { PlanSheet } from './PlanSheet';
+import { ProjectSetup } from './ProjectSetup';
 import { projectTabs } from './kinds';
 import { useLook } from '@/m/look';
 import { MidnightProject } from '@/m/prod/ProjectView';
@@ -59,7 +60,17 @@ export default function ProjectPage() {
   const [planning, setPlanning] = useState(false);
   const { midnight } = useLook();
   const isNew = params.get('new') === '1';
-  useEffect(() => { if (isNew) setPlanning(true); }, [isNew]);
+  // A project just won (?new=1): the phone look first opens the "New project" setup (departments, services),
+  // then the plan sheet as before; the classic look goes straight to the plan sheet.
+  const [setup, setSetup] = useState(false);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!isNew || started.current) return;
+    if (!midnight) { started.current = true; setPlanning(true); return; }
+    if (!profile) return;
+    started.current = true;
+    if (profile.role === 'client') setPlanning(true); else setSetup(true);
+  }, [isNew, midnight, profile]);
 
   const isClient = profile?.role === 'client';
   const isAdmin = profile?.role === 'admin';
@@ -90,6 +101,9 @@ export default function ProjectPage() {
   const sheets = (
     <>
       {canManage && <ProjectSheet project={editing ? project : null} onClose={() => setEditing(false)} />}
+      {midnight && !isClient && isNew && (
+        <ProjectSetup project={project} open={setup} onDone={() => { setSetup(false); setPlanning(true); }} onSkip={() => { setSetup(false); setPlanning(true); }} />
+      )}
       {!isClient && <PlanSheet project={project} open={planning} isNew={isNew}
         onClose={() => { setPlanning(false); if (isNew) setParams((p) => { p.delete('new'); return p; }, { replace: true }); }} />}
     </>

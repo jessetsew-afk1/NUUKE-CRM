@@ -54,13 +54,13 @@ export default function Queue() {
   const hero = list[0];
   return (
     <div>
-      <p className="text-2 -mt-1 mb-3 px-1 text-[14px] font-semibold">
+      <p className="text-2 -mt-1 mb-3 px-1 text-[14px] font-semibold in-[.midnight]:text-[16px]">
         {`${fresh.length} open · ${late ? `${late} late` : 'none late'} · ${unseen} new`}
       </p>
       {old.length > 0 && (
         <button type="button" onClick={() => setShowOld((v) => !v)}
           className="m-press mb-3 flex w-full items-center gap-3 rounded-[20px] bg-bad/15 px-4 py-3 text-left text-[14px] font-bold text-[#ff8a82]">
-          <span className="flex-1">{old.length} old {old.length === 1 ? 'yes was' : 'yeses were'} never made. Take them or mark them lost.</span>
+          <span className="flex-1">{old.length === 1 ? '1 old yes was never made. Take it or mark it lost.' : `${old.length} old yeses were never made. Take them or mark them lost.`}</span>
           <ChevronDown className={clsx('size-4 transition-transform', showOld && 'rotate-180')} />
         </button>
       )}
@@ -117,7 +117,8 @@ function Hero({ s, now, owner, me }: { s: Sample; now: number; owner?: string; m
           <div className={clsx('mt-1 text-[14px]', !late && 'opacity-75')}>{what(s)}</div>
         </div>
         <Ring share={late ? 1 : c.share} color={ring} size={86} thick={8} track={late ? 'rgba(255,255,255,.25)' : 'rgba(11,11,16,.1)'} hole={late ? LATE : '#fff'}>
-          <span className="m-display text-[15px] leading-[1.1] tracking-normal">{late ? hm(c.left) : hms(c.left)}<span className={clsx('block font-sans text-[10px] font-bold', !late && 'opacity-70')}>{late ? 'late' : 'left'}</span></span>
+          {/* Late, the clock keeps running ("25:02 late"), as on the board. */}
+          <span className="m-display text-[15px] leading-[1.1] tracking-normal">{hms(c.left)}<span className={clsx('block font-sans text-[10px] font-bold', !late && 'opacity-70')}>{late ? 'late' : 'left'}</span></span>
         </Ring>
       </div>
       <div className="mt-4 flex items-center justify-between gap-2.5">
@@ -133,7 +134,7 @@ function Row({ s, now, i, owner, me }: { s: Sample; now: number; i: number; owne
   const late = c.left < 0;
   const color = clockColor(c.left, c.total);
   const [pBg, pInk] = pri(s, false);
-  const state = !s.taken_by ? 'New' : s.taken_by === me ? 'Yours' : owner ?? 'Taken';
+  const state = !s.taken_by ? 'New' : s.taken_by === me ? 'Making' : owner ?? 'Taken';
   return (
     <Link to={`/samples/card/${s.id}`} className="m-rise m-press glass flex items-center gap-3 rounded-[22px] py-3 pl-3 pr-3.5" style={{ animationDelay: `${i * 0.04}s` }}>
       <span className="relative">

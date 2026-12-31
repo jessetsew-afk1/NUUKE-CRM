@@ -9,7 +9,7 @@ import { countdown, reloadWidgets } from '@/app/widgets';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
-import { ArrowLeft, Bell, Check, ChevronDown, Copy, ExternalLink, FileText, Link2, Mail, Paperclip, Pencil, Play, Plus, Send, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, Bell, Check, ChevronDown, ChevronLeft, Copy, ExternalLink, FileText, Link2, Mail, Paperclip, Pencil, Play, Plus, Send, Trash2, Undo2 } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import { usePeople } from '@/data/common';
 import { ago, dateTime, firstName } from '@/lib/format';
@@ -17,6 +17,9 @@ import { copyText } from '@/lib/clipboard';
 import { useToast } from '@/ui/toast';
 import { Button, Skeleton, Textarea } from '@/ui/kit';
 import { HoldButton, Initial, SectionTitle, Tag } from '@/m/ui';
+import { useLook } from '@/m/look';
+import { BackButton, Layer } from '@/m/sheet';
+import { poster } from './Player';
 import type { Clip } from '@/data/clips';
 import {
   DEPT, OFFER, OPEN, clockColor, clockOf, deptOf, hm, hms, offerOf, priorityOf, shareLink, useFileUrls, useSample, useSampleActions, useTick, who,
@@ -34,6 +37,21 @@ const ACCEPT: Record<Offer, string> = {
   free_clips: 'video/*', free_cover: 'image/*', free_prototype: 'image/*,.html,.pdf', free_read: '.pdf,.doc,.docx,image/*',
 };
 const SLOTS: Record<Offer, number> = { free_clips: 3, free_cover: 1, free_prototype: 3, free_read: 1 };
+/** What a slot holds, for the "Upload all 3 clips first" hint. */
+const SLOT_WORD: Record<Offer, [string, string]> = { free_clips: ['clip', 'clips'], free_cover: ['cover', 'covers'], free_prototype: ['screen', 'screens'], free_read: ['read', 'reads'] };
+/** Every slot is filled. A prototype sent as one HTML page or PDF counts as all of its screens. */
+const allUploaded = (offer: Offer, clips: Clip[]) =>
+  clips.length >= SLOTS[offer] || (offer === 'free_prototype' && clips.some((c) => /\.(html?|pdf)$/i.test(c.file_name)));
+const uploadFirst = (offer: Offer) => (SLOTS[offer] > 1 ? `Upload all ${SLOTS[offer]} ${SLOT_WORD[offer][1]} first` : `Upload the ${SLOT_WORD[offer][0]} first`);
+/** The maker's own words once it is theirs, from the real reminder ladder (sample_sweep): halfway, 2 hours left, late. */
+function ladderHint(left: number, total: number) {
+  if (left <= 0) return "Holding tells the team you're on it. Admins already know it's late.";
+  if (left > total / 2) return "Holding tells the team you're on it. Then its reminders come only to you: at halfway and 2 hours before.";
+  if (left > 2 * 3600) return "Holding tells the team you're on it. Then its reminders come only to you: 2 hours before it's due.";
+  return "Holding tells the team you're on it. Under 2 hours left: admins hear if it's late.";
+}
+/** The inbox's first name, for "from David": david@nuuke.us → David. */
+const inboxName = (inbox: string) => { const n = inbox.split('@')[0].split(/[._+-]/)[0]; return n ? n[0].toUpperCase() + n.slice(1) : ''; };
 
 export default function MakePage() {
   const { id } = useParams();
@@ -63,10 +81,11 @@ function Gone() {
 
 function Back({ right }: { right?: ReactNode }) {
   const navigate = useNavigate();
+  const { midnight } = useLook();
   return (
     <div className="flex items-center gap-2.5">
       <button type="button" aria-label="Back to samples" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/samples'))}
-        className="m-press grid size-11 place-items-center rounded-full bg-[var(--fill)]"><ArrowLeft className="size-[18px]" strokeWidth={2.4} /></button>
+        className="m-press grid size-11 place-items-center rounded-full bg-[var(--fill)]">{midnight ? <ChevronLeft className="size-5" strokeWidth={2.4} /> : <ArrowLeft className="size-[18px]" strokeWidth={2.4} />}</button>
       <span className="flex-1" />{right}
     </div>
   );
@@ -88,11 +107,53 @@ function ClockPill({ s, now }: { s: Sample; now: number }) {
 function Alarm({ s, now, onPeek }: { s: Sample; now: number; onPeek: () => void }) {
   const act = useSampleActions();
   const toast = useToast();
+  const navigate = useNavigate();
+  const { midnight } = useLook();
   const [busy, setBusy] = useState(false);
   const c = clockOf(s, now);
   const late = c.left < 0;
   const p1 = priorityOf(s) === 1;
   const first = firstName(s.name) || s.email.split('@')[0];
+  const full = s.name.trim() || s.email.split('@')[0];
+  const take = () => { setBusy(true); act.take(s.id).then(() => { reloadWidgets(); toast({ title: "It's yours", body: 'The team can see you have it.', tone: 'success' }); }, (e: Error) => toast({ title: e.message, tone: 'danger' })).finally(() => setBusy(false)); };
+  const reply = s.last_reply && (
+    <div className="m-rise mt-5 w-full max-w-lg rounded-[20px] rounded-bl-md bg-[var(--fill)] px-4 py-3.5 text-left" style={midnight ? { animationDelay: '.18s' } : undefined}>
+      <div className="text-2 text-[12px] font-extrabold">{`${first} → ${s.inbox || 'our inbox'}${s.last_reply_at ? ` · ${ago(s.last_reply_at)}` : ''}`}</div>
+      <div className="mt-1 line-clamp-5 text-[15px] leading-snug">{`“${s.last_reply.trim()}”`}</div>
+    </div>
+  );
+  const sub = `${OFFER[offerOf(s)].what}${s.business ? ` for ${s.business}` : ''}`;
+  const hint = ladderHint(c.left, c.total);
+
+  // The phone look: a full-screen takeover over the tab bar, red glow from the top edge, the bell ringing,
+  // the clock pulsing, and the clock, name and line blurring in (SampleMake board, "alarm").
+  if (midnight) {
+    return (
+      <Layer open label={`New sample: ${full}`} z={76} onClose={() => navigate('/samples')}
+        className="bg-[radial-gradient(120%_55%_at_50%_0%,#4a1410_0%,#000_62%)]">
+        <section className="mx-auto flex min-h-full max-w-[520px] flex-col items-center px-6 text-center"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 22px)' }}>
+          <div className="flex w-full"><BackButton label="Back to samples" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/samples'))} /></div>
+          <div className="mt-3.5 flex h-[34px] items-center gap-2 rounded-full bg-bad/[.18] px-3.5 text-[13px] font-extrabold text-[#ff8a82]">
+            <Bell className="m-ringing size-[15px]" strokeWidth={2.4} />{`New sample · Priority ${p1 ? 1 : 2}`}
+          </div>
+          <div className="m-word mt-[22px]">
+            <div className="m-display m-alarm tabular text-[76px] text-white max-[380px]:text-[68px]" style={{ letterSpacing: '-0.05em' }}>{hms(c.left)}</div>
+          </div>
+          <div className="mt-1.5 text-[14px] font-bold text-[#ff8a82]">{late ? 'late · send it as soon as you can' : `left to send it · promised in ${p1 ? 6 : 24} hours`}</div>
+          <h1 className="m-display m-word mt-[26px] text-[30px]" style={{ animationDelay: '.08s', letterSpacing: '-0.035em' }}>{`${full} said yes`}</h1>
+          <p className="m-word mt-1 text-[16px] text-[#c4c4cc]" style={{ animationDelay: '.12s' }}>{sub}</p>
+          {reply}
+          <div className="min-h-6 flex-1" />
+          <HoldButton tone="white" className="w-full max-w-lg" busy={busy} onDone={take} hint={hint}
+            fill="#34d3a0" fillInk="#04140d" holding="Keep holding…" buttonClassName="h-16 rounded-[32px] text-[17px]">
+            Hold · I've got it
+          </HoldButton>
+          <button type="button" onClick={onPeek} className="text-3 mt-1 h-11 px-3 text-[13px] font-bold">Just look at the brief</button>
+        </section>
+      </Layer>
+    );
+  }
   return (
     <section className="-mx-4 -mt-2 flex min-h-[calc(100dvh-180px)] flex-col items-center px-6 pb-6 text-center sm:mx-0 sm:rounded-[34px]"
       style={{ background: 'radial-gradient(120% 55% at 50% 0%, #4a1410 0%, transparent 62%)' }}>
@@ -101,18 +162,11 @@ function Alarm({ s, now, onPeek }: { s: Sample; now: number; onPeek: () => void 
       </div>
       <div className="m-display tabular mt-5 text-[64px] text-white sm:text-[76px]">{late ? hm(c.left) : hms(c.left)}</div>
       <div className="mt-1.5 text-[14px] font-bold text-[#ff8a82]">{late ? 'late · send it as soon as you can' : `left to send it · promised in ${p1 ? 6 : 24} hours`}</div>
-      <h1 className="m-display mt-6 text-[30px] tracking-[-0.035em]">{`${first} said yes`}</h1>
-      <p className="text-2 mt-1 text-[16px]">{`${OFFER[offerOf(s)].what}${s.business ? ` for ${s.business}` : ''}`}</p>
-      {s.last_reply && (
-        <div className="m-rise mt-5 w-full max-w-lg rounded-[20px] rounded-bl-md bg-[var(--fill)] px-4 py-3.5 text-left">
-          <div className="text-2 text-[12px] font-extrabold">{`${first} → ${s.inbox || 'our inbox'}${s.last_reply_at ? ` · ${ago(s.last_reply_at)}` : ''}`}</div>
-          <div className="mt-1 line-clamp-5 text-[15px] leading-snug">{`“${s.last_reply.trim()}”`}</div>
-        </div>
-      )}
+      <h1 className="m-display mt-6 text-[30px] tracking-[-0.035em]">{`${full} said yes`}</h1>
+      <p className="text-2 mt-1 text-[16px]">{sub}</p>
+      {reply}
       <div className="flex-1" />
-      <HoldButton tone="white" className="mt-8 w-full max-w-lg" busy={busy}
-        onDone={() => { setBusy(true); act.take(s.id).then(() => { reloadWidgets(); toast({ title: "It's yours", body: 'The team can see you have it.', tone: 'success' }); }, (e: Error) => toast({ title: e.message, tone: 'danger' })).finally(() => setBusy(false)); }}
-        hint="Holding tells the team you're on it. Reminders only come to you from now on.">
+      <HoldButton tone="white" className="mt-8 w-full max-w-lg" busy={busy} onDone={take} hint={hint}>
         Hold · I've got it
       </HoldButton>
       <button type="button" onClick={onPeek} className="text-3 mt-3 text-[13px] font-bold underline-offset-4 hover:underline">Just look at the brief</button>
@@ -134,8 +188,13 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
   const [note, setNote] = useState(s.maker_note);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const { midnight } = useLook();
   const live = clips.filter((c) => c.status !== 'rejected');
   const fullNote = [picked.join(', '), note.trim()].filter(Boolean).join('. ');
+  // Send stays grey until every slot is filled and they've said what they made (SampleMake board).
+  const uploaded = allUploaded(offer, live);
+  const ready = uploaded && !!fullNote;
+  const them = firstName(s.name) || 'them';
   // Their countdown on the Lock Screen while it's mine (iPhone app only).
   useEffect(() => {
     if (mine && s.due_at) countdown.start({ id: s.id, who: who(s), what: OFFER[offer].what, dueAt: s.due_at, startedAt: s.yes_at ?? s.stage_at });
@@ -154,7 +213,10 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
       {!mine && (
         <div className="mt-3 flex items-center gap-3 rounded-[18px] bg-[var(--fill)] px-4 py-3 text-[14px]">
           <span className="flex-1 font-semibold">{owner ? `${firstName(owner.full_name)} has this one.` : 'Nobody has taken this yet.'}</span>
-          {!owner && <Button size="sm" variant="primary" onClick={() => act.take(s.id).catch((e: Error) => toast({ title: e.message, tone: 'danger' }))}>Take it</Button>}
+          {!owner && (midnight ? (
+            <button type="button" onClick={() => act.take(s.id).catch((e: Error) => toast({ title: e.message, tone: 'danger' }))}
+              className="m-press h-11 flex-none rounded-full bg-white px-5 text-[15px] font-extrabold text-[#0b0b10]">Take it</button>
+          ) : <Button size="sm" variant="primary" onClick={() => act.take(s.id).catch((e: Error) => toast({ title: e.message, tone: 'danger' }))}>Take it</Button>)}
         </div>
       )}
 
@@ -167,9 +229,9 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
         <EditCard label="Their pain" value={s.pain} placeholder="What hurts today? e.g. listings sit 60+ days" onSave={(v) => act.brief(s.id, { pain: v })} />
       </div>
       <EditCard className="mt-1.5" label="Make it from" value={link} placeholder="Paste their video, book page or site" icon={<Link2 className="size-4" />}
-        onSave={(v) => act.brief(s.id, { source_link: v })} href={link || undefined} />
+        onSave={(v) => act.brief(s.id, { source_link: v })} href={link || undefined} view={midnight && link ? <SourceView link={link} /> : undefined} />
       <EditCard className="mt-1.5" label="They answered" value={s.answers} placeholder="Their answers to our questions (audience, tone, colours…)" multiline
-        onSave={(v) => act.brief(s.id, { answers: v })} />
+        onSave={(v) => act.brief(s.id, { answers: v })} view={midnight && s.answers.trim() ? <AnswerChips text={s.answers} /> : undefined} />
       {source?.hook_text && (
         <div className="glass mt-1.5 rounded-[20px] p-3.5">
           <div className="text-2 text-[12px] font-extrabold">Why we emailed them</div>
@@ -188,7 +250,7 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
           const on = picked.includes(t);
           return (
             <button key={t} type="button" aria-pressed={on} onClick={() => setPicked((p) => (on ? p.filter((x) => x !== t) : [...p, t]))}
-              className={clsx('m-press h-[38px] rounded-full px-3.5 text-[14px] font-bold', on ? 'bg-iris text-white' : 'bg-[var(--fill)]')}>{t}</button>
+              className={clsx('m-press h-[38px] rounded-full px-3.5 text-[14px] font-bold', on ? (midnight ? 'bg-white text-[#0b0b10]' : 'bg-iris text-white') : 'bg-[var(--fill)]')}>{t}</button>
           );
         })}
       </div>
@@ -196,7 +258,8 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
         placeholder="Anything else they should know, in a sentence. e.g. “I led each clip with the kitchen, since that's what buyers save.”" />
 
       <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+82px)] z-10 -mx-4 mt-5 bg-gradient-to-t from-[var(--canvas)] from-60% to-transparent px-4 pb-2.5 pt-8 lg:bottom-0">
-        <HoldButton tone={live.length ? 'white' : 'ink'} disabled={!live.length} busy={busy}
+        <HoldButton tone={ready ? 'white' : 'ink'} disabled={!ready} busy={busy} holding={midnight ? 'Keep holding…' : undefined}
+          buttonClassName={midnight ? 'disabled:!opacity-100 disabled:bg-[#26262b] disabled:text-[#8a8a93]' : undefined}
           onDone={() => {
             setBusy(true);
             act.finish(s.id, fullNote)
@@ -207,8 +270,8 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
               }, (e: Error) => toast({ title: e.message, tone: 'danger' }))
               .finally(() => setBusy(false));
           }}
-          hint={live.length ? 'You get 10 minutes to undo.' : 'Upload the sample first.'}>
-          {live.length ? `Hold to send to ${firstName(s.name) || 'them'}` : 'Upload, then hold to send'}
+          hint={ready ? 'You get 10 minutes to undo.' : !uploaded ? `${live.length} of ${SLOTS[offer]} uploaded.` : 'Tap what you did above. It goes in the email.'}>
+          {ready ? `Hold to send to ${them}` : !uploaded ? uploadFirst(offer) : 'Say what you made'}
         </HoldButton>
       </div>
 
@@ -223,8 +286,10 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
   );
 }
 
-function EditCard({ label, value, placeholder, onSave, multiline, icon, href, className }:
-  { label: string; value: string; placeholder: string; onSave: (v: string) => Promise<unknown>; multiline?: boolean; icon?: ReactNode; href?: string; className?: string }) {
+function EditCard({ label, value, placeholder, onSave, multiline, icon, href, className, view }:
+  { label: string; value: string; placeholder: string; onSave: (v: string) => Promise<unknown>; multiline?: boolean; icon?: ReactNode; href?: string; className?: string;
+    /** The richer look of the value (Midnight): a thumbnail row, chips. Editing stays the same. */
+    view?: ReactNode }) {
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(value);
   const toast = useToast();
@@ -239,7 +304,7 @@ function EditCard({ label, value, placeholder, onSave, multiline, icon, href, cl
         multiline
           ? <textarea autoFocus className="field mt-1.5 min-h-[88px]" value={v} onChange={(e) => setV(e.target.value)} onBlur={save} placeholder={placeholder} />
           : <input autoFocus className="field mt-1.5" value={v} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && save()} placeholder={placeholder} />
-      ) : value ? (
+      ) : value && view ? view : value ? (
         href ? (
           <a href={href} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-2 font-bold leading-snug">
             {icon}<span className="min-w-0 flex-1 truncate">{value.replace(/^https?:\/\//, '')}</span><ExternalLink className="text-3 size-4" />
@@ -248,6 +313,45 @@ function EditCard({ label, value, placeholder, onSave, multiline, icon, href, cl
       ) : (
         <button type="button" onClick={() => { setV(''); setEdit(true); }} className="text-3 mt-1 text-left text-[14px] font-semibold">{placeholder}</button>
       )}
+    </div>
+  );
+}
+
+/** "Make it from", the board's way: a thumbnail, what it is, and "open to download". */
+function SourceView({ link }: { link: string }) {
+  const [broken, setBroken] = useState(false);
+  const [secs, setSecs] = useState(0);
+  let host = '';
+  try { host = new URL(/^https?:\/\//.test(link) ? link : `https://${link}`).hostname.replace(/^www\./, ''); } catch { host = link; }
+  const yt = link.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/)?.[1];
+  const file = /\.(mp4|mov|m4v|webm)(\?|#|$)/i.test(link) ? 'video' : /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(link) ? 'image' : null;
+  const video = !!yt || file === 'video' || /(vimeo|tiktok|instagram|loom)\./i.test(host);
+  const name = file ? decodeURIComponent(link.split(/[?#]/)[0].split('/').pop() ?? host) : yt ? 'Their YouTube video' : host;
+  const href = /^https?:\/\//.test(link) ? link : `https://${link}`;
+  const len = secs ? ` · ${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, '0')}` : '';
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="m-press -mx-1 mt-1.5 flex items-center gap-3 rounded-[14px] p-1">
+      <span className="relative grid h-[58px] w-[92px] flex-none place-items-center overflow-hidden rounded-[12px] bg-[linear-gradient(135deg,#c9a77a,#6b4a2c)]">
+        {!broken && yt && <img src={`https://i.ytimg.com/vi/${yt}/mqdefault.jpg`} alt="" onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover" />}
+        {!broken && file === 'video' && <video src={poster(href)} muted playsInline preload="metadata" onError={() => setBroken(true)}
+          onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d)) setSecs(d); }} className="absolute inset-0 size-full object-cover" />}
+        {!broken && file === 'image' && <img src={href} alt="" onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover" />}
+        {video ? <Play className="relative size-[18px] fill-white text-white drop-shadow" /> : !file && <Link2 className="relative size-[18px] text-white" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-extrabold">{name}</span>
+        <span className="text-2 block truncate text-[13px]">{video ? `Their video${len} · open to download` : `${host} · open it`}</span>
+      </span>
+    </a>
+  );
+}
+
+/** Their answers as chips ("For first-time buyers", "Warm, not salesy", "Brand blue #1E4E8C"). */
+function AnswerChips({ text }: { text: string }) {
+  const parts = text.split(/\n+|;\s*|\.\s+(?=[A-Z0-9#“"])/).map((x) => x.trim().replace(/\.$/, '')).filter(Boolean);
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5">
+      {parts.map((x, i) => <span key={i} className="rounded-[14px] bg-[#1f1a3a] px-[11px] py-[7px] text-[13px] font-bold leading-snug text-[#d9d4ff]">{x}</span>)}
     </div>
   );
 }
@@ -366,7 +470,8 @@ function Preview({ c, url }: { c: Clip; url?: string }) {
   if (/\.(mp4|mov|m4v|webm)$/i.test(c.file_name)) {
     return url ? (
       <button type="button" className="relative size-full" onClick={() => setPlay(true)} aria-label={`Play ${c.file_name}`}>
-        <video src={url} className="size-full object-cover" muted playsInline preload="metadata" controls={play} autoPlay={play} />
+        {/* `#t=0.5` paints the poster frame on iOS, where a video is a black box until it plays. */}
+        <video src={play ? url : poster(url)} className="size-full object-cover" muted playsInline preload="metadata" controls={play} autoPlay={play} />
         {!play && <span className="absolute inset-0 grid place-items-center"><span className="grid size-10 place-items-center rounded-full bg-black/50"><Play className="size-4 fill-white text-white" /></span></span>}
       </button>
     ) : <Skeleton className="size-full" />;
@@ -377,6 +482,12 @@ function Preview({ c, url }: { c: Clip; url?: string }) {
 
 /* ------------------------------------------------------------------------- sent */
 function Sent({ s, now, detail }: { s: Sample; now: number; detail: NonNullable<ReturnType<typeof useSample>['data']> }) {
+  const { midnight } = useLook();
+  if (midnight) return <SentMidnight s={s} now={now} detail={detail} />;
+  return <SentClassic s={s} now={now} detail={detail} />;
+}
+
+function SentClassic({ s, now, detail }: { s: Sample; now: number; detail: NonNullable<ReturnType<typeof useSample>['data']> }) {
   const act = useSampleActions();
   const toast = useToast();
   const left = (Date.parse(s.send_after!) - now) / 1000;
@@ -408,6 +519,78 @@ function Sent({ s, now, detail }: { s: Sample; now: number; detail: NonNullable<
   );
 }
 
+/**
+ * The phone look's Sent screen (SampleMake board, "sent"): how much time was to spare, the reply as the
+ * prospect will get it, where it goes from here, and straight on to the next sample.
+ */
+function SentMidnight({ s, now, detail }: { s: Sample; now: number; detail: NonNullable<ReturnType<typeof useSample>['data']> }) {
+  const act = useSampleActions();
+  const toast = useToast();
+  const people = usePeople();
+  const left = (Date.parse(s.send_after!) - now) / 1000;
+  const first = firstName(s.name) || 'them';
+  const offer = offerOf(s);
+  // They held send at the start of the 10-minute undo window.
+  const held = Date.parse(s.send_after!) - 10 * 60_000;
+  const spare = s.due_at ? (Date.parse(s.due_at) - held) / 1000 : null;
+  const span = (sec: number) => { const a = Math.abs(sec); const h = Math.floor(a / 3600); const m = Math.floor((a % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; };
+  const kicker = spare == null ? 'Done' : spare >= 0 ? `Done · ${span(spare)} to spare` : `Done · ${span(spare)} late`;
+  const subject = detail.thread.find((m) => !m.ext_id.startsWith('draft:') && m.subject)?.subject.replace(/^(re:\s*)+/i, '').trim();
+  const sender = inboxName(s.inbox);
+  const maker = firstName(people.data?.find((p) => p.id === s.taken_by)?.full_name);
+  const since = (held - Date.parse(s.yes_at ?? s.stage_at)) / 1000;
+  const n = detail.clips.length;
+  const note = s.maker_note.trim();
+  const steps: { t: string; sub: string; st: 'done' | 'now' | 'next' }[] = [
+    { t: 'Made and checked', sub: `${maker ? `by ${maker}, ` : ''}${since >= 3600 ? `${Math.round(since / 3600)} h` : 'minutes'} after the yes`, st: 'done' },
+    { t: `Email from ${s.inbox || 'the same inbox'}`, sub: left > 0 ? `Claude sends it in ${hms(left)}` : 'Sent in the same thread', st: left > 0 ? 'now' : 'done' },
+    { t: `${first} watches`, sub: `You'll see when ${first} opens the link`, st: 'next' },
+    { t: 'Meeting', sub: `If ${first} picks a time, an admin books a closer`, st: 'next' },
+  ];
+  return (
+    <div className="pb-6">
+      <Back />
+      <p className="m-word mt-6 px-1 font-extrabold text-[#b8a6ff]">{kicker}</p>
+      <h1 className="m-display m-word mt-2 px-1 text-[52px] sm:text-[58px]" style={{ animationDelay: '.06s', letterSpacing: '-0.05em', lineHeight: 0.95 }}>{`Sent to ${first}.`}</h1>
+      <p className="m-word text-2 mt-2.5 px-1 text-[15px] leading-relaxed" style={{ animationDelay: '.1s' }}>
+        {left > 0 ? <>Claude replies from <b className="text-white">{s.inbox || 'the same inbox'}</b>, in the same thread, in {hms(left)}.</> : 'Handing it to the engine now…'}
+      </p>
+      {left > 0 && (
+        <button type="button" className="m-press ml-1 mt-3 flex h-11 items-center gap-1.5 rounded-full bg-[var(--fill)] px-4 text-[14px] font-extrabold"
+          onClick={() => act.undo(s.id).then(() => toast({ title: 'Send undone. Fix it, then hold to send again.', tone: 'info' }), (e: Error) => toast({ title: e.message, tone: 'danger' }))}>
+          <Undo2 className="size-4" />Undo
+        </button>
+      )}
+      <div className="m-rise mt-[18px] rounded-[24px] bg-white p-4 text-[14px] leading-normal text-[#0b0b10]" style={{ animationDelay: '.16s' }}>
+        <div className="text-[12px] font-extrabold text-[#6e6e76]">{`${subject ? `Re: ${subject}` : 'In the same thread'}${sender ? ` · from ${sender}` : ''}`}</div>
+        <p className="mt-2">{`Hey ${first},`}</p>
+        {note && <p className="mt-1.5">{`What I kept in mind: ${note[0].toLowerCase()}${note.slice(1)}${/[.!?]$/.test(note) ? '' : '.'}`}</p>}
+        <div className="mt-2.5 grid h-10 place-items-center rounded-xl bg-[#0b0b10] font-extrabold text-white">
+          {offer === 'free_clips' ? `Watch your ${n} clip${n === 1 ? '' : 's'}` : 'See your sample'}
+        </div>
+        <p className="mt-2.5">{`If you like ${offer === 'free_clips' && n !== 1 ? 'them' : 'it'}, pick a time on the page and I'll book it.`}</p>
+        {sender && <p className="mt-1.5">{sender}</p>}
+        <p className="mt-2.5 text-[12px] font-semibold text-[#9a9aa3]">Claude writes the final wording from the brief.</p>
+      </div>
+      <div className="mt-[18px] flex flex-col">
+        {steps.map((x, i) => (
+          <div key={x.t} className="m-rise flex gap-3" style={{ animationDelay: `${0.2 + i * 0.06}s` }}>
+            <div className="flex w-6 flex-none flex-col items-center">
+              <span className={clsx('size-6 rounded-full', x.st === 'done' ? 'bg-mint' : x.st === 'now' ? 'bg-iris' : 'border-[2.5px] border-[#3a3a42]')} />
+              {i < steps.length - 1 && <span className="min-h-4 w-[3px] flex-1 bg-[#26262b]" />}
+            </div>
+            <div className="min-w-0 pb-3">
+              <div className={clsx('font-extrabold', x.st === 'next' && 'text-[#9a9aa3]')}>{x.t}</div>
+              <div className="text-[13px] text-[#9a9aa3]">{x.sub}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <Link to="/samples" className="m-press mt-2 grid h-14 place-items-center rounded-full bg-white text-[16px] font-extrabold text-[#0b0b10]">Next sample</Link>
+    </div>
+  );
+}
+
 /* ----------------------------------------------------------------- after sending */
 function After({ detail }: { detail: NonNullable<ReturnType<typeof useSample>['data']> }) {
   const { sample: s, chat, thread } = detail;
@@ -435,7 +618,7 @@ function After({ detail }: { detail: NonNullable<ReturnType<typeof useSample>['d
           <div key={x.t} className="flex gap-3">
             <div className="flex w-6 flex-none flex-col items-center">
               <span className={clsx('size-6 rounded-full', x.on ? 'bg-mint' : 'border-2 border-[var(--fill-2)]')} />
-              {i < steps.length - 1 && <span className="min-h-4 w-[3px] flex-1 bg-[var(--fill)]" />}
+              {i < steps.length - 1 && <span className="min-h-4 w-[3px] flex-1 bg-[var(--fill)] in-[.midnight]:bg-[#26262b]" />}
             </div>
             <div className="pb-3"><div className={clsx('font-extrabold', !x.on && 'text-3')}>{x.t}</div>{x.at && x.on && <div className="text-3 text-[12px]">{dateTime(x.at)}</div>}</div>
           </div>
