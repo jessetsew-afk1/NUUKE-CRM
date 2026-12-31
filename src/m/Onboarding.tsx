@@ -3,20 +3,24 @@
  * team member through what their admin set up for them, turns on notifications and points them at
  * their agent. Roles are assigned, so the first step confirms the role rather than asking for it.
  * Once per person per device, and never on top of the shift gate: it waits until that's done.
- * Clients have their own welcome (src/m/client/Welcome.tsx).
+ * Clients have their own welcome (src/m/client/Welcome.tsx). In the classic look on a computer the roles,
+ * tabs and agent are already in the sidebar, so it is just the notifications step, as a glass card.
  */
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import clsx from 'clsx';
-import { BellOff, BellRing, ChevronLeft } from 'lucide-react';
+import { Bell, BellOff, BellRing, ChevronLeft } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import { pushPermission, turnOnPush } from '@/app/push';
 import { Agent } from '@/agent/Agent';
 import { firstName } from '@/lib/format';
 import type { Role } from '@/lib/types';
 import { Logo } from '@/shell/Logo';
-import { BackButton, Layer } from './sheet';
+import { Button } from '@/ui/kit';
+import { useToast } from '@/ui/toast';
+import { useLook } from './look';
+import { BackButton, Layer, useScrollLock } from './sheet';
 import { tabsFor } from './TabBar';
 
 /* ---------------------------------------------------- the shift gate's signal */
@@ -56,9 +60,10 @@ const ROLE: Record<Exclude<Role, 'client'>, { label: string; title: string; sub:
 const PROGRESS = [18, 48, 76, 100];
 type Perm = 'granted' | 'denied' | 'prompt' | 'unsupported' | null;
 
-/** Mounted by the Shell in Midnight for the team. Renders nothing once it has been seen on this device. */
+/** Mounted by the Shell for the team, in both looks. Renders nothing once it has been seen on this device. */
 export function FirstRun() {
   const { profile } = useAuth();
+  const { midnight } = useLook();
   const gate = useShiftGateUp();
   const [done, setDone] = useState(() => !profile || profile.role === 'client' || seen(profile.id));
   // Comes in a moment after the app (or the gate) has settled, not in the same instant.
@@ -69,7 +74,75 @@ export function FirstRun() {
     return () => window.clearTimeout(t);
   }, [done, gate]);
   if (done || gate || !ready || !profile || profile.role === 'client') return null;
-  return <Onboarding onDone={() => { markSeen(profile.id); setDone(true); }} />;
+  const finish = () => { markSeen(profile.id); setDone(true); };
+  return midnight ? <Onboarding onDone={finish} /> : <PushCard onDone={finish} />;
+}
+
+/**
+ * The classic look's first run: one glass card over the page, like the clock-in card, that asks for
+ * notifications. When the browser has already answered yes, or can't show them, there's nothing to ask,
+ * so it stays away (and the phone look's full onboarding is still there on this device).
+ */
+function PushCard({ onDone }: { onDone: () => void }) {
+  const { profile, agent } = useAuth();
+  const toast = useToast();
+  const r = ROLE[profile!.role as Exclude<Role, 'client'>] ?? ROLE.production;
+  const [perm, setPerm] = useState<Perm>(null);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => { void pushPermission().then(setPerm).catch(() => setPerm('unsupported')); }, []);
+  const show = perm === 'prompt' || perm === 'denied';
+  useScrollLock(show);
+  useEffect(() => {
+    if (!show) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onDone(); };
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, [show, onDone]);
+  if (!show) return null;
+
+  const turnOn = async () => {
+    setAsking(true);
+    try {
+      if (await turnOnPush()) toast({ title: 'Notifications on', body: 'You\u2019ll hear about new work even with NUUKE closed.', tone: 'success' });
+    } catch (e) { toast({ title: 'Couldn\u2019t turn them on', body: (e as Error).message, tone: 'danger' }); }
+    setAsking(false);
+    onDone();
+  };
+  const name = firstName(profile?.full_name);
+  return (
+    <div className="fixed inset-0 z-[70] grid place-items-center p-4">
+      <motion.div className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-xl" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={onDone} />
+      <motion.div role="dialog" aria-modal="true" aria-labelledby="first-run-title"
+        initial={{ opacity: 0, y: 30, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+        className="glass-strong relative w-full max-w-[440px] rounded-[34px] p-8 text-center">
+        <div className="mx-auto w-fit"><Agent config={agent} size={120} mood="wave" /></div>
+        <h2 id="first-run-title" className="mt-4 text-[26px] font-extrabold leading-tight">
+          {perm === 'denied' ? 'Notifications are blocked' : `Turn on notifications${name ? `, ${name}` : ''}?`}
+        </h2>
+        <p className="text-2 mx-auto mt-1.5 max-w-[340px] text-[15px]">
+          {perm === 'denied' ? 'This browser blocks them for NUUKE. Allow them in the site settings (the icon left of the address bar), then reload.' : r.why}
+        </p>
+        <div className="fill mt-5 flex items-center gap-3 rounded-[20px] px-3.5 py-3 text-left">
+          {/* The mark follows the theme (dark on light glass), so its tile does too. */}
+          <span className="fill-2 grid size-[38px] shrink-0 place-items-center rounded-[10px]"><Logo markOnly className="!size-6" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="flex justify-between text-[13px] font-extrabold"><span>NUUKE</span><span className="text-3 font-semibold">now</span></span>
+            <span className="text-2 block truncate text-[14px]">{r.ping}</span>
+          </span>
+        </div>
+        {perm === 'denied' ? (
+          <Button variant="primary" size="lg" block className="mt-6" onClick={onDone}>Got it</Button>
+        ) : (
+          <>
+            <Button variant="primary" size="lg" block className="mt-6" icon={<Bell className="size-[18px]" />} loading={asking} onClick={() => void turnOn()}>
+              Turn on notifications
+            </Button>
+            <button type="button" onClick={onDone} className="text-3 mt-4 text-[13px] font-semibold hover:text-[color:var(--text)]">Not now</button>
+          </>
+        )}
+      </motion.div>
+    </div>
+  );
 }
 
 function Onboarding({ onDone }: { onDone: () => void }) {

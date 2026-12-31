@@ -60,17 +60,15 @@ export default function ProjectPage() {
   const [planning, setPlanning] = useState(false);
   const { midnight } = useLook();
   const isNew = params.get('new') === '1';
-  // A project just won (?new=1): the phone look first opens the "New project" setup (departments, services),
-  // then the plan sheet as before; the classic look goes straight to the plan sheet.
+  // A project just won (?new=1): the team first gets the "New project" setup (departments, services), in either
+  // look, then the plan sheet as before.
   const [setup, setSetup] = useState(false);
   const started = useRef(false);
   useEffect(() => {
-    if (!isNew || started.current) return;
-    if (!midnight) { started.current = true; setPlanning(true); return; }
-    if (!profile) return;
+    if (!isNew || started.current || !profile) return;
     started.current = true;
     if (profile.role === 'client') setPlanning(true); else setSetup(true);
-  }, [isNew, midnight, profile]);
+  }, [isNew, profile]);
 
   const isClient = profile?.role === 'client';
   const isAdmin = profile?.role === 'admin';
@@ -101,7 +99,7 @@ export default function ProjectPage() {
   const sheets = (
     <>
       {canManage && <ProjectSheet project={editing ? project : null} onClose={() => setEditing(false)} />}
-      {midnight && !isClient && isNew && (
+      {!isClient && isNew && (
         <ProjectSetup project={project} open={setup} onDone={() => { setSetup(false); setPlanning(true); }} onSkip={() => { setSetup(false); setPlanning(true); }} />
       )}
       {!isClient && <PlanSheet project={project} open={planning} isNew={isNew}
