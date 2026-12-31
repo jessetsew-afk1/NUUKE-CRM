@@ -616,6 +616,7 @@ function TextCard({ r, now, sender, owner, onReplying, startOpen }: {
 }
 
 interface SheetStats {
+  running:boolean; reason:string; activity:{rep:string;ending:string;body:string;stage:string;created:string}[];
   total:number; nuuke:number; sent:number; blocked:number; zone:number; review:number;
   reps:{rep:string;qty:number}[] | null;
   preview:{rep:string;brand:string;topic:string;body:string}[] | null;
@@ -631,7 +632,7 @@ function SheetInbox({viewer}:{viewer:string}) {
   return <Panel className="mb-4">
     <div className="flex flex-wrap items-center gap-3">
       <h2 className="text-lg font-bold">US outreach</h2>
-      <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-semibold">Sending paused</span>
+      <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-semibold">{s?.running ? 'Pilot active' : (s?.reason || 'Checking status')}</span>
       <button type="button" className="ml-auto text-sm underline" onClick={()=>void refetch()}>Refresh</button>
     </div>
     {isError ? <p role="alert">Could not refresh the campaign. Try again.</p> : !s ? <p>Loading campaign…</p> : <>
@@ -645,6 +646,13 @@ function SheetInbox({viewer}:{viewer:string}) {
         <div className="grid gap-2 sm:grid-cols-2">{s.preview?.map(m=><div key={m.brand+m.topic} className="rounded-xl border p-3 text-sm">
           <strong>{m.brand} · {m.topic}</strong><p className="mt-1">{m.body}</p></div>)}</div>
       </details>
+      {s.activity?.length > 0 && <div className="mb-4">
+        <h3 className="font-semibold">Outbound activity</h3>
+        <p className="text-2 text-xs">Accepted means Zoom received the send request. Handset delivery is unconfirmed.</p>
+        {s.activity.map(m=><div key={m.created+m.ending} className="my-2 rounded-xl border p-3 text-sm">
+          <strong>{m.rep} · ending {m.ending} · {m.stage}</strong> · {new Date(m.created).toLocaleString()}
+          <p className="mt-1">{m.body}</p></div>)}
+      </div>}
       <h3 className="font-semibold">Inbox · latest incoming texts from sheet contacts</h3>
       {s.inbox.length===0 && <p className="text-2 text-sm">No incoming texts for these assignments since import.</p>}
       {s.inbox.map(m=><div key={m.at+m.ending} className="my-2 rounded-xl border p-3 text-sm">
