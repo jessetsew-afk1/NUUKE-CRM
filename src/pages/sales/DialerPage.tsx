@@ -625,7 +625,7 @@ function DialSession({
                     </motion.div>
                   )}
                 </AnimatePresence>
-                <LeadCard lead={current} outcomes={map} maxAttempts={maxAttempts}
+                <LeadCard lead={current} outcomes={map} maxAttempts={maxAttempts} localTime
                   onEdited={(l) => setDeck((d) => d?.map((x) => (x.id === l.id ? l : x)) ?? d)}
                   onCall={() => setCallTick((n) => n + 1)}
                   script={<CallScriptPanel lead={current} sheetName={sheet?.name ?? null} openSignal={callTick}

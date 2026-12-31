@@ -24,6 +24,7 @@ import { attemptLabel, parseQuery } from '@/sales/LeadCard';
 import { OutcomeForm, type OutcomePayload } from '@/sales/OutcomeForm';
 import { draftForLead } from '@/sales/MeetingFields';
 import { useLater } from '@/sales/later';
+import { useMinute } from '@/sales/LocalTime';
 import { BigTitle } from '@/m/ui';
 import { Layer, PaperSheet, RoundButton } from '@/m/sheet';
 import { PaperButton, PaperChips, PaperField, PaperLabel } from '@/m/paper';
@@ -311,6 +312,7 @@ function TopCard({ lead, fly, outcomes, maxAttempts, onSwipe, onOpen }: {
   const label = attemptLabel(lead, maxAttempts);
   const phone = contactsOf(lead).phones[0];
   const zone = guessZone(phone ?? lead.phone, lead.country);
+  const now = useMinute(); // their time turns with the minute, as on the dial card
   const due = !!lead.next_action_at && Date.parse(lead.next_action_at) <= Date.now();
   const status = lead.status !== 'new' ? outcomes.get(lead.status) : undefined;
   const qa = parseQuery(lead.query);
@@ -337,7 +339,7 @@ function TopCard({ lead, fly, outcomes, maxAttempts, onSwipe, onOpen }: {
         <div className="min-w-0"><div className="text-[12px] font-bold text-[#6e6e76]">Phone</div><div className="mt-0.5 truncate font-bold tabular-nums">{phone ?? 'No number'}</div></div>
         <div className="min-w-0">
           <div className="text-[12px] font-bold text-[#6e6e76]">{zone ? 'Their time' : 'Enquired'}</div>
-          <div className="mt-0.5 truncate font-bold">{zone ? fmtIn(new Date(), zone.id, 'time') : dayShort(lead.lead_date)}</div>
+          <div className="mt-0.5 truncate font-bold">{zone ? fmtIn(new Date(now), zone.id, 'time') : dayShort(lead.lead_date)}</div>
         </div>
       </div>
       {note && <p className="mt-[18px] line-clamp-3 shrink-0 rounded-[18px] bg-[#f6f6f8] p-3.5 text-[14px] leading-[1.45] text-[#2a2a30] [overflow-wrap:anywhere] max-[380px]:mt-3.5 max-[380px]:line-clamp-2 [@media(max-height:720px)]:hidden">{note}</p>}

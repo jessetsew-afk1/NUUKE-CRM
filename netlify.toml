@@ -38,8 +38,8 @@
   to = "/pay.html"
   status = 200
 
-# Single-page app: every route is served by index.html.
-# App Store pages (plain HTML, readable without signing in).
+# App Store and legal pages (plain HTML, readable without signing in). The files themselves
+# (/privacy.html, /terms.html, /support.html) are served as they are, before the catch-all below.
 [[redirects]]
   from = "/privacy"
   to = "/privacy.html"
@@ -50,6 +50,12 @@
   to = "/support.html"
   status = 200
 
+[[redirects]]
+  from = "/terms"
+  to = "/terms.html"
+  status = 200
+
+# Single-page app: every other route is served by index.html.
 [[redirects]]
   from = "/*"
   to = "/index.html"
