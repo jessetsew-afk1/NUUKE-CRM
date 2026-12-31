@@ -25,6 +25,8 @@ import { OutcomeForm, type OutcomePayload } from '@/sales/OutcomeForm';
 import { Instructions, SheetGuide } from '@/sales/ColdCard';
 import { celebrate } from '@/lib/celebrate';
 import { addDaysISO, clock, count, firstName, greeting, localISO } from '@/lib/format';
+import { useLook } from '@/m/look';
+import { MidnightDialerHome } from '@/m/sales/Home';
 
 const FILTER_KEY = 'nuuke-dialer-filters';
 
@@ -37,6 +39,7 @@ function loadFilters(): QueueFilters {
 }
 
 export default function DialerPage() {
+  const { midnight } = useLook();
   const [filters, setFilters] = useState<QueueFilters>(loadFilters);
   const [session, setSession] = useState<null | { startedAt: number; done: number; skipped: number }>(null);
 
@@ -49,6 +52,11 @@ export default function DialerPage() {
       {session ? (
         <motion.div key="dial" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}>
           <DialSession filters={filters} session={session} setSession={setSession} onEnd={() => setSession(null)} />
+        </motion.div>
+      ) : midnight ? (
+        // The phone look's home (the "Home (Today)" board); it starts the same session below.
+        <motion.div key="setup-m" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}>
+          <MidnightDialerHome filters={filters} setFilters={setFilters} onStart={() => setSession({ startedAt: Date.now(), done: 0, skipped: 0 })} />
         </motion.div>
       ) : (
         <motion.div key="setup" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}>

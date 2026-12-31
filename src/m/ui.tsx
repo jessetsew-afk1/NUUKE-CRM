@@ -92,7 +92,7 @@ export function Chips<V extends string>({ value, onChange, options, label }: { v
  * `holding` is the label shown while it fills ("Keep holding…").
  */
 export function HoldButton({ onDone, children, ms = 900, tone = 'ink', disabled, busy, className, hint, fill, fillInk, holding, buttonClassName }:
-  { onDone: () => void; children: ReactNode; ms?: number; tone?: 'ink' | 'white' | 'iris' | 'red'; disabled?: boolean; busy?: boolean; className?: string; hint?: ReactNode;
+  { onDone: () => void; children: ReactNode; ms?: number; tone?: 'ink' | 'white' | 'iris' | 'red' | 'dark'; disabled?: boolean; busy?: boolean; className?: string; hint?: ReactNode;
     fill?: string; fillInk?: string; holding?: ReactNode; buttonClassName?: string }) {
   const [p, setP] = useState(0);
   const raf = useRef(0);
@@ -117,9 +117,11 @@ export function HoldButton({ onDone, children, ms = 900, tone = 'ink', disabled,
     white: 'bg-white text-[#0b0b10]',
     iris: 'bg-iris text-white',
     red: 'bg-bad text-white',
+    // The raised dark capsule on black (the sales Today board's "hold" row), filling iris.
+    dark: 'bg-[#1c1c21] text-white',
   }[tone];
   // On the white button the fill is solid iris, and the label is white wherever the fill has reached it.
-  const fillColor = fill ?? (tone === 'iris' || tone === 'red' ? 'rgba(255,255,255,.28)' : tone === 'white' ? '#7c5cff' : 'color-mix(in srgb, var(--color-iris) 55%, transparent)');
+  const fillColor = fill ?? (tone === 'iris' || tone === 'red' ? 'rgba(255,255,255,.28)' : tone === 'white' || tone === 'dark' ? '#7c5cff' : 'color-mix(in srgb, var(--color-iris) 55%, transparent)');
   // The label over the fill: white over iris, or the ink the caller gives for its own fill (dark on mint).
   const overInk = fillInk ?? 'white';
   const label = busy ? 'Working…' : p > 0 && holding ? holding : children;

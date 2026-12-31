@@ -43,7 +43,7 @@ const presetsCallback = () => {
 };
 
 export function OutcomeForm({
-  lead, outcomes, busy, onSubmit, onSkip, submitLabel = 'Done, next card', autoFocusKeys = true,
+  lead, outcomes, busy, onSubmit, onSkip, submitLabel = 'Done, next card', autoFocusKeys = true, initialOutcome,
 }: {
   lead: Lead;
   outcomes: LeadOutcome[];
@@ -52,8 +52,10 @@ export function OutcomeForm({
   onSkip?: () => void;
   submitLabel?: string;
   autoFocusKeys?: boolean;
+  /** Starts with this outcome picked (the phone's swipe deck, after a big-type choice that needs a time or an amount). */
+  initialOutcome?: string | null;
 }) {
-  const [outcome, setOutcome] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<string | null>(initialOutcome ?? null);
   const [comment, setComment] = useState('');
   const [followup, setFollowup] = useState('');
   const [customFollowup, setCustomFollowup] = useState(false);
@@ -69,10 +71,10 @@ export function OutcomeForm({
   // A fresh card means a fresh form.
   useEffect(() => {
     const d = draftForLead(lead);
-    setOutcome(null); setComment(''); setFollowup(''); setCustomFollowup(false); setMeeting(d); setZoneWhy(d.why); setAmount(''); setError(null);
+    setOutcome(initialOutcome ?? null); setComment(''); setFollowup(''); setCustomFollowup(false); setMeeting(d); setZoneWhy(d.why); setAmount(''); setError(null);
     // Leave the notes box so the number shortcuts work straight away on the new card.
     if (autoFocusKeys && document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  }, [lead.id, autoFocusKeys]);
+  }, [lead.id, autoFocusKeys, initialOutcome]);
 
   const o = outcomes.find((x) => x.key === outcome) ?? null;
   const options: PickerOption[] = useMemo(

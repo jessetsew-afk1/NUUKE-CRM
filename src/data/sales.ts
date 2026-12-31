@@ -134,7 +134,8 @@ export function useSalesRefresh() {
 /* ---------------------------------------------------------------------- leads */
 export interface LeadListFilters {
   q: string;
-  stage: 'all' | 'queue' | 'due' | 'pipeline' | 'closed';
+  /** 'open' is everything still being called (queue and pipeline), soonest due first: the phone look's swipe deck. */
+  stage: 'all' | 'open' | 'queue' | 'due' | 'pipeline' | 'closed';
   service: string | null;
   platform: string | null;
 }
@@ -155,13 +156,16 @@ export function useLeadList(f: LeadListFilters) {
       }
       if (f.service) q = q.eq('service', f.service);
       if (f.platform) q = q.eq('platform', f.platform);
+      if (f.stage === 'open') q = q.in('stage', ['queue', 'pipeline']);
       if (f.stage === 'queue') q = q.eq('stage', 'queue');
       if (f.stage === 'pipeline') q = q.eq('stage', 'pipeline');
       if (f.stage === 'closed') q = q.eq('stage', 'closed');
       if (f.stage === 'due') q = q.in('stage', ['queue', 'pipeline']).not('next_action_at', 'is', null).lte('next_action_at', new Date().toISOString());
       q = f.stage === 'due'
         ? q.order('next_action_at', { ascending: true })
-        : q.order('last_attempt_at', { ascending: false, nullsFirst: false }).order('lead_date', { ascending: false });
+        : f.stage === 'open'
+          ? q.order('next_action_at', { ascending: true, nullsFirst: false }).order('lead_date', { ascending: false })
+          : q.order('last_attempt_at', { ascending: false, nullsFirst: false }).order('lead_date', { ascending: false });
       const res = await q.range(pageParam * PAGE, pageParam * PAGE + PAGE - 1);
       return { rows: must(res) as Lead[], page: pageParam, total: res.count ?? 0 };
     },
