@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
 import {
-  AlertTriangle, Bell, ChevronRight, Coffee, LogOut, UserX, MoreHorizontal, Moon, Play, Shirt, Smartphone, Snowflake, Sun, Wallet,
+  AlertTriangle, Bell, ChevronRight, Coffee, LogOut, UserX, MoreHorizontal, Moon, Play, Search, Shirt, Smartphone, Snowflake, Sun, Wallet,
 } from 'lucide-react';
 import { STAFF_ROLES, useAuth } from '@/app/auth';
 import { useAttendance, useLiveClock } from '@/app/attendance';
@@ -37,9 +37,11 @@ import { isDue, useMyInvoices } from '@/data/invoices';
 import { MidnightBreak, MidnightGate, MidnightOn, MidnightShiftPill, type Peek } from '@/m/prod/Shift';
 import { groupOf } from '@/m/prod/day';
 import { localISO } from '@/lib/format';
-// The phone look's first-run onboarding and Search (src/m/Onboarding.tsx, src/m/Search.tsx).
+// First-run onboarding and Search: the phone look's (src/m/Onboarding.tsx, src/m/Search.tsx) and the classic
+// look's faces of them (the notifications card in Onboarding.tsx, the glass palette in ./SearchPanel.tsx).
 import { FirstRun, useReportShiftGate } from '@/m/Onboarding';
 import { SearchButton } from '@/m/Search';
+import { SearchField, SearchPanel, useCanSearch, useSearchShortcut } from './SearchPanel';
 
 const ROLE_LABEL = { admin: 'Admin', sales: 'Sales', production: 'Production', client: 'Client', setter: 'Appointment setter' } as const;
 
@@ -106,7 +108,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Clients move around with their project's own Home / Chat / Files tabs, so no second bar (classic look). */}
       {midnight ? <MidnightTabBar tabs={tabs} groups={groups} more={role !== 'client'} /> : role !== 'client' && <TabBar groups={groups} />}
       <ShiftGate />
-      {midnight && role !== 'client' && <FirstRun />}
+      {role !== 'client' && <FirstRun />}
     </div>
   );
 }
@@ -307,6 +309,10 @@ function TopBar({ midnight }: { midnight: boolean }) {
   const [panel, setPanel] = useState(false);
   const [menu, setMenu] = useState(false);
   const ref = useClickOutside<HTMLDivElement>(() => setMenu(false), menu);
+  // The classic look's Search: the field on the left (an icon next to the bell on narrow screens) and ⌘K / Ctrl+K.
+  const [search, setSearch] = useState(false);
+  const classicSearch = useCanSearch() && !midnight;
+  useSearchShortcut(() => setSearch((o) => !o), classicSearch);
   // Like an iOS navigation bar: clear at the top of the page, frosted once content scrolls under it
   // (and under the clock in the iPhone app), so nothing ever shows through the logo and buttons.
   const scrolled = useScrolled();
@@ -316,11 +322,15 @@ function TopBar({ midnight }: { midnight: boolean }) {
       scrolled && 'bg-[color-mix(in_srgb,var(--canvas)_80%,transparent)] shadow-[0_1px_0_var(--hairline)] backdrop-blur-xl lg:bg-transparent lg:shadow-none lg:backdrop-blur-none')}>
       <div className="mx-auto flex max-w-[1440px] items-center gap-2">
         <div className={midnight ? '' : 'lg:hidden'}><Logo /></div>
+        {classicSearch && <SearchField onOpen={() => setSearch(true)} />}
         <div className="flex-1" />
         {profile?.role === 'sales' && <DialProgressPill />}
         <ShiftPill />
         {midnight && <SearchButton />}
         <div className="glass flex items-center gap-1 rounded-[18px] p-1">
+          {classicSearch && (
+            <IconButton label="Search" className="md:hidden" onClick={() => setSearch(true)}><Search className="size-[19px]" /></IconButton>
+          )}
           <IconButton label="Notifications" badge={unread} onClick={() => setPanel(true)}>
             <Bell className="size-[19px]" />
           </IconButton>
@@ -333,6 +343,7 @@ function TopBar({ midnight }: { midnight: boolean }) {
         </div>
       </div>
       <NotificationsPanel open={panel} onClose={() => setPanel(false)} />
+      {classicSearch && <SearchPanel open={search} onClose={() => setSearch(false)} />}
     </header>
   );
 }

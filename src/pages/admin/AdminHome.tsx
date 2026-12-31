@@ -15,7 +15,10 @@ import { normaliseAgent } from '@/agent/catalog';
 import { AgentAvatar } from '@/shell/AgentAvatar';
 import { Button, PageHeader, Panel, PanelHeader, Skeleton, Stat } from '@/ui/kit';
 import { ago, count, firstName, greeting, localISO, payPeriod, pkr, time, usd, usdShort } from '@/lib/format';
+import { useAdminToday } from '@/m/AdminToday';
+import { useLook } from '@/m/look';
 import { describeAudit } from './AdminAudit';
+import { AdminJobs, AdminOutreach } from './AdminOutreach';
 
 const STATE: Record<string, { label: string; color: string }> = {
   online: { label: 'Online', color: '#30C46C' },
@@ -32,6 +35,10 @@ const leadsHead = () => supabase.from('leads').select('*', { count: 'exact', hea
 export default function AdminHome() {
   const { profile, agent } = useAuth();
   const navigate = useNavigate();
+  // The phone look's Today (jobs, outreach numbers, funnel, inboxes) on the classic overview. Midnight has
+  // its own Today, so its "Full company overview" stays as it was.
+  const { midnight } = useLook();
+  const outreach = useAdminToday(!midnight);
   const today = localISO();
   const period = payPeriod(today);
   const board = useAttendanceBoard();
@@ -79,6 +86,8 @@ export default function AdminHome() {
         right={<div className="hidden sm:block"><Agent config={agent} size={72} mood="wave" /></div>}
       />
 
+      {!midnight && outreach.n && <AdminJobs toBook={outreach.n.toBook} questions={outreach.n.questions} />}
+
       {/* who's here */}
       <Panel strong className="mb-5">
         <PanelHeader title="Right now" sub="Live attendance across the team" right={<Button size="sm" variant="glass" iconRight={<ArrowUpRight className="size-3.5" />} onClick={() => navigate('/admin/attendance')}>Attendance</Button>} />
@@ -123,6 +132,8 @@ export default function AdminHome() {
         <Stat label="Open pipeline" value={usdShort(pipelineOpen)} sub="across all reps" icon={<ArrowUpRight className="size-4" />} accent="#5AB8FF" />
         <Stat label="Payroll estimate" value={pkr(payrollTotal)} sub="this period so far" icon={<Wallet className="size-4" />} accent="#F08A4B" className="col-span-2 lg:col-span-1" />
       </div>
+
+      {!midnight && <AdminOutreach {...outreach} />}
 
       <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]">
         <Panel>
