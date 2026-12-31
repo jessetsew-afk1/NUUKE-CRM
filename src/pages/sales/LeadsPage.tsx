@@ -17,12 +17,14 @@ import { OutreachPanel } from '@/sales/OutreachPanel';
 import { OutcomeForm, type OutcomePayload } from '@/sales/OutcomeForm';
 import { ago, count, dayShort, friendly } from '@/lib/format';
 import { celebrate } from '@/lib/celebrate';
+import { useOpenLeadFromLink } from '@/data/search';
 
 export default function LeadsPage() {
   const { agent } = useAuth();
   const [f, setF] = useState<LeadListFilters>({ q: '', stage: 'all', service: null, platform: null });
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Lead | null>(null);
+  useOpenLeadFromLink(setOpen); // ?lead=<id>, from Search
   const list = useLeadList(f);
   const options = useFilterOptions();
   const outcomes = useOutcomes();
