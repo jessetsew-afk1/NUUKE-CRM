@@ -12,7 +12,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import clsx from 'clsx';
 import { Bell, BellOff, BellRing, ChevronLeft } from 'lucide-react';
 import { useAuth } from '@/app/auth';
-import { pushPermission, turnOnPush } from '@/app/push';
+import { pushPermission, snoozePushReminder, turnOnPush } from '@/app/push';
 import { Agent } from '@/agent/Agent';
 import { firstName } from '@/lib/format';
 import type { Role } from '@/lib/types';
@@ -36,7 +36,23 @@ export function useReportShiftGate(up: boolean) {
   }, [up]);
 }
 const onGate = (f: () => void) => { gateListeners.add(f); return () => { gateListeners.delete(f); }; };
-const useShiftGateUp = () => useSyncExternalStore(onGate, () => gateUp);
+export const useShiftGateUp = () => useSyncExternalStore(onGate, () => gateUp);
+
+/* ------------------------------------------------- the first run's own signal */
+// The first run (and the client's Welcome) report while they're up or about to come up, so the push reminder
+// (src/app/PushReminder.tsx) never lands on top of them. Counted: the first run and its card both report.
+let firstRunUps = 0;
+const firstRunListeners = new Set<() => void>();
+export function useReportFirstRun(up: boolean) {
+  useLayoutEffect(() => {
+    if (!up) return;
+    firstRunUps += 1;
+    firstRunListeners.forEach((f) => f());
+    return () => { firstRunUps -= 1; firstRunListeners.forEach((f) => f()); };
+  }, [up]);
+}
+const onFirstRun = (f: () => void) => { firstRunListeners.add(f); return () => { firstRunListeners.delete(f); }; };
+export const useFirstRunUp = () => useSyncExternalStore(onFirstRun, () => firstRunUps > 0);
 
 /* ------------------------------------------------------------- once per device */
 const KEY = (id: string) => `nuuke-onboarded:${id}`;
@@ -73,8 +89,11 @@ export function FirstRun() {
     const t = window.setTimeout(() => setReady(true), 600);
     return () => window.clearTimeout(t);
   }, [done, gate]);
+  // Up while it waits to come in, and while the phone look's onboarding shows (the classic card reports for itself).
+  useReportFirstRun(!done && !!profile && profile.role !== 'client' && (gate || !ready || midnight));
   if (done || gate || !ready || !profile || profile.role === 'client') return null;
-  const finish = () => { markSeen(profile.id); setDone(true); };
+  // It just asked: the push reminder (src/app/PushReminder.tsx) gives it 12 hours before asking again.
+  const finish = () => { markSeen(profile.id); snoozePushReminder(profile.id); setDone(true); };
   return midnight ? <Onboarding onDone={finish} /> : <PushCard onDone={finish} />;
 }
 
@@ -91,6 +110,7 @@ function PushCard({ onDone }: { onDone: () => void }) {
   const [asking, setAsking] = useState(false);
   useEffect(() => { void pushPermission().then(setPerm).catch(() => setPerm('unsupported')); }, []);
   const show = perm === 'prompt' || perm === 'denied';
+  useReportFirstRun(perm === null || show);
   useScrollLock(show);
   useEffect(() => {
     if (!show) return;

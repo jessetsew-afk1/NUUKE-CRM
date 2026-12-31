@@ -13,6 +13,7 @@ import { Button, Floating, IconButton } from '@/ui/kit';
 import { ago } from '@/lib/format';
 import { useLook } from '@/m/look';
 import { BackButton, Layer } from '@/m/sheet';
+import { PushReminderCard } from '@/app/PushReminder';
 
 const TONE_DOT: Record<string, string> = { info: '#0A84FF', success: '#30C46C', warning: '#FF9F0A', danger: '#FF453A', celebrate: '#7C5CFF' };
 
@@ -54,6 +55,8 @@ export function NotificationsPanel({ open, onClose }: { open: boolean; onClose: 
           </div>
           <h1 className="m-display m-word mx-1 mt-5 text-[40px]">Notifications</h1>
           <p className="m-word mx-1 mb-4 mt-1.5 text-[14px] font-semibold text-[#9a9aa3]" style={{ animationDelay: '.04s' }}>{unread ? `${unread} unread` : 'All caught up'}</p>
+          {/* Off on this device: the same "Turn on" / "Open Settings" row as the home screens. */}
+          <PushReminderCard panel className="mb-3" />
           <div className="grid gap-2">
             {items.map((n, idx) => (
               <button key={n.id} type="button" onClick={() => tap(n)}
@@ -105,6 +108,7 @@ export function NotificationsPanel({ open, onClose }: { open: boolean; onClose: 
               </div>
             </div>
             <div className="scroll-y flex-1 px-3 pb-3">
+              <PushReminderCard panel className="mb-2" />
               {items.length === 0 && <p className="text-3 px-3 py-10 text-center text-sm">{empty}</p>}
               {items.map((n, idx) => (
                 <motion.button

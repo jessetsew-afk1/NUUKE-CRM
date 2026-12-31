@@ -7,6 +7,7 @@ import {
   AlertTriangle, ArrowUpRight, Coffee, FileSpreadsheet, Headphones, PhoneIncoming, Trophy, UserX, Users, Wallet,
 } from 'lucide-react';
 import { useAuth } from '@/app/auth';
+import { PushReminderCard } from '@/app/PushReminder';
 import { useNotifications } from '@/app/notifications';
 import { useAttendanceBoard, useAudit, usePayrollOverview, useTeamOverview } from '@/data/admin';
 import { supabase } from '@/lib/supabase';
@@ -85,6 +86,8 @@ export default function AdminHome() {
         sub={new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Karachi' })}
         right={<div className="hidden sm:block"><Agent config={agent} size={72} mood="wave" /></div>}
       />
+
+      <PushReminderCard className="mb-5" />
 
       {!midnight && outreach.n && <AdminJobs toBook={outreach.n.toBook} questions={outreach.n.questions} />}
 
