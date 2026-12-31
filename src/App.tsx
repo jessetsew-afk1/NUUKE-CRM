@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/auth';
 import { NotificationsProvider } from '@/app/notifications';
 import { supabaseConfigured } from '@/lib/supabase';
@@ -77,6 +77,12 @@ function AdminIndex() {
 }
 
 /** Old Clips and Outreach-department links (notifications, bookmarks) land in Outreach now. */
+/** nuuke://invoices/paid/NK-1042 → /invoices?paid=NK-1042 (and open/… → ?invoice=…). */
+function InvoiceLink({ to }: { to: 'paid' | 'invoice' }) {
+  const { number = '' } = useParams();
+  return <Navigate to={`/invoices?${to}=${encodeURIComponent(number)}`} replace />;
+}
+
 function ClipsRedirect() {
   const [q] = useSearchParams();
   const card = q.get('card');
@@ -147,6 +153,9 @@ export default function App() {
             <Route path="/projects/:id/:tab?" element={<ProjectPage />} />
             <Route path="/portal/:tab?" element={<Only roles={['client']}><PortalPage /></Only>} />
             <Route path="/invoices" element={<Only roles={['client']}><ClientInvoices /></Only>} />
+            {/* The iPhone app's nuuke:// links can't carry a ?query, so the pay page's way back uses these paths. */}
+            <Route path="/invoices/paid/:number" element={<InvoiceLink to="paid" />} />
+            <Route path="/invoices/open/:number" element={<InvoiceLink to="invoice" />} />
 
             <Route path="/admin" element={<Only roles={A}><AdminIndex /></Only>} />
             <Route path="/admin/overview" element={<Only roles={A}><AdminHome /></Only>} />

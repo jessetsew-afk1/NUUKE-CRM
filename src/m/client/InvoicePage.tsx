@@ -3,6 +3,7 @@
  * sticky button. Paying happens on the secure pay page (/pay/<code>), opened in this same window with ?from=app, so
  * it can send them back to /invoices?paid=<number> once PayPal is done. Then this app looks again and plays "Paid.".
  */
+import { isNativeApp } from '@/app/push';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
@@ -21,10 +22,16 @@ export type Method = 'card' | 'paypal';
  * chosen method as a hint. Vite's dev server has no /pay/* rewrite (Netlify has), so locally it's pay.html?code=.
  */
 export function appPayUrl(code: string, method?: Method) {
-  const q = new URLSearchParams({ from: 'app' });
+  // In the iPhone app, checkout opens in Safari, where PayPal's own windows work; the site's second address
+  // (not nuuke.space) is what makes the app hand it to Safari. Its "Back to NUUKE" jumps back with nuuke://.
+  const native = isNativeApp();
+  const q = new URLSearchParams({ from: native ? 'ios' : 'app' });
   if (method) q.set('method', method);
+  if (native) return `${IOS_PAY_ORIGIN}/pay/${encodeURIComponent(code)}?${q}`;
   return import.meta.env.DEV ? `/pay.html?code=${encodeURIComponent(code)}&${q}` : `/pay/${encodeURIComponent(code)}?${q}`;
 }
+/** The same Netlify site under its own address: the iPhone app opens anything off nuuke.space in Safari. */
+const IOS_PAY_ORIGIN = 'https://nuukecrm.netlify.app';
 
 const today = () => format(new Date(), 'yyyy-MM-dd');
 export const overdue = (i: Invoice) => isDue(i) && !!i.due_on && i.due_on < today();
@@ -96,8 +103,10 @@ export function InvoicePage({ i, client, onBack }: { i: Invoice; client?: string
     if (busy) return;
     setBusy(true);
     navigator.vibrate?.(8);
-    // A beat for the dots, then the pay page takes over this window.
+    // A beat for the dots, then the pay page takes over this window (in the iPhone app, Safari opens it and
+    // this screen stays, so the button comes back for when they return).
     window.setTimeout(() => window.location.assign(url), 350);
+    if (isNativeApp()) window.setTimeout(() => setBusy(false), 2500);
   };
 
   const paypal = method === 'paypal';

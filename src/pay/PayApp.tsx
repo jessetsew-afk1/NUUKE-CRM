@@ -26,10 +26,15 @@ function codeFromUrl() {
  * buttons. ?method=card is the app's "Debit or credit card" choice; it only changes the hint above PayPal's buttons.
  */
 const query = new URLSearchParams(window.location.search);
-const FROM_APP = query.get('from') === 'app';
+// 'app': opened in the app's own window (web). 'ios': opened in Safari by the iPhone app, so the way back is nuuke://.
+const FROM = query.get('from');
+const FROM_APP = FROM === 'app' || FROM === 'ios';
+const FROM_IOS = FROM === 'ios';
 const CARD_HINT = query.get('method') === 'card';
 /** Where "Back to NUUKE" goes: the same site when this page is on it (nuuke.space/pay/…), else nuuke.space. */
 function appUrl(path: string) {
+  // The iPhone app's link scheme opens nuuke.space/<path>; it drops a ?query, so the paid number rides in the path.
+  if (FROM_IOS) return `nuuke://${path.replace(/^\//, '').replace(/^invoices\?paid=([^&]+).*$/, 'invoices/paid/$1').replace(/^invoices\?invoice=([^&]+).*$/, 'invoices/open/$1')}`;
   return `${window.location.hostname.startsWith('pay.') ? CRM_ORIGIN : ''}${path}`;
 }
 /** Back to the app after paying. A PayPal test (sandbox) payment says so: the app's invoice list leaves those out. */
