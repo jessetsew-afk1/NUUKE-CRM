@@ -164,7 +164,7 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
       ))}
 
       {dueInvoices.length > 0 && (
-        <Link to="/invoices" className="m-rise m-press mt-2.5 flex items-center gap-3 rounded-[22px] bg-[var(--glass)] py-3.5 pl-4 pr-3.5">
+        <Link to={dueInvoices.length === 1 ? `/invoices?invoice=${dueInvoices[0].id}` : '/invoices'} className="m-rise m-press mt-2.5 flex items-center gap-3 rounded-[22px] bg-[var(--glass)] py-3.5 pl-4 pr-3.5">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#2a1f08] text-[#ffc46b]"><Receipt className="size-[18px]" /></span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-extrabold">{dueInvoices.length === 1 ? `Invoice ${dueInvoices[0].number}` : `${dueInvoices.length} invoices to pay`}</span>

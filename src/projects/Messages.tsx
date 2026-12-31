@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { ProjectWithTeam } from '@/data/projects';
 import { ChatThread } from '@/chat/Thread';
 import type { Channel } from '@/chat/data';
@@ -8,6 +8,7 @@ import { useLook } from '@/m/look';
 
 /** The project page's chat: the same thread as the Chats tab, in a panel. ?chat=team opens the team chat. */
 export function Messages({ project, isClient }: { project: ProjectWithTeam; isClient: boolean }) {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [jump, setJump] = useState<number | null>(null);
   const { midnight } = useLook();
@@ -18,6 +19,15 @@ export function Messages({ project, isClient }: { project: ProjectWithTeam; isCl
     setParams((p) => { if (c === 'team') p.set('chat', 'team'); else p.delete('chat'); return p; }, { replace: true });
   }, [setParams]);
   const thread = <ChatThread kind="p" id={project.id} channel={channel} embedded jumpTo={jump} onChannel={isClient ? undefined : onChannel} />;
+  // A client in the phone look gets the "Talk to the team" screen (board C6): full width, no panel, back to Overview.
+  // It is still the client channel only: ChatThread pins clients to it whatever `channel` says.
+  if (midnight && isClient) {
+    return (
+      <div ref={box} className="-mx-4 overflow-hidden sm:mx-auto sm:max-w-[760px]" style={fit ?? { height: 'calc(100dvh - 120px)' }}>
+        <ChatThread kind="p" id={project.id} channel="client" embedded jumpTo={jump} variant="client" onBack={() => navigate(`/projects/${project.id}`)} />
+      </div>
+    );
+  }
   // The phone look: the chat fills the screen down to the floating tab bar, edge to edge on a phone, like the Chats tab.
   if (midnight) {
     return (
