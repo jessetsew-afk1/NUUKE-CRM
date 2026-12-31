@@ -1,3 +1,4 @@
+import SmsHandoff from '@/samples/SmsHandoff';
 import { call as readSheet } from '@/lib/supabase';
 import { useQuery as useSheetQuery } from '@tanstack/react-query';
 /**
@@ -152,6 +153,7 @@ export default function TextsPage() {
           : `${all.length} leads to text from Zoom, newest first. Send text copies the message and opens Zoom with their number in. Paste it, check it, send.`}
       />
 
+      <SmsHandoff mode="rep" />
       <SheetInbox admin={isAdmin} viewer={profile?.id ?? ''} />
       <Panel className="mb-4">
         <div className="flex items-start gap-3">
