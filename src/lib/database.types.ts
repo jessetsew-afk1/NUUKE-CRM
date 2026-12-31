@@ -1868,6 +1868,7 @@ export type Database = {
           project_id: number
           review_note: string | null
           review_reminded_at: string | null
+          review_reminders: number
           review_requested_at: string | null
           review_status: string
           reviewed_at: string | null
@@ -1891,6 +1892,7 @@ export type Database = {
           project_id: number
           review_note?: string | null
           review_reminded_at?: string | null
+          review_reminders?: number
           review_requested_at?: string | null
           review_status?: string
           reviewed_at?: string | null
@@ -1914,6 +1916,7 @@ export type Database = {
           project_id?: number
           review_note?: string | null
           review_reminded_at?: string | null
+          review_reminders?: number
           review_requested_at?: string | null
           review_status?: string
           reviewed_at?: string | null
@@ -2364,6 +2367,7 @@ export type Database = {
       tasks: {
         Row: {
           assignee_id: string | null
+          client_reminded_on: string | null
           client_visible: boolean
           completed_at: string | null
           created_at: string
@@ -2386,6 +2390,7 @@ export type Database = {
         }
         Insert: {
           assignee_id?: string | null
+          client_reminded_on?: string | null
           client_visible?: boolean
           completed_at?: string | null
           created_at?: string
@@ -2408,6 +2413,7 @@ export type Database = {
         }
         Update: {
           assignee_id?: string | null
+          client_reminded_on?: string | null
           client_visible?: boolean
           completed_at?: string | null
           created_at?: string
@@ -2728,6 +2734,7 @@ export type Database = {
         Args: { p_status: string; p_task: number }
         Returns: {
           assignee_id: string | null
+          client_reminded_on: string | null
           client_visible: boolean
           completed_at: string | null
           created_at: string
