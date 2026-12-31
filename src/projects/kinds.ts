@@ -45,3 +45,13 @@ export function serviceLine(kinds: Kind[], services: string[], prelaunch: boolea
   const parts = services.length ? services : kinds.map((k) => KINDS[k].label);
   return [parts.join(' + '), prelaunch && !kinds.includes('marketing') ? 'pre-launch marketing' : ''].filter(Boolean).join(' + ');
 }
+
+/**
+ * Where a task opens: its project's Board, or the Calendar on projects that have no Board
+ * (departments ticked, none of them Build or Books). Matches public.project_task_link.
+ */
+export function taskLink(projectId: number, taskId: number, kinds?: string[] | null) {
+  const k = kinds ?? [];
+  const board = !k.length || k.includes('build') || k.includes('books');
+  return `/projects/${projectId}/${board ? 'board' : 'calendar'}?task=${taskId}`;
+}
