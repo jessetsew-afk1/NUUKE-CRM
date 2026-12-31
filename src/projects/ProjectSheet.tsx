@@ -13,7 +13,7 @@ import { Button, Input, Label, Picker, Sheet, Switch, Textarea } from '@/ui/kit'
 import { useToast } from '@/ui/toast';
 import { celebrate } from '@/lib/celebrate';
 import { localISO } from '@/lib/format';
-import { KINDS, projectTabs, serviceLine, type Kind } from './kinds';
+import { KINDS, TAB_WORDS, projectTabs, serviceLine, type Kind } from './kinds';
 
 const genPassword = () => {
   const words = ['Nova', 'Pixel', 'Orbit', 'Mango', 'Comet', 'Lotus', 'Tiger', 'Cloud', 'Spark', 'Delta'];
@@ -28,9 +28,6 @@ interface Form {
   kinds: Kind[]; services: string[]; prelaunch: boolean;
 }
 
-const TAB_WORDS: Record<string, string> = {
-  overview: 'Home', board: 'Board', sprints: 'Sprints', calendar: 'Calendar', files: 'Reviews & files', content: 'Content calendar', team: 'Team', messages: 'Chat',
-};
 
 /** The admin's project editor: details, the team (and its lead), and the client logins. */
 export function ProjectSheet({ project, onClose, onSaved }: { project: ProjectWithTeam | 'new' | null; onClose: () => void; onSaved?: (id: number) => void }) {

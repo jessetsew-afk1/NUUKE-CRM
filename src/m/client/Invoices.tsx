@@ -1,9 +1,10 @@
 /**
- * The client's invoices: what's due first, then what's paid. An invoice opens in the white
- * sheet with its lines and totals, and "Pay" goes to the secure PayPal page for it.
+ * The client's invoices: what's due first, then what's paid. In the phone look an invoice opens full screen
+ * (?invoice=<id>, board C7) and paying comes back to ?paid=<number> for the "Paid." moment. The classic look
+ * keeps the white sheet with its lines and totals, and "Pay" goes to the secure PayPal page for it.
  */
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
 import clsx from 'clsx';
 import { ArrowUpRight, Receipt } from 'lucide-react';
@@ -11,7 +12,10 @@ import { invoiceItems, isDue, useMyInvoices, type Invoice } from '@/data/invoice
 import { BRANDS, money, payUrl, type BrandKey } from '@/payments/brands';
 import { Skeleton } from '@/ui/kit';
 import { BigTitle, SectionTitle } from '@/m/ui';
-import { BackButton, PaperSheet } from '@/m/sheet';
+import { BackButton, Layer, PaperSheet } from '@/m/sheet';
+import { useLook } from '@/m/look';
+import { useProjects } from '@/data/projects';
+import { InvoicePage, PaidReturn } from './InvoicePage';
 
 const day = (d: string) => format(parseISO(d), 'EEE d MMM yyyy');
 const brandName = (b: string) => BRANDS[b as BrandKey]?.name ?? 'NUUKE';
@@ -28,8 +32,27 @@ function statusOf(i: Invoice): { label: string; bg: string; ink: string } {
 export default function ClientInvoices() {
   const navigate = useNavigate();
   const invoices = useMyInvoices();
+  const { midnight } = useLook();
+  const [params, setParams] = useSearchParams();
+  const projects = useProjects();
   const [open, setOpen] = useState<Invoice | null>(null);
   const all = invoices.data ?? [];
+  // The phone look: one invoice full screen, or the way back from paying.
+  const pageId = midnight ? params.get('invoice') : null;
+  const paidKey = midnight ? params.get('paid') : null;
+  const page = pageId ? all.find((i) => String(i.id) === pageId || i.number === pageId) : undefined;
+  const lastPage = useRef<Invoice | undefined>(undefined);
+  if (page) lastPage.current = page;
+  const clientOf = (i: Invoice) => projects.data?.find((p) => p.id === i.project_id)?.client_name ?? null;
+  const openRow = (i: Invoice) => (midnight ? setParams({ invoice: String(i.id) }) : setOpen(i));
+  const closePage = () => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : setParams({}, { replace: true }));
+  // Paid while it was open (it came back from the pay page another way): play the moment.
+  const seen = useRef<{ id: number; status: string } | null>(null);
+  useEffect(() => {
+    if (!page) { seen.current = null; return; }
+    if (seen.current?.id === page.id && seen.current.status === 'open' && page.status === 'paid') setParams({ paid: page.number }, { replace: true });
+    seen.current = { id: page.id, status: page.status };
+  }, [page, setParams]);
   const due = all.filter(isDue);
   const done = all.filter((i) => !isDue(i));
   const dueTotal = due.length && due.every((i) => i.currency === due[0].currency) ? money(due[0].currency, due.reduce((s, i) => s + Number(i.total), 0)) : null;
@@ -55,15 +78,23 @@ export default function ClientInvoices() {
       ) : (
         <>
           {due.length > 0 && <SectionTitle>To pay</SectionTitle>}
-          <div className="grid gap-2">{due.map((i, k) => <Row key={i.id} i={i} k={k} onOpen={() => setOpen(i)} />)}</div>
+          <div className="grid gap-2">{due.map((i, k) => <Row key={i.id} i={i} k={k} onOpen={() => openRow(i)} />)}</div>
           {done.length > 0 && <SectionTitle>Paid</SectionTitle>}
-          <div className="grid gap-2">{done.map((i, k) => <Row key={i.id} i={i} k={k} onOpen={() => setOpen(i)} />)}</div>
+          <div className="grid gap-2">{done.map((i, k) => <Row key={i.id} i={i} k={k} onOpen={() => openRow(i)} />)}</div>
         </>
       )}
 
       <PaperSheet open={!!open} onClose={() => setOpen(null)} label="Invoice">
         {open && <Detail i={open} />}
       </PaperSheet>
+      {midnight && (
+        <>
+          <Layer open={!!page && !paidKey} onClose={closePage} label={`Invoice ${lastPage.current?.number ?? ''}`}>
+            {lastPage.current && <InvoicePage i={lastPage.current} client={clientOf(lastPage.current)} onBack={closePage} />}
+          </Layer>
+          <PaidReturn k={paidKey} list={invoices.data} refetch={invoices.refetch} fetching={invoices.isFetching} />
+        </>
+      )}
     </div>
   );
 }

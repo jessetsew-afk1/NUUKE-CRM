@@ -7,7 +7,7 @@
 import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BRANDS, brandForHost, type PublicLink } from '@/payments/brands';
+import { BRANDS, CRM_ORIGIN, brandForHost, type PublicLink } from '@/payments/brands';
 import { Backdrop, InvoiceSheet, ReceiptSheet, rise, sheetIn, useBrandFonts } from './Invoice';
 
 /** The link's code from whichever address the client opened. */
@@ -20,6 +20,25 @@ function codeFromUrl() {
   if (hostname.startsWith('pay.')) return pathname.replace(/^\/+|\/+$/g, '') || null;
   return null;
 }
+
+/**
+ * Opened from the NUUKE app (?from=app): the page offers the way back, which in the iPhone app has no browser
+ * buttons. ?method=card is the app's "Debit or credit card" choice; it only changes the hint above PayPal's buttons.
+ */
+const query = new URLSearchParams(window.location.search);
+// 'app': opened in the app's own window (web). 'ios': opened in Safari by the iPhone app, so the way back is nuuke://.
+const FROM = query.get('from');
+const FROM_APP = FROM === 'app' || FROM === 'ios';
+const FROM_IOS = FROM === 'ios';
+const CARD_HINT = query.get('method') === 'card';
+/** Where "Back to NUUKE" goes: the same site when this page is on it (nuuke.space/pay/…), else nuuke.space. */
+function appUrl(path: string) {
+  // The iPhone app's link scheme opens nuuke.space/<path>; it drops a ?query, so the paid number rides in the path.
+  if (FROM_IOS) return `nuuke://${path.replace(/^\//, '').replace(/^invoices\?paid=([^&]+).*$/, 'invoices/paid/$1').replace(/^invoices\?invoice=([^&]+).*$/, 'invoices/open/$1')}`;
+  return `${window.location.hostname.startsWith('pay.') ? CRM_ORIGIN : ''}${path}`;
+}
+/** Back to the app after paying. A PayPal test (sandbox) payment says so: the app's invoice list leaves those out. */
+const paidUrl = (l: PublicLink) => appUrl(`/invoices?paid=${encodeURIComponent(l.number)}${l.mode === 'sandbox' ? '&test=1' : ''}`);
 
 const clean = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/^['"]+|['"]+$/g, '').trim() : '') || undefined;
 const SB_URL = clean(import.meta.env.VITE_SUPABASE_URL)?.replace(/\/+$/, '').replace(/\/(rest|auth)\/v1$/i, '');
@@ -143,6 +162,12 @@ export function PayApp() {
           </motion.div>
         )}
         <main className="pay-wrap">
+          {FROM_APP && (
+            <a className="pay-appback" href={!link ? appUrl('/invoices') : link.status === 'open' || link.status === 'closed' ? appUrl(`/invoices?invoice=${encodeURIComponent(link.number)}`) : paidUrl(link)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+              Back to NUUKE
+            </a>
+          )}
           <AnimatePresence mode="wait">
             {view !== 'ready' || !link ? (
               <Message key="msg" title={view === 'error' ? 'Something went wrong' : 'We can\'t find this invoice'}
@@ -154,7 +179,8 @@ export function PayApp() {
                   celebrate={celebrate}
                   actions={
                     <>
-                      <button className="pay-btn primary" onClick={() => window.print()}>
+                      {FROM_APP && <a className="pay-btn primary" href={paidUrl(link)}>Back to NUUKE</a>}
+                      <button className={`pay-btn${FROM_APP ? '' : ' primary'}`} onClick={() => window.print()}>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
                         Download PDF
                       </button>
@@ -259,7 +285,7 @@ function PayBox({ link, onPaid }: { link: PublicLink; onPaid: () => Promise<void
     <>
       <div className="pay-secure">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
-        Pay securely with PayPal or card
+        {CARD_HINT ? 'Pay by card: choose “Debit or Credit Card” below' : 'Pay securely with PayPal or card'}
       </div>
       <div className={`pay-paypal${failed ? ' off' : ''}`} aria-busy={!ready || busy}>
         {!ready && (

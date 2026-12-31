@@ -236,6 +236,13 @@
 .pay-copy { margin-left: 6px; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; padding: 0; }
 
 .pay-actions { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 10px; }
+/* Opened from the NUUKE app: the way back (the iPhone app has no browser buttons). */
+.pay-appback {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; margin: 0 0 10px; padding: 0 14px 0 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none;
+}
+.pay-appback svg { width: 16px; height: 16px; }
+.pay-appback:active { transform: scale(0.97); }
 .pay-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 20px; border-radius: 999px;
   font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
@@ -271,7 +278,7 @@
     --good: #1f7a4a; --stamp: #1f7a4a; color-scheme: light;
   }
   .pay-page { padding: 0; background: #fff; min-height: 0; }
-  .pay-backdrop, .pay-testbar, .pay-actions, .pay-box, .pay-under, .pay-copy, .pay-check { display: none !important; }
+  .pay-backdrop, .pay-testbar, .pay-actions, .pay-box, .pay-under, .pay-copy, .pay-check, .pay-appback { display: none !important; }
   .pay-sheet { box-shadow: none; border: 0; backdrop-filter: none; padding: 0; }
   .pay-sheet::before, .pay-receipt::after { display: none; }
   .pay[data-brand='nuuke'] .pay-amount, .pay[data-brand='storyhouse'] .pay-amount { background: none; color: #111; -webkit-text-fill-color: #111; }

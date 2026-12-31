@@ -222,6 +222,11 @@ export function useSampleActions() {
     /** Admins: give a meeting to a closer. Makes their meeting and tells the engine to confirm it. */
     assign: (id: number, closer: string, startsISO: string, tz: string, minutes = 30) =>
       call('assign_meeting', { p_lead: id, p_closer: closer, p_starts: startsISO, p_tz: tz, p_minutes: minutes }) as Promise<number>,
+    /**
+     * Admins: take a meeting back within seconds of giving it out (the toast's Undo), before the invite and the
+     * confirmation email go. Needs 20261231001100_samples_unassign_meeting.sql.
+     */
+    unassign: (id: number) => call('unassign_meeting', { p_lead: id }),
   };
 }
 

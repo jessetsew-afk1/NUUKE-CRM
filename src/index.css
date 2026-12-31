@@ -342,10 +342,15 @@ textarea.field { resize: vertical; min-height: 96px; line-height: 1.5; }
 @keyframes m-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
 .m-ring { transform-origin: 50% 10%; animation: m-ring 1.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.5s both; }
 @keyframes m-ring { 0%, 100% { rotate: 0deg; } 10%, 30%, 50% { rotate: 14deg; } 20%, 40% { rotate: -14deg; } 60% { rotate: 0deg; } }
+/* The new-sample alarm (SampleMake board): its bell keeps ringing and its clock pulses until someone takes it. */
+.m-ringing { transform-origin: 50% 10%; animation: m-ringing 1.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite; }
+@keyframes m-ringing { 0%, 60%, 100% { rotate: 0deg; } 10%, 30% { rotate: 12deg; } 20%, 40% { rotate: -12deg; } }
+.m-alarm { animation: m-alarm 2.4s ease-in-out infinite; }
+@keyframes m-alarm { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 /* Long-running animations stop while their element is scrolled out of view (see useOffscreenPause). */
 [data-offscreen], [data-offscreen]::before, [data-offscreen]::after { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .m-pop, .m-word, .m-breathe, .m-live, .m-shake, .m-draw, .m-fade-late, .m-deal, .m-bob, .m-ring, .m-glow { animation: none !important; }
+  .m-pop, .m-word, .m-breathe, .m-live, .m-shake, .m-draw, .m-fade-late, .m-deal, .m-bob, .m-ring, .m-glow, .m-ringing, .m-alarm { animation: none !important; }
   .m-ping::before, .m-now::after { animation: none !important; opacity: 0; }
 }

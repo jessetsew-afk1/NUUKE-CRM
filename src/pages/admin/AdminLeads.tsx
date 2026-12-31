@@ -17,6 +17,7 @@ import { Button, Chip, Input, PageHeader, Panel, Picker, Pill, Segmented, Sheet,
 import { useToast } from '@/ui/toast';
 import { ago, count, dayShort } from '@/lib/format';
 import { LeadCard } from '@/sales/LeadCard';
+import { useOpenLeadFromLink } from '@/data/search';
 
 interface Filter {
   q: string; service: string | null; platform: string | null; stage: string | null; assigned: string | null; import_id: string | null;
@@ -41,6 +42,7 @@ export default function AdminLeads() {
   const sheets = useLeadSheets();
   const sheetName = useMemo(() => new Map((sheets.data ?? []).map((s) => [s.id, s.name])), [sheets.data]);
   const [open, setOpen] = useState<Lead | null>(null);
+  useOpenLeadFromLink(setOpen); // ?lead=<id>, from Search
   const people = usePeople();
   const reps = (people.data ?? []).filter((p) => p.role === 'sales' && p.is_active
     && (brand === 'story_house' ? p.department === 'story_house' || p.also_story_house : p.department !== 'story_house'));

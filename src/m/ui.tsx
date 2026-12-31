@@ -88,10 +88,12 @@ export function Chips<V extends string>({ value, onChange, options, label }: { v
 
 /**
  * Hold to confirm: the button fills while held and fires once full, so nothing big happens by a stray tap.
- * Keyboard: hold Space or Enter.
+ * Keyboard: hold Space or Enter. `fill` swaps the colour that fills while held (the alarm fills mint);
+ * `holding` is the label shown while it fills ("Keep holding…").
  */
-export function HoldButton({ onDone, children, ms = 900, tone = 'ink', disabled, busy, className, hint }:
-  { onDone: () => void; children: ReactNode; ms?: number; tone?: 'ink' | 'white' | 'iris' | 'red'; disabled?: boolean; busy?: boolean; className?: string; hint?: ReactNode }) {
+export function HoldButton({ onDone, children, ms = 900, tone = 'ink', disabled, busy, className, hint, fill, fillInk, holding, buttonClassName }:
+  { onDone: () => void; children: ReactNode; ms?: number; tone?: 'ink' | 'white' | 'iris' | 'red' | 'dark'; disabled?: boolean; busy?: boolean; className?: string; hint?: ReactNode;
+    fill?: string; fillInk?: string; holding?: ReactNode; buttonClassName?: string }) {
   const [p, setP] = useState(0);
   const raf = useRef(0);
   const start = useRef(0);
@@ -115,10 +117,14 @@ export function HoldButton({ onDone, children, ms = 900, tone = 'ink', disabled,
     white: 'bg-white text-[#0b0b10]',
     iris: 'bg-iris text-white',
     red: 'bg-bad text-white',
+    // The raised dark capsule on black (the sales Today board's "hold" row), filling iris.
+    dark: 'bg-[#1c1c21] text-white',
   }[tone];
   // On the white button the fill is solid iris, and the label is white wherever the fill has reached it.
-  const fillColor = tone === 'iris' || tone === 'red' ? 'rgba(255,255,255,.28)' : tone === 'white' ? '#7c5cff' : 'color-mix(in srgb, var(--color-iris) 55%, transparent)';
-  const label = busy ? 'Working…' : children;
+  const fillColor = fill ?? (tone === 'iris' || tone === 'red' ? 'rgba(255,255,255,.28)' : tone === 'white' || tone === 'dark' ? '#7c5cff' : 'color-mix(in srgb, var(--color-iris) 55%, transparent)');
+  // The label over the fill: white over iris, or the ink the caller gives for its own fill (dark on mint).
+  const overInk = fillInk ?? 'white';
+  const label = busy ? 'Working…' : p > 0 && holding ? holding : children;
   return (
     <div className={className}>
       <button type="button" disabled={disabled || busy}
@@ -127,12 +133,12 @@ export function HoldButton({ onDone, children, ms = 900, tone = 'ink', disabled,
         onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); go(); } }}
         onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') stop(); }}
         onContextMenu={(e) => e.preventDefault()}
-        className={clsx('relative flex h-[58px] w-full select-none items-center justify-center overflow-hidden rounded-[29px] text-[16px] font-extrabold disabled:opacity-45', look)}
+        className={clsx('relative flex h-[58px] w-full select-none items-center justify-center overflow-hidden rounded-[29px] text-[16px] font-extrabold disabled:opacity-45', look, buttonClassName)}
         style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}>
         <motion.span aria-hidden className="absolute inset-y-0 left-0" style={{ width: `${p * 100}%`, background: fillColor }} />
         <span className="relative">{label}</span>
         {tone === 'white' && p > 0 && (
-          <span aria-hidden className="absolute inset-0 flex items-center justify-center text-white" style={{ clipPath: `inset(0 ${100 - p * 100}% 0 0)` }}>{label}</span>
+          <span aria-hidden className="absolute inset-0 flex items-center justify-center" style={{ color: overInk, clipPath: `inset(0 ${100 - p * 100}% 0 0)` }}>{label}</span>
         )}
       </button>
       {hint && <p className="text-3 mt-2 text-center text-[12px] font-semibold in-[.midnight]:text-[13px] in-[.midnight]:font-normal in-[.midnight]:text-[#9a9aa3]">{hint}</p>}
@@ -164,9 +170,20 @@ export function DeptIcon({ kind, size = 17, className }: { kind: keyof typeof PA
  */
 const HUES = ['#ffd54a', '#7c5cff', '#34d3a0', '#5ab8ff', '#ff9a6b', '#ff6b9a'];
 const PASTELS = ['#ffd54a', '#b9a8ff', '#a8f0d6', '#9fd6ff', '#ffc6a8', '#f7b3c8'];
-export function Initial({ name, size = 40, className }: { name: string; size?: number; className?: string }) {
+/** Each pastel's deep partner, for a tag in that person's colour on black (the chat's role tags). */
+const DEEPS = ['#2a2208', '#1f1840', '#0d2a20', '#0f2a3d', '#3a2014', '#3a1626'];
+const hueOf = (n: string) => [...n].reduce((s, c) => s + c.charCodeAt(0), 0) % HUES.length;
+/**
+ * A person's Midnight colours: the pastel their initial wears, and a deep tint of it. `tone` picks one of the six
+ * on purpose (a screen that shows a few people side by side gives each their own), else the name decides.
+ */
+export function pastelOf(name: string, tone?: number) {
+  const k = tone != null ? tone % PASTELS.length : hueOf(name.trim() || '?');
+  return { pastel: PASTELS[k], deep: DEEPS[k] };
+}
+export function Initial({ name, size = 40, className, tone }: { name: string; size?: number; className?: string; tone?: number }) {
   const n = name.trim() || '?';
-  const k = [...n].reduce((s, c) => s + c.charCodeAt(0), 0) % HUES.length;
+  const k = tone != null ? tone % HUES.length : hueOf(n);
   return (
     <span className={clsx('grid shrink-0 place-items-center rounded-full bg-[var(--hue)] font-display font-black text-[#111] in-[.midnight]:bg-[var(--pastel)]', className)}
       style={{ width: size, height: size, fontSize: size * 0.4, '--hue': HUES[k], '--pastel': PASTELS[k] } as CSSProperties}>{n[0].toUpperCase()}</span>

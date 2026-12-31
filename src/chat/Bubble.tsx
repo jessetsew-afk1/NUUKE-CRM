@@ -8,6 +8,9 @@ import { useToast } from '@/ui/toast';
 import { bigEmoji, firstUrl, haptic, PersonAvatar, RoleBadge, Ticks, timeOf, URL_RE, type Tick } from './bits';
 import { cancelUpload, chatDownloadUrl, roleBadge, useChatUrl, type Attachment, type ChatMessage, type LocalFile } from './data';
 import { VoicePlayer } from './Voice';
+import { RoleTag, withoutLinks } from './ClientBits';
+import { Initial } from '@/m/ui';
+import { firstName } from '@/lib/format';
 
 const LONG_PRESS = 380;
 const REPLY_AT = 60;
@@ -39,6 +42,14 @@ export interface BubbleProps {
   onWho: (m: ChatMessage, emoji: string) => void;
   onRetry: (m: ChatMessage) => void;
   onDiscard: (m: ChatMessage) => void;
+  /** The client's chat in the phone look (board C6): initials, first names with role tags, roomier bubbles. */
+  look?: 'client';
+  /** Client look: the tag beside a team member's name (Account lead, Editor…), and the author's colour. */
+  role?: string | null;
+  tone?: number;
+  /** Client look: a review card for the files this message links, and the links it stands for (hidden from the text). */
+  card?: ReactNode;
+  cardUrls?: string[];
 }
 
 export const Bubble = memo(function Bubble(p: BubbleProps) {
@@ -50,7 +61,12 @@ export const Bubble = memo(function Bubble(p: BubbleProps) {
   const arrow = useTransform(x, [0, REPLY_AT], [0, 1]);
   const armed = useRef(false);
   const deleted = !!m.deleted_at;
-  const emoji = !deleted && !m.attachments.length && !m.pending?.files.length && !m.reply_to && !m.quote_of ? bigEmoji(m.body) : 0;
+  const client = p.look === 'client';
+  // The text as shown: in the client look, without the file links its review card stands for.
+  const body = p.card && p.cardUrls?.length ? withoutLinks(m.body, p.cardUrls) : m.body;
+  const card = !deleted && p.card ? p.card : null;
+  const cardOnly = !!card && !body.trim() && !m.attachments.length && !m.pending?.files.length && !m.reply_to && !m.quote_of;
+  const emoji = !deleted && !card && !m.attachments.length && !m.pending?.files.length && !m.reply_to && !m.quote_of ? bigEmoji(m.body) : 0;
   const mentionsMe = m.mentions.includes(p.me);
 
   const startPress = (e: React.PointerEvent) => {
@@ -80,10 +96,10 @@ export const Bubble = memo(function Bubble(p: BubbleProps) {
 
   const meta = (
     <span className={clsx('float-right ml-2 mt-[5px] inline-flex select-none items-center gap-1 text-[11px] font-semibold leading-none',
-      mine ? 'text-white/70' : 'text-[color:var(--c-faint)]', emoji && '!float-none mt-1')}>
+      mine && !cardOnly ? 'text-white/70' : 'text-[color:var(--c-faint)]', emoji && '!float-none mt-1')}>
       {m.edited_at && !deleted && <span>edited</span>}
       <span>{timeOf(m.created_at)}</span>
-      {mine && !deleted && p.tick && <Ticks state={p.tick} className={mine ? 'text-white/80' : ''} />}
+      {mine && !deleted && p.tick && <Ticks state={p.tick} className={cardOnly ? '' : 'text-white/80'} />}
     </span>
   );
 
@@ -96,6 +112,13 @@ export const Bubble = memo(function Bubble(p: BubbleProps) {
         {meta}
       </div>
     );
+  } else if (cardOnly) {
+    content = (
+      <div className="p-2.5">
+        {card}
+        <div className="flex justify-end">{meta}</div>
+      </div>
+    );
   } else if (emoji) {
     content = (
       <div className="px-1 text-center">
@@ -104,12 +127,12 @@ export const Bubble = memo(function Bubble(p: BubbleProps) {
       </div>
     );
   } else {
-    const url = firstUrl(m.body);
+    const url = firstUrl(body);
     const images = m.attachments.filter((a) => a.kind === 'image');
     const others = m.attachments.filter((a) => a.kind !== 'image');
-    const media = images.length > 0 && !m.body.trim() && !m.reply_to && !m.quote_of;
+    const media = images.length > 0 && !body.trim() && !m.reply_to && !m.quote_of;
     content = (
-      <div className={clsx(media ? 'p-1' : 'px-3.5 py-2', 'min-w-[64px]')}>
+      <div className={clsx(media ? 'p-1' : client ? 'px-3.5 py-2.5' : 'px-3.5 py-2', 'min-w-[64px]')}>
         {m.reply_to && <Quote m={p.reply} people={p.people} mine={mine} onClick={() => p.onJump(m.reply_to!)} />}
         {m.quote_of && <Quote m={p.quote} people={p.people} mine={mine} discuss onClick={() => p.onQuote?.(m.quote_of!)} />}
         {m.pending?.files.length ? <LocalFiles files={m.pending.files} /> : null}
@@ -121,9 +144,9 @@ export const Bubble = memo(function Bubble(p: BubbleProps) {
                 : <FileCard att={a} mine={mine} />}
           </div>
         ))}
-        {m.body.trim() ? (
+        {body.trim() ? (
           <div className={clsx('chat-text flow-root whitespace-pre-wrap break-words text-[15px] leading-[1.4]', (m.attachments.length || m.pending?.files.length) && 'mt-1.5 px-0.5')}>
-            <MessageText text={m.body} mentions={m.mentions} people={p.people} me={p.me} mine={mine} query={p.query} />
+            <MessageText text={body} mentions={m.mentions} people={p.people} me={p.me} mine={mine} query={p.query} />
             {meta}
           </div>
         ) : (
@@ -145,12 +168,17 @@ export const Bubble = memo(function Bubble(p: BubbleProps) {
 
   return (
     <div data-mid={m.id} className={clsx('chat-msg relative flex flex-col', mine ? 'items-end' : 'items-start', first ? 'mt-3' : 'mt-[3px]')}>
-      {group && first && !mine && author && (
+      {group && first && !mine && author && (client ? (
+        <div className="mb-1 ml-10 flex min-w-0 items-center gap-1.5 text-[12px] font-extrabold text-[#c4c4cc]">
+          <span className="truncate">{firstName(author.full_name)}</span>
+          {p.role && <RoleTag name={author.full_name} role={p.role} tone={p.tone} />}
+        </div>
+      ) : (
         <div className="mb-1 ml-10 flex items-center gap-1.5 text-[12px] font-extrabold text-[color:var(--c-muted)]">
           <span className="truncate">{author.full_name}</span>
           <RoleBadge badge={roleBadge(author)} />
         </div>
-      )}
+      ))}
       <div className="relative flex max-w-[86%] items-end gap-2 sm:max-w-[72%]" style={{ flexDirection: mine ? 'row-reverse' : 'row' }}>
         <motion.span aria-hidden="true" style={{ opacity: arrow, scale: arrow }}
           className={clsx('absolute top-1/2 -translate-y-1/2 grid size-8 place-items-center rounded-full bg-[var(--c-control)]', mine ? '-left-10' : 'left-0')}>
@@ -158,7 +186,7 @@ export const Bubble = memo(function Bubble(p: BubbleProps) {
         </motion.span>
         {!mine && group && (
           <span className="w-8 shrink-0" style={{ visibility: last ? 'visible' : 'hidden' }}>
-            <PersonAvatar who={author} size={32} />
+            {client ? <Initial name={author?.full_name ?? '?'} size={32} tone={p.tone} /> : <PersonAvatar who={author} size={32} />}
           </span>
         )}
         <motion.div
@@ -191,7 +219,8 @@ export const Bubble = memo(function Bubble(p: BubbleProps) {
             className={clsx(
               'relative select-none overflow-hidden',
               emoji ? '' : radius,
-              !emoji && (mine ? 'bg-[var(--c-mine)] text-[color:var(--c-mine-ink)]' : 'bg-[var(--c-other)] text-[color:var(--c-other-ink)]'),
+              cardOnly ? 'bg-white text-[#0b0b10]'
+                : !emoji && (mine ? 'bg-[var(--c-mine)] text-[color:var(--c-mine-ink)]' : 'bg-[var(--c-other)] text-[color:var(--c-other-ink)]'),
               !emoji && !mine && 'shadow-[0_1px_1px_rgba(0,0,0,.04)]',
               mentionsMe && !mine && 'ring-2 ring-iris',
               m.pending?.state === 'sending' && 'opacity-80',
@@ -200,6 +229,7 @@ export const Bubble = memo(function Bubble(p: BubbleProps) {
           >
             {content}
           </div>
+          {card && !cardOnly && <div className={clsx('mt-[3px] rounded-[20px] bg-white p-2.5 text-[#0b0b10]', mine ? 'rounded-br-[6px]' : 'rounded-bl-[6px]')}>{card}</div>}
           {reactions.length > 0 && (
             <div className={clsx('relative z-[1] -mt-1.5 flex flex-wrap gap-1', mine ? 'justify-end pr-2' : 'pl-2')}>
               {reactions.map(([e, r]) => (
