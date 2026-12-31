@@ -148,7 +148,7 @@ function Row({ t, f, group, white, today, i, ticked, onTicked, onOpen }: {
 }) {
   const toast = useToast();
   const refresh = useWorkRefresh();
-  const { tick: tickTask } = useTickTask();
+  const { tick: tickTask, untick: untickTask } = useTickTask();
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const tick = canTick(t, f);
@@ -163,8 +163,8 @@ function Row({ t, f, group, white, today, i, ticked, onTicked, onOpen }: {
     : [client, group === 'changes' && f?.review_note ? `\u201c${f.review_note}\u201d` : group === 'waiting' && f ? `v${f.version} sent ${ago(f.created_at)}` : null].filter(Boolean).join(' · ');
 
   const toggle = async () => {
-    onTicked(!ticked);
-    if (ticked) return;
+    // A second tap takes it back for real (it used to only clear the tick on screen).
+    if (ticked) { untickTask(t, t.status !== 'done' ? t.status : 'todo', onTicked); return; }
     await tickTask(t, onTicked);
   };
   const drop = async (file: File) => {
