@@ -3810,6 +3810,10 @@ export type Database = {
         Args: { p_rows: Json }
         Returns: Json
       }
+      zoom_link_status: {
+        Args: never
+        Returns: { profile_id: string; phone_number: string; connected_at: string; last_error: string | null }[]
+      }
       text_kit_mark: {
         Args: { p_id: number; p_status: string }
         Returns: {

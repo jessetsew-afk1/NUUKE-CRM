@@ -4,7 +4,7 @@
  * playbook and the whole conversation), edits it if they like, sends it from Zoom, and
  * ticks Sent so the next suggestion knows what was said.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Ban, Check, Copy, RefreshCw, Send, Sparkles } from 'lucide-react';
@@ -12,6 +12,8 @@ import {
   INTENT, addToThread, prettyPhone, refreshKitRow, savePlaybook, suggestReply, useMarkText, usePlaybook, useThread, zoomSmsHref,
   type KitText, type ReplySuggestion,
 } from '@/data/textKit';
+import { useAuth } from '@/app/auth';
+import { sendZoomText, useMyZoom } from '@/data/zoomTexts';
 import { copyText } from '@/lib/clipboard';
 import { useZoomLink } from '@/lib/zoomLaunch';
 import { dayShort } from '@/lib/format';
@@ -26,7 +28,7 @@ export function ReplyAssistant({ r, sender, onClose }: { r: KitText; sender: str
   const thread = useThread(r.id);
   const [theirs, setTheirs] = useState('');
   const [hint, setHint] = useState('');
-  const [busy, setBusy] = useState<null | 'ask' | 'sent' | 'out'>(null);
+  const [busy, setBusy] = useState<null | 'ask' | 'sent' | 'out' | 'zoom'>(null);
   const [draft, setDraft] = useState<ReplySuggestion | null>(null);
   const [text, setText] = useState('');
   const [opened, setOpened] = useState(false);
@@ -58,6 +60,34 @@ export function ReplyAssistant({ r, sender, onClose }: { r: KitText; sender: str
       toast({ title: 'No suggestion', body: (e as Error).message, tone: 'danger' });
       // Their message may already be saved even if the suggestion failed.
       if (withMessage) await refresh();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Connected to Zoom: their texts arrive by themselves, so the draft is written as soon as the card opens.
+  const { session } = useAuth();
+  const { mine: zoom } = useMyZoom();
+  const direct = !!zoom && r.owner_id === session?.user.id;
+  const drafted = useRef<number | null>(null);
+  useEffect(() => {
+    if (!direct || !waitingOnUs || !last || busy || drafted.current === last.id || text.trim()) return;
+    drafted.current = last.id;
+    void ask(false);
+  });
+
+  const sendNow = async () => {
+    setBusy('zoom');
+    try {
+      const res = await sendZoomText(r.id, text.trim());
+      setDraft(null);
+      setText('');
+      toast(res.saved
+        ? { title: `Sent to ${r.name.split(/\s+/)[0]}`, tone: 'success', duration: 1800 }
+        : { title: 'Sent, but not saved here', body: "It left from Zoom. Don't send it again.", tone: 'info' });
+      await refresh();
+    } catch (e) {
+      toast({ title: 'Not sent', body: (e as Error).message, tone: 'danger' });
     } finally {
       setBusy(null);
     }
@@ -148,6 +178,11 @@ export function ReplyAssistant({ r, sender, onClose }: { r: KitText; sender: str
             <>
               <Textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} hint={`${text.length} characters. Edit it if you like. It's sent as ${firstName}.`} />
               <div className="mt-2 flex flex-wrap items-center gap-2">
+                {direct ? (
+                  <Button variant="primary" loading={busy === 'zoom'} disabled={!text.trim() || !!busy} icon={<Send className="size-4" />} onClick={sendNow}>
+                    Send from {prettyPhone(zoom!.phone_number)}
+                  </Button>
+                ) : (<>
                 <a href={zoomSmsHref(r.phone)}
                   onClick={() => { void copy(); setOpened(true); zoomLink('text', prettyPhone(r.phone)); }}
                   className="inline-flex h-10 items-center gap-2 rounded-[14px] bg-[#0B5CFF] px-4 text-sm font-semibold text-white transition hover:brightness-110">
@@ -157,6 +192,7 @@ export function ReplyAssistant({ r, sender, onClose }: { r: KitText; sender: str
                 <Button variant={opened ? 'success' : 'ghost'} loading={busy === 'sent'} disabled={!text.trim()} icon={<Check className="size-4" />} onClick={sent}>
                   {opened ? 'Sent it? Tick Sent' : 'Sent'}
                 </Button>
+                </>)}
                 {draft.intent === 'not_interested' && (
                   <Button variant="ghost" loading={busy === 'out'} icon={<Ban className="size-4" />} onClick={optOut}>Opt them out</Button>
                 )}

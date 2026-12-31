@@ -3,16 +3,19 @@
  * new Zoom Phone text with their number already in; they paste, check, send, then tick
  * what happened. Only offered between 9am and 8pm in the lead's own time zone.
  */
+import { useSearchParams } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import Papa from 'papaparse';
 import { Ban, CalendarCheck, Check, Clock, Copy, Download, Gift, History, MessageSquareText, Phone, PhoneOff, Repeat, Reply, RotateCcw, Search, Send, ThumbsUp, Upload, X } from 'lucide-react';
 import { useAuth } from '@/app/auth';
+import { useNotifications } from '@/app/notifications';
 import { usePeople } from '@/data/common';
+import { startZoom, useMyZoom } from '@/data/zoomTexts';
 import { readWorkbook, tableOf, text } from '@/admin/workbook';
 import {
-  FOLLOWUP_COLUMNS, FOLLOWUP_GAP_DAYS, KIT_STATUS, REPLIED, TEXT_FROM, TEXT_UNTIL, assignTexts, followupSheet, loadFollowups, localTime, nextTouch, prettyPhone,
+  FOLLOWUP_COLUMNS, FOLLOWUP_GAP_DAYS, KIT_STATUS, REPLIED, TEXT_FROM, TEXT_UNTIL, assignTexts, followupSheet, loadFollowups, localTime, nextTouch, prettyPhone, refreshKitRow,
   signedMessage, tidyAsk, touchesSent, useMarkText, useTextKit, versionStats, zoomSmsHref,
   type FollowupRow, type KitStatus, type KitText,
 } from '@/data/textKit';
@@ -114,15 +117,20 @@ export default function TextsPage() {
   const dueIds = useMemo(() => new Set(everyone.filter((r) => nextTouch(r, now)?.due).map((r) => r.id)), [everyone, now]);
   const isDue = (r: KitText) => dueIds.has(r.id);
   const inView = (r: KitText, v: View) => v === 'all' || (v === 'due' ? isDue(r) : v === 'next' ? isDue(r) || r.status === 'to_text' : r.status === v);
+  // A "texted back" notification opens on that person's card.
+  const [params, setParams] = useSearchParams();
+  const cardId = Number(params.get('card')) || null;
+  const opened = cardId ? everyone.find((r) => r.id === cardId) ?? null : null;
+  useIncoming();
   // The card someone is replying on stays put, even once it moves to Replied.
   const [replyingOn, setReplyingOn] = useState<number | null>(null);
   const inStatus = all.filter((r) => inView(r, filter) || r.id === replyingOn);
   const inZone = (r: KitText, z: ZoneKey) => z === 'all' || (z === 'open' ? localTime(r.time_zone, now).ok : r.time_zone === z);
   const zones = [...new Set(all.map((r) => r.time_zone))].sort((a, b) => utcOffset(b, now) - utcOffset(a, now));
   // A search looks through every list, so a name is found whether or not they've been texted yet.
-  const listed = term ? all.filter((r) => matches(r, term)) : inStatus.filter((r) => inZone(r, zone) || r.id === replyingOn);
+  const listed = opened ? [opened] : term ? all.filter((r) => matches(r, term)) : inStatus.filter((r) => inZone(r, zone) || r.id === replyingOn);
   // Up next mixes the two so follow-ups (people who already know the name) never pile up behind new texts.
-  const shown = !term && filter === 'next' ? takeTurns(listed.filter((r) => r.status !== 'to_text'), listed.filter((r) => r.status === 'to_text')) : listed;
+  const shown = !opened && !term && filter === 'next' ? takeTurns(listed.filter((r) => r.status !== 'to_text'), listed.filter((r) => r.status === 'to_text')) : listed;
   const owners = [...new Set(everyone.map((r) => r.owner_id))];
   const ownerName = (id: string) => (id === profile?.id ? profile.full_name : people.data?.find((p) => p.id === id)?.full_name) ?? 'someone';
   const forOthers = owners.some((id) => id !== profile?.id);
@@ -156,6 +164,8 @@ export default function TextsPage() {
           </ul>
         </div>
       </Panel>
+
+      <ZoomBar />
 
       {isAdmin && <HandOut everyone={everyone} ownerName={ownerName} />}
       {isAdmin && everyone.length > 0 && <FollowUps everyone={everyone} ownerName={ownerName} />}
@@ -221,12 +231,18 @@ export default function TextsPage() {
         </div>
       )}
 
-      {term && !rows.isLoading && (
+      {opened && (
+        <div className="mb-3 flex items-center gap-2 text-[13px]">
+          <span className="text-2">Showing {opened.name} only.</span>
+          <Button size="sm" variant="ghost" onClick={() => setParams({}, { replace: true })}>Back to the list</Button>
+        </div>
+      )}
+      {term && !opened && !rows.isLoading && (
         <p className="text-2 mb-3 text-[13px]">{shown.length} {shown.length === 1 ? 'match' : 'matches'} for “{term}” across every list.</p>
       )}
       {rows.isLoading ? <Skeleton className="h-64" /> : shown.length ? (
         <div className="grid grid-cols-1 gap-3">
-          {visible.map((r) => <TextCard key={r.id} r={r} now={now} sender={ownerName(r.owner_id)} owner={isAdmin && owners.length > 1 ? ownerName(r.owner_id) : null}
+          {visible.map((r) => <TextCard key={r.id} r={r} startOpen={r.id === cardId} now={now} sender={ownerName(r.owner_id)} owner={isAdmin && owners.length > 1 ? ownerName(r.owner_id) : null}
             onReplying={(open) => setReplyingOn(open ? r.id : null)} />)}
           {shown.length > visible.length && (
             <Button variant="ghost" className="justify-self-center" onClick={() => setLimit((n) => n + SHOW)}>
@@ -243,6 +259,62 @@ export default function TextsPage() {
             : filter === 'due' ? `A 2nd text comes due ${FOLLOWUP_GAP_DAYS} days after the 1st, and a 3rd ${FOLLOWUP_GAP_DAYS} days after that, for anyone who hasn't answered.` : undefined} />
       )}
     </div>
+  );
+}
+
+/** When someone texts back, their card and conversation refresh by themselves. */
+function useIncoming() {
+  const { items } = useNotifications();
+  const qc = useQueryClient();
+  const done = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    const replies = items.filter((n) => n.kind === 'texts.reply');
+    if (!done.current) { done.current = new Set(replies.map((n) => n.id)); return; }
+    for (const n of replies) {
+      if (done.current.has(n.id)) continue;
+      done.current.add(n.id);
+      const kit = Number((n.data as { kit_id?: number } | null)?.kit_id);
+      if (kit) { void refreshKitRow(qc, kit); void qc.invalidateQueries({ queryKey: ['text-thread', kit] }); }
+    }
+  }, [items, qc]);
+}
+
+const ZOOM_SAYS: Record<string, { title: string; tone: 'success' | 'warning' }> = {
+  connected: { title: 'Zoom connected', tone: 'success' },
+  cancelled: { title: 'Zoom was not connected', tone: 'warning' },
+  expired: { title: 'That took too long. Tap Connect Zoom again.', tone: 'warning' },
+  no_number: { title: 'That Zoom login has no phone number', tone: 'warning' },
+  taken: { title: 'Someone else already connected that Zoom number', tone: 'warning' },
+  failed: { title: "Zoom didn't connect. Try again, or tell an admin.", tone: 'warning' },
+};
+
+/** Each rep connects their own Zoom once; after that replies arrive on the card and go out from it. */
+function ZoomBar() {
+  const { mine, ready } = useMyZoom();
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const [busy, setBusy] = useState(false);
+  const back = params.get('zoom');
+  useEffect(() => {
+    if (!back) return;
+    toast(ZOOM_SAYS[back] ?? ZOOM_SAYS.failed);
+    setParams((p) => { p.delete('zoom'); return p; }, { replace: true });
+  }, [back, setParams, toast]);
+  if (!ready || (mine && !mine.last_error)) return null;
+  return (
+    <Panel className="mb-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-[14px] font-bold">{mine ? 'Your last text had a problem' : 'Connect your Zoom'}</div>
+          <p className="text-2 text-[13px]">{mine?.last_error ?? 'Once. Then replies land on the card by themselves, with an answer ready for you to check and send.'}</p>
+        </div>
+        <Button variant="primary" loading={busy} onClick={async () => {
+          setBusy(true);
+          try { window.location.href = (await startZoom()).url; }
+          catch (e) { toast({ title: 'Not connected', body: (e as Error).message, tone: 'warning' }); setBusy(false); }
+        }}>{mine ? 'Reconnect Zoom' : 'Connect Zoom'}</Button>
+      </div>
+    </Panel>
   );
 }
 
@@ -374,15 +446,15 @@ function FollowUps({ everyone, ownerName }: { everyone: KitText[]; ownerName: (i
   );
 }
 
-function TextCard({ r, now, sender, owner, onReplying }: {
-  r: KitText; now: Date; sender: string; owner: string | null; onReplying: (open: boolean) => void;
+function TextCard({ r, now, sender, owner, onReplying, startOpen }: {
+  startOpen?: boolean; r: KitText; now: Date; sender: string; owner: string | null; onReplying: (open: boolean) => void;
 }) {
   const toast = useToast();
   const mark = useMarkText();
   const [busy, setBusy] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
   const [more, setMore] = useState(false);
-  const [replying, setReplyingState] = useState(false);
+  const [replying, setReplyingState] = useState(!!startOpen && r.status !== 'opted_out' && r.status !== 'to_text');
   const setReplying = (open: boolean) => { setReplyingState(open); onReplying(open); };
   const t = localTime(r.time_zone, now);
   const status = r.status as KitStatus;
