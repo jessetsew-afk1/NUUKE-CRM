@@ -15,7 +15,7 @@ import { useAuth } from '@/app/auth';
 import { dateTime, firstName } from '@/lib/format';
 import { PKT, fmtIn, zoneMeta } from '@/lib/timezones';
 import type { Meeting } from '@/lib/types';
-import { Skeleton } from '@/ui/kit';
+import { Button, Panel, Skeleton } from '@/ui/kit';
 import { HoldButton, Initial, SectionTitle } from '@/m/ui';
 import { useLook } from '@/m/look';
 import { BackButton } from '@/m/sheet';
@@ -175,9 +175,7 @@ export default function CloserCard() {
           <div className="grid gap-1.5">{notes.map((n) => <div key={n.id} className="glass rounded-[18px] px-3.5 py-2.5 text-[14px]">{n.body}</div>)}</div>
         </>
       )}
-      {midnight
-        ? <AfterTheCall s={s} meeting={meeting.data ?? null} left={left} />
-        : <Signed leadId={s.id} won={s.stage === 'won'} notes={s.notes} />}
+      <AfterTheCall s={s} meeting={meeting.data ?? null} left={left} midnight={midnight} />
       <FilePlayer file={play?.file ?? null} onClose={closePlayer} kicker={play ? (play.file.kind === 'video' ? `Clip ${play.n}` : play.file.name) : undefined}
         title={play ? who(s) : undefined} sub={play ? `What we sent ${first}` : undefined} />
     </div>
@@ -251,9 +249,10 @@ function TenSeconds({ s, first }: { s: Sample; first: string }) {
 
 /**
  * After the call: No-show and Held log the meeting's outcome with the same update the Meetings page makes;
- * holding Won makes their project, as "Hold · they signed" did. Pinned above the tab bar, like the board.
+ * holding Won makes their project, as "Hold · they signed" did. Pinned above the tab bar, like the board (in the
+ * classic look, a glass bar: above its tab bar on a phone, at the foot of the page on a computer).
  */
-function AfterTheCall({ s, meeting, left }: { s: Sample; meeting: Meeting | null; left: number | null }) {
+function AfterTheCall({ s, meeting, left, midnight }: { s: Sample; meeting: Meeting | null; left: number | null; midnight: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
@@ -280,6 +279,40 @@ function AfterTheCall({ s, meeting, left }: { s: Sample; meeting: Meeting | null
     toast({ title: 'Signed. Their project is ready.', tone: 'celebrate' });
     navigate(`/projects/${data}?new=1`);
   };
+  if (!midnight) {
+    const button = (status: 'no_show' | 'completed', label: string) => {
+      const on = meeting?.status === status;
+      return (
+        <Button size="lg" variant={on ? 'primary' : 'glass'} aria-pressed={on} disabled={!can || !!busy} loading={busy === status}
+          icon={on ? <Check className="size-4" strokeWidth={3} /> : undefined} onClick={() => void set(status)}>
+          {label}
+        </Button>
+      );
+    };
+    return (
+      <div className="sticky bottom-[calc(max(12px,env(safe-area-inset-bottom))+76px)] z-10 mt-6 lg:bottom-5">
+        <Panel strong className="flex flex-wrap items-center gap-x-6 gap-y-3 !p-4 shadow-[var(--shadow-lift)]">
+          <div className="min-w-[240px] flex-1">
+            <h3 className="text-[15px] font-bold">After the call</h3>
+            <p className="text-2 mt-0.5 text-[13px]">
+              {!meeting ? 'No-show and Held open once an admin books the meeting.' : !can ? 'No-show and Held open at call time.' : 'Log how it went: it shows on Meetings like every other call.'}
+              {s.stage === 'won' && existing ? ' They signed: their project is ready.' : ' Hold Won when they sign: it makes their project with you, the project manager who made the sample and the admins, then opens it.'}
+            </p>
+          </div>
+          <div className="grid w-full grid-cols-3 gap-2 sm:w-auto sm:grid-cols-[minmax(116px,auto)_minmax(116px,auto)_190px]">
+            {button('no_show', 'No-show')}
+            {button('completed', 'Held')}
+            {s.stage === 'won' && existing ? (
+              <Link to={`/projects/${existing}`} className="inline-flex h-12 items-center justify-center rounded-2xl bg-ok px-5 text-[15px] font-semibold text-white hover:brightness-105">Their project</Link>
+            ) : (
+              <HoldButton onDone={() => void won()} busy={busy === 'won'} holding="Keep holding…" fill="rgba(255,255,255,.3)"
+                buttonClassName="!h-12 !rounded-2xl !bg-ok !text-white !text-[15px]">Hold · Won</HoldButton>
+            )}
+          </div>
+        </Panel>
+      </div>
+    );
+  }
   const pill = (status: 'no_show' | 'completed', label: string) => {
     const on = meeting?.status === status;
     return (
@@ -290,7 +323,7 @@ function AfterTheCall({ s, meeting, left }: { s: Sample; meeting: Meeting | null
     );
   };
   return (
-    <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+82px)] z-10 -mx-4 mt-5 bg-gradient-to-t from-black from-75% to-transparent px-4 pb-2 pt-6 lg:bottom-0">
+    <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+82px)] z-10 -mx-4 mt-5 bg-gradient-to-t from-black from-75% to-transparent px-4 pb-2 pt-6">
       <div className="mx-1 mb-2 flex items-baseline justify-between gap-3 text-[12px] font-extrabold text-[#9a9aa3]">
         <span>After the call</span>
         <span className="truncate font-semibold">{!meeting ? 'an admin books the meeting first' : !can ? 'No-show and Held open at call time' : 'hold Won when they sign'}</span>
@@ -306,29 +339,5 @@ function AfterTheCall({ s, meeting, left }: { s: Sample; meeting: Meeting | null
         )}
       </div>
     </div>
-  );
-}
-
-/** They signed: make their project with the same people the WhatsApp groups had, and open it. */
-function Signed({ leadId, won, notes }: { leadId: number; won: boolean; notes: string }) {
-  const navigate = useNavigate();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const existing = notes.match(/Project: \/projects\/(\d+)/)?.[1];
-  if (won && existing) {
-    return <Link to={`/projects/${existing}`} className="m-press mt-6 flex h-[58px] items-center justify-center rounded-full bg-mint font-extrabold text-[#04140d]">Open their project</Link>;
-  }
-  return (
-    <HoldButton className="mt-6" tone="white" busy={busy} hint="Makes their project with you, the project manager who made the sample, and the admins, then opens it."
-      onDone={async () => {
-        setBusy(true);
-        const { data, error } = await (supabase as unknown as SupabaseClient<any>).rpc('start_client_project', { p_lead: leadId }); // eslint-disable-line @typescript-eslint/no-explicit-any
-        setBusy(false);
-        if (error) { toast({ title: error.message, tone: 'danger' }); return; }
-        toast({ title: 'Signed. Their project is ready.', tone: 'celebrate' });
-        navigate(`/projects/${data}?new=1`);
-      }}>
-      Hold · they signed
-    </HoldButton>
   );
 }

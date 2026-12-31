@@ -2,6 +2,7 @@
  * Midnight Dialer home, for salespeople (the "Home (Today)" board): the day's calls in big type, the white ring
  * card, hold to start dialing, the cards waiting, who's on right now and the next meeting with Join.
  * Holding starts the same dial session as the classic page, and "What to dial" sets the same filters.
+ * The classic Dialer page shows "Right now" and the meetings from the same hooks (useTeamOnline, useMeetingsBooked).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -29,13 +30,26 @@ function mood(dials: number, target: number) {
   return p < 0.25 ? 'Warming up.' : p < 0.5 ? 'Good pace.' : p < 0.85 ? 'Strong start.' : 'Nearly there.';
 }
 
+/**
+ * My meetings at a glance, for both looks' Dialer home: the scheduled ones still to come (or under way for up to
+ * 30 minutes), soonest first, and how many I booked today.
+ */
+export function useMeetingsBooked() {
+  const meetings = useMeetings();
+  const now = Date.now();
+  const all = meetings.data ?? [];
+  const upcoming = all.filter((m) => m.status === 'scheduled' && Date.parse(m.starts_at) >= now - 30 * 60_000);
+  const bookedToday = all.filter((m) => localISO(new Date(m.created_at)) === localISO()).length;
+  return { meetings, upcoming, bookedToday };
+}
+
 export function MidnightDialerHome({ filters, setFilters, onStart }: { filters: QueueFilters; setFilters: (f: QueueFilters) => void; onStart: () => void }) {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const today = useToday();
   const sheets = useMySheets();
   const summary = useQueueSummary(filters);
-  const meetings = useMeetings();
+  const { meetings, upcoming, bookedToday } = useMeetingsBooked();
   const [picking, setPicking] = useState(false);
   const t = today.data;
   const ready = summary.data ? summary.data.due_followups + summary.data.fresh + summary.data.skipped : 0;
@@ -47,10 +61,6 @@ export function MidnightDialerHome({ filters, setFilters, onStart }: { filters: 
     if (filters.sheet && sheets.data && !sheet) setFilters({ ...filters, sheet: null });
   }, [filters, sheets.data, sheet, setFilters]);
 
-  const now = Date.now();
-  const all = meetings.data ?? [];
-  const upcoming = all.filter((m) => m.status === 'scheduled' && Date.parse(m.starts_at) >= now - 30 * 60_000);
-  const bookedToday = all.filter((m) => localISO(new Date(m.created_at)) === localISO()).length;
   const target = t?.target ?? 250;
   const pct = t && target > 0 ? Math.min(1, t.dials / target) : 0;
   const filterParts = sheet ? [sheet.name] : [...filters.services, ...filters.platforms, filters.from || filters.to ? `${filters.from ?? '…'} → ${filters.to ?? '…'}` : ''].filter(Boolean);
@@ -149,14 +159,20 @@ export function MidnightDialerHome({ filters, setFilters, onStart }: { filters: 
 }
 
 /* ------------------------------------------------------------------------ right now */
-/** The sales team with the app open right now (green dot), then the rest, dimmed. */
-function RightNow() {
+/** The rest of the sales team (not me), the ones with the app open right now first; for "Right now" in both looks. */
+export function useTeamOnline() {
   const { profile } = useAuth();
   const people = usePeople();
   const online = useOnline();
   const team = useMemo(() => (people.data ?? [])
     .filter((p) => p.is_active && p.role === 'sales' && p.id !== profile?.id)
     .sort((a, b) => Number(online.has(b.id)) - Number(online.has(a.id)) || a.full_name.localeCompare(b.full_name)), [people.data, online, profile?.id]);
+  return { team, online };
+}
+
+/** The sales team with the app open right now (green dot), then the rest, dimmed. */
+function RightNow() {
+  const { team, online } = useTeamOnline();
   if (!team.length) return null;
   const live = team.filter((p) => online.has(p.id));
   const on = live.length;
@@ -191,13 +207,15 @@ function RightNow() {
 }
 
 /* --------------------------------------------------------------------- next meeting */
-function where(location: string | null) {
+/** "Zoom", "Google Meet", "Teams" or "Video call" for a meeting link; a typed place as it is. */
+export function where(location: string | null) {
   if (!location) return 'Meeting';
   if (!/^https?:/i.test(location)) return location;
   const host = (() => { try { return new URL(location).hostname; } catch { return ''; } })();
   return /zoom\./.test(host) ? 'Zoom' : /meet\.google\./.test(host) ? 'Google Meet' : /teams\./.test(host) ? 'Teams' : 'Video call';
 }
-function when(starts: Date) {
+/** "in 42 minutes", "later today", "tomorrow" or the day. */
+export function when(starts: Date) {
   const mins = Math.round((starts.getTime() - Date.now()) / 60_000);
   if (mins <= 0) return 'now';
   if (mins < 60) return `in ${mins} minute${mins === 1 ? '' : 's'}`;
