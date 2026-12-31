@@ -99,7 +99,7 @@ export default function MeetingsBoard() {
   const google = useGoogle();
   const qc = useQueryClient();
   const { midnight } = useLook();
-  const slotsQ = useCloserMeetings(midnight);
+  const slotsQ = useCloserMeetings(true);
   const short = useShort();
   // Back from Google's consent screen.
   useEffect(() => {
@@ -127,18 +127,22 @@ export default function MeetingsBoard() {
   });
   const [sending, setSending] = useState<number | null>(null);
   const load = (id: string) => booked.filter((s) => s.closer_id === id && new Date(s.meeting_time!).toDateString() === today).length;
-  // Midnight: who's free when, from the closers' booked meetings (and booked samples, in case meetings can't be read).
+  // Who's free when (both looks), from the closers' booked meetings (and booked samples, in case meetings can't be read).
   const slots = useMemo<Slot[]>(() => [...(slotsQ.data ?? []),
     ...booked.filter((s) => s.closer_id && !(slotsQ.data ?? []).length).map((s) => ({ owner_id: s.closer_id!, starts_at: s.meeting_time!, duration_minutes: 30 }))], [slotsQ.data, booked]);
   const weekLoad = (id: string) => slots.filter((m) => m.owner_id === id && thisWeek(m.starts_at)).length;
+  /** The closer free at their time with the fewest meetings this week. */
+  const freeCloser = (s: Sample) => (s.meeting_time
+    ? closers.filter((c) => !busyAt(slots, c.id, s.meeting_time!)).sort((a, b) => weekLoad(a.id) - weekLoad(b.id))[0] ?? null : null);
   const suggest = (s: Sample) => {
     if (!s.meeting_time) return null;
-    const free = closers.filter((c) => !busyAt(slots, c.id, s.meeting_time!)).sort((a, b) => weekLoad(a.id) - weekLoad(b.id));
-    return free[0] ? `Suggested: ${firstName(free[0].full_name)} · free ${whenWords(s.meeting_time, theirTz(s))}` : 'Every closer is booked then: pick another time';
+    const free = freeCloser(s);
+    return free ? `Suggested: ${firstName(free.full_name)} · free ${whenWords(s.meeting_time, theirTz(s))}` : 'Every closer is booked then: pick another time';
   };
   const emails = waiting.map((s) => s.email.toLowerCase()).sort().join(',');
+  // Where each prospect is (the city on their outreach row), for the cards.
   const places = useQuery({
-    queryKey: ['samples', 'places', emails], enabled: midnight && !!emails,
+    queryKey: ['samples', 'places', emails], enabled: !!emails,
     queryFn: async () => new Map(((await db.from('email_queue').select('email,country').in('email', emails.split(','))).data ?? [])
       .map((r: { email: string; country: string | null }) => [r.email.toLowerCase(), r.country ?? ''])),
   });
@@ -228,6 +232,9 @@ export default function MeetingsBoard() {
               </motion.div>
             );
           }
+          const line = suggest(s);
+          const pickFree = freeCloser(s);
+          const place = places.data?.get(s.email.toLowerCase());
           return (
             <motion.div key={s.id} layout role="button" tabIndex={0} onClick={() => setPick({ s, closer: null })}
               onKeyDown={(e) => { if (e.key === 'Enter') setPick({ s, closer: null }); }}
@@ -239,7 +246,7 @@ export default function MeetingsBoard() {
               </span>
               <div className="m-display text-[20px] leading-tight tracking-[-0.02em]">{who(s)}</div>
               <div className="mt-1.5 flex items-end justify-between gap-3">
-                <div className="min-w-0 text-[13px] text-[#6e6e76]">{`${OFFER[offerOf(s)].label}${s.views ? ` · opened ${s.views}×` : ''}`}</div>
+                <div className="min-w-0 text-[13px] text-[#6e6e76]">{[`${OFFER[offerOf(s)].label}${s.views ? ` · opened ${s.views}×` : ''}`, place].filter(Boolean).join(' · ')}</div>
                 <div className="flex-none text-right">
                   {s.meeting_time ? (
                     <>
@@ -251,6 +258,17 @@ export default function MeetingsBoard() {
               </div>
               {s.meeting_quote && <div className="mt-2.5 rounded-2xl bg-[#f2f2f6] px-3 py-2 text-[13px] leading-snug">{`“${s.meeting_quote}”`}</div>}
               {off && <div className="mt-2 text-[12px] font-extrabold text-[#ff453a]">Outside office hours (4 pm – 4 am PKT): pick another time when you give it out.</div>}
+              {line && !off && (
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                  <span className="text-[12px] font-extrabold text-iris">{line}</span>
+                  {pickFree && (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); setPick({ s, closer: pickFree }); }}
+                      className="h-8 rounded-xl bg-iris/10 px-3 text-[13px] font-bold text-[#4b2fd6] hover:bg-iris/15">
+                      {`Give it to ${firstName(pickFree.full_name)}`}
+                    </button>
+                  )}
+                </div>
+              )}
             </motion.div>
           );
         })}
@@ -293,7 +311,7 @@ export default function MeetingsBoard() {
 
       {/* The closers: drop a card on one. */}
       {midnight ? (
-        <div className={clsx('fixed inset-x-0 z-20 bg-gradient-to-b from-transparent to-black/95 to-[26%] px-3 lg:left-[288px]', short ? 'pt-3' : 'pt-7')} style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom) + 4px) + 72px)', paddingBottom: 8 }}>
+        <div className={clsx('fixed inset-x-0 z-20 bg-gradient-to-b from-transparent to-black/95 to-[26%] px-3', short ? 'pt-3' : 'pt-7')} style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom) + 4px) + 72px)', paddingBottom: 8 }}>
           <div className={clsx('mx-auto max-w-[720px] justify-between px-2 pb-2.5 text-[12px] font-extrabold text-[#9a9aa3]', short && !drag ? 'hidden' : 'flex')}>
             <span>{drag ? (drag.over ? `Let go to give it to ${firstName(closers.find((c) => c.id === drag.over)?.full_name)}` : 'Drop on a closer') : focus ? 'Sales team · green = free at that time' : 'Sales team'}</span>
             <span>this week</span>
@@ -320,17 +338,33 @@ export default function MeetingsBoard() {
           </div>
         </div>
       ) : (
-      <div className="fixed inset-x-0 z-20 px-4 lg:left-[288px]" style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom) + 4px) + 80px)' }}>
-        <div className="glass-strong no-scrollbar mx-auto flex max-w-[720px] gap-2 overflow-x-auto rounded-[28px] p-2.5">
-          {closers.map((c) => (
-            <button key={c.id} type="button" data-closer={c.id}
-              onClick={() => waiting[0] && setPick({ s: waiting[0], closer: c })}
-              className={clsx('m-press flex w-[74px] flex-none flex-col items-center gap-1 rounded-[20px] py-2 transition-colors', drag?.over === c.id ? 'bg-iris text-white' : 'hover:bg-[var(--fill)]')}>
-              <Initial name={c.full_name ?? '?'} size={42} />
-              <span className="max-w-full truncate px-1 text-[12px] font-extrabold">{firstName(c.full_name)}</span>
-              <span className={clsx('text-[10px] font-bold', drag?.over === c.id ? 'text-white/80' : 'text-3')}>{`${load(c.id)} today`}</span>
-            </button>
-          ))}
+      // Above the tab bar below a computer's width; at the foot of the page beside the sidebar on one.
+      <div className="fixed inset-x-0 bottom-[calc(max(14px,env(safe-area-inset-bottom)+4px)+80px)] z-20 px-4 lg:bottom-5 lg:left-[288px]">
+        <div className="glass-strong mx-auto max-w-[720px] rounded-[28px] p-2.5">
+          <div className="text-2 flex justify-between gap-3 px-2 pb-1.5 pt-0.5 text-[12px] font-bold">
+            <span className="truncate">{drag ? (drag.over ? `Let go to give it to ${firstName(closers.find((c) => c.id === drag.over)?.full_name)}` : 'Drop on a closer') : focus ? 'Sales team · green = free at that time' : 'Sales team'}</span>
+            <span className="shrink-0">booked this week</span>
+          </div>
+          <div className="no-scrollbar flex gap-2 overflow-x-auto">
+            {closers.map((c) => {
+              const over = drag?.over === c.id;
+              const free = focus?.meeting_time ? !busyAt(slots, c.id, focus.meeting_time) : null;
+              return (
+                <button key={c.id} type="button" data-closer={c.id}
+                  onClick={() => waiting[0] && setPick({ s: waiting[0], closer: c })}
+                  aria-label={`Give the meeting to ${firstName(c.full_name)}${free == null ? '' : free ? ' (free then)' : ' (busy then)'}`}
+                  title={`${c.full_name}: ${weekLoad(c.id)} booked this week, ${load(c.id)} today`}
+                  className={clsx('m-press flex w-[74px] flex-none flex-col items-center gap-1 rounded-[20px] py-2 transition-colors', over ? 'bg-iris text-white' : 'hover:bg-[var(--fill)]')}>
+                  <span className="relative">
+                    <Initial name={c.full_name ?? '?'} size={42} />
+                    {free != null && <span aria-hidden className={clsx('absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full ring-[3px] ring-[var(--canvas)]', free ? 'bg-ok' : 'bg-[#8e8aa0]')} />}
+                  </span>
+                  <span className="max-w-full truncate px-1 text-[12px] font-extrabold">{firstName(c.full_name)}</span>
+                  <span className={clsx('text-[10px] font-bold', over ? 'text-white/80' : 'text-3')}>{`${weekLoad(c.id)} booked`}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
       )}

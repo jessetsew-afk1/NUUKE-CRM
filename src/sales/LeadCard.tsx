@@ -16,6 +16,7 @@ import { Button, Pill, spring } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { ago, day, dateTime, friendly } from '@/lib/format';
 import { EditLeadSheet } from './EditLeadSheet';
+import { LocalTime } from './LocalTime';
 import { ColdBody, ColdContact, ColdPills, ColdSubline } from './ColdCard';
 
 /* ---------------------------------------------------------------- helpers */
@@ -99,7 +100,7 @@ function Row({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 
 /* ------------------------------------------------------------------- card */
 export function LeadCard({
-  lead, outcomes, maxAttempts, showHistory = true, compact, onEdited, fillFields, script, onCall,
+  lead, outcomes, maxAttempts, showHistory = true, compact, onEdited, fillFields, script, onCall, localTime,
 }: {
   lead: Lead;
   outcomes: Map<string, LeadOutcome>;
@@ -114,6 +115,8 @@ export function LeadCard({
   script?: ReactNode;
   /** Called when the rep presses Call (Zoom still opens as before). */
   onCall?: () => void;
+  /** Shows the lead's own time now, next to the country (the classic look's lead sheet). */
+  localTime?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const zoomLink = useZoomLink();
@@ -150,6 +153,7 @@ export function LeadCard({
         </div>
         <div className="text-2 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] font-medium">
           {lead.country && <span className="inline-flex items-center gap-1.5"><Globe className="size-3.5" />{lead.country}</span>}
+          {localTime && <LocalTime lead={lead} label className="gap-1.5" iconClassName="size-3.5" />}
           {cold ? <ColdSubline cold={cold} /> : <span className="inline-flex items-center gap-1.5"><CalendarClock className="size-3.5" />Enquired {day(lead.lead_date)}</span>}
           {lead.last_attempt_at && <span className="inline-flex items-center gap-1.5"><Repeat className="size-3.5" />Last call {ago(lead.last_attempt_at)}</span>}
         </div>

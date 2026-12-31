@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  BookOpen, CalendarClock, ChevronDown, FileSpreadsheet, Filter, Flame, Headphones, Inbox, Play, Repeat, RotateCcw, SkipForward, Sparkles,
-  Square, Timer, X,
+  BookOpen, CalendarCheck, CalendarClock, ChevronDown, FileSpreadsheet, Filter, Flame, Headphones, Inbox, Play, Repeat, RotateCcw, Search, SkipForward, Sparkles,
+  Square, Timer, Users, Video, X,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { format } from 'date-fns';
+import clsx from 'clsx';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/app/auth';
 import { useSettings } from '@/data/common';
@@ -13,10 +15,10 @@ import {
   useToday, type QueueFilters,
 } from '@/data/sales';
 import { releaseSheetLeads, useMySheets } from '@/data/sheets';
-import type { Lead, MySheet, TodayStats } from '@/lib/types';
+import type { Lead, Meeting, MySheet, Profile, TodayStats } from '@/lib/types';
 import { Agent } from '@/agent/Agent';
 import type { Mood } from '@/agent/catalog';
-import { Button, Chip, Empty, Input, Kbd, PageHeader, Panel, ProgressBar, Ring, Skeleton } from '@/ui/kit';
+import { Button, Chip, Empty, Input, Kbd, PageHeader, Panel, PanelHeader, ProgressBar, Ring, Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { LeadCard } from '@/sales/LeadCard';
 import { OutreachPanel } from '@/sales/OutreachPanel';
@@ -26,7 +28,8 @@ import { Instructions, SheetGuide } from '@/sales/ColdCard';
 import { celebrate } from '@/lib/celebrate';
 import { addDaysISO, clock, count, firstName, greeting, localISO } from '@/lib/format';
 import { useLook } from '@/m/look';
-import { MidnightDialerHome } from '@/m/sales/Home';
+import { MidnightDialerHome, useMeetingsBooked, useTeamOnline, when, where } from '@/m/sales/Home';
+import { Initial } from '@/m/ui';
 
 const FILTER_KEY = 'nuuke-dialer-filters';
 
@@ -75,6 +78,8 @@ function Setup({ filters, setFilters, onStart }: { filters: QueueFilters; setFil
   const sheets = useMySheets();
   const summary = useQueueSummary(filters);
   const navigate = useNavigate();
+  const { team, online } = useTeamOnline();
+  const booked = useMeetingsBooked();
   const t = today.data;
   const ready = summary.data ? summary.data.due_followups + summary.data.fresh + summary.data.skipped : 0;
   const sheet = sheets.data?.find((x) => x.id === filters.sheet) ?? null;
@@ -95,19 +100,30 @@ function Setup({ filters, setFilters, onStart }: { filters: QueueFilters; setFil
     { label: 'Last 90 days', from: addDaysISO(todayISO, -89), to: todayISO },
   ];
 
+  const findLeads = useCallback(() => navigate('/sales/leads?find=1'), [navigate]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'INPUT' && ready > 0) onStart();
+      const el = e.target as HTMLElement;
+      // Not while typing, and not on a link (Enter on "Join" opens the meeting, it doesn't start dialing).
+      const typing = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
+      if (e.key === 'Enter' && !typing && !el.closest('a[href]') && ready > 0) onStart();
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); findLeads(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ready, onStart]);
+  }, [ready, onStart, findLeads]);
 
   return (
     <>
-      <PageHeader eyebrow={greeting()} title={`Let's dial, ${firstName(profile?.full_name)}`} sub="Pick what you want to work on, press Start, and take it one card at a time." />
+      <PageHeader eyebrow={greeting()} title={`Let's dial, ${firstName(profile?.full_name)}`} sub="Pick what you want to work on, press Start, and take it one card at a time."
+        right={(
+          <Button variant="glass" icon={<Search className="size-4" />} onClick={findLeads} title="Search my leads by name, number, email or service">
+            Search my leads<span className="ml-0.5 hidden [@media(pointer:fine)]:inline-grid"><Kbd>/</Kbd></span>
+          </Button>
+        )} />
 
       <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
+        <div className="grid min-w-0 content-start gap-5">
         <Panel strong className="relative overflow-hidden !p-7">
           <div className="absolute -right-24 -top-24 size-72 rounded-full bg-iris/25 blur-3xl" />
           <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-center">
@@ -158,6 +174,13 @@ function Setup({ filters, setFilters, onStart }: { filters: QueueFilters; setFil
             </div>
           </div>
         </Panel>
+
+        {/* Side by side, except where the filters' column leaves this one too narrow (a 1280 px screen). */}
+        <div className={clsx('grid gap-5', team.length > 0 && 'md:max-xl:grid-cols-2 min-[1400px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')}>
+          {team.length > 0 && <RightNowPanel team={team} online={online} />}
+          <MeetingsPanel upcoming={booked.upcoming} bookedToday={booked.bookedToday} loading={booked.meetings.isLoading} />
+        </div>
+        </div>
 
         <Panel>
           <div className="mb-4 flex items-center justify-between">
@@ -211,6 +234,83 @@ function Setup({ filters, setFilters, onStart }: { filters: QueueFilters; setFil
         </Panel>
       </div>
     </>
+  );
+}
+
+/** Who else on the sales team has the app open right now (the phone look's "Right now"), as a glass panel. */
+function RightNowPanel({ team, online }: { team: Profile[]; online: Set<string> }) {
+  const live = team.filter((p) => online.has(p.id));
+  // The faces are the people on now; before anyone is, the team, dimmed.
+  const pool = live.length ? live : team;
+  const shown = pool.slice(0, pool.length > 6 ? 5 : 6);
+  const names = live.map((p) => firstName(p.full_name));
+  return (
+    <Panel>
+      <PanelHeader title={<span className="flex items-center gap-2"><Users className="size-4" /> Right now</span>}
+        right={<span className="text-2 shrink-0 text-[13px] font-semibold">{live.length ? `${live.length} of ${team.length} online` : 'Nobody else on yet'}</span>} />
+      <div className="flex items-center">
+        {shown.map((p) => {
+          const on = online.has(p.id);
+          return (
+            <span key={p.id} title={`${p.full_name}${on ? ' · online' : ''}`} className="relative -ml-2 rounded-full border-[3px] border-[var(--canvas)] bg-[var(--canvas)] first:ml-0">
+              <Initial name={p.full_name} size={32} className={clsx(!on && 'opacity-45')} />
+              {on && <span aria-hidden className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full bg-ok ring-2 ring-[var(--canvas)]" />}
+            </span>
+          );
+        })}
+        {pool.length > shown.length && (
+          <span className="text-2 relative -ml-2 grid size-[38px] place-items-center rounded-full border-[3px] border-[var(--canvas)] bg-[var(--fill-2)] text-[12px] font-extrabold">+{pool.length - shown.length}</span>
+        )}
+      </div>
+      <p className="text-2 mt-3 line-clamp-2 text-[13px]">
+        {names.length ? `${names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(names.length === 2 ? ' and ' : ', ')} ${names.length === 1 ? 'is' : 'are'} on` : 'The faces turn green as your team opens the app.'}
+      </p>
+    </Panel>
+  );
+}
+
+/** Meetings coming up (and how many I booked today), and the next one with Join: the phone look's ring card and meeting row. */
+function MeetingsPanel({ upcoming, bookedToday, loading }: { upcoming: Meeting[]; bookedToday: number; loading: boolean }) {
+  const next = upcoming[0];
+  return (
+    <Panel>
+      <PanelHeader title={<span className="flex items-center gap-2"><CalendarCheck className="size-4" /> Meetings booked</span>}
+        right={<Link to="/sales/meetings" className="shrink-0 text-[13px] font-bold text-iris hover:underline">All meetings</Link>} />
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="tabular font-display text-[30px] font-extrabold leading-none tracking-tight">{loading ? '–' : count(upcoming.length)}</span>
+        <span className="text-2 text-[13px]">coming up</span>
+        {bookedToday > 0 && <span className="text-[13px] font-bold text-ok">+{bookedToday} booked today</span>}
+      </div>
+      {next ? <NextMeetingRow m={next} /> : !loading && <p className="text-3 mt-4 text-[13px]">Nothing coming up. Choose “Meeting booked” on a call to add one.</p>}
+    </Panel>
+  );
+}
+
+function NextMeetingRow({ m }: { m: Meeting }) {
+  const d = new Date(m.starts_at);
+  const join = m.location && /^https?:/i.test(m.location) ? m.location : null;
+  const soon = d.getTime() - Date.now() < 60 * 60_000;
+  return (
+    <div className="fill mt-4 flex items-center gap-3 rounded-2xl p-2">
+      <Link to="/sales/meetings" className="flex min-w-0 flex-1 items-center gap-3" title={`${m.title} · open Meetings`}>
+        <span className={clsx('grid w-[56px] shrink-0 place-items-center rounded-xl py-1', soon ? 'bg-iris text-white' : 'bg-[var(--fill-2)]')}>
+          <span className="tabular text-[14px] font-extrabold leading-tight">{format(d, 'h:mm')}</span>
+          <span className={clsx('text-[11px] font-bold', !soon && 'text-3')}>{format(d, 'a')}</span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[14px] font-bold">{m.title}</span>
+          <span className="text-2 block truncate text-[12px]">{`${where(m.location)} · ${when(d)}`}</span>
+        </span>
+      </Link>
+      {join ? (
+        <a href={join} target="_blank" rel="noreferrer"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--btn)] px-3 text-[13px] font-semibold text-[color:var(--btn-text)] hover:brightness-110">
+          <Video className="size-3.5" />Join
+        </a>
+      ) : (
+        <Link to="/sales/meetings" className="glass inline-flex h-8 shrink-0 items-center rounded-xl px-3 text-[13px] font-semibold hover:bg-[var(--glass-strong)]">Open</Link>
+      )}
+    </div>
   );
 }
 
