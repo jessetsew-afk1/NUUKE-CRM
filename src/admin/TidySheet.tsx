@@ -7,6 +7,7 @@ import type { Profile } from '@/lib/types';
 import { AgentAvatar } from '@/shell/AgentAvatar';
 import { Button, Chip, Sheet } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { count } from '@/lib/format';
 
 interface Row { dialer: string; whole_sheet: boolean; leads: number; own_repeats: number; shared: number; after: number }
@@ -25,6 +26,7 @@ export function TidySheet({ open, onClose, reps }: { open: boolean; onClose: () 
   const [report, setReport] = useState<Report | null>(null);
   const [busy, setBusy] = useState<'preview' | 'apply' | null>(null);
   const toast = useToast();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(whole)); } catch { /* ignore */ } }, [whole]);
   useEffect(() => { setReport(null); }, [whole, open]);
@@ -53,7 +55,9 @@ export function TidySheet({ open, onClose, reps }: { open: boolean; onClose: () 
           <Button variant="glass" icon={<Search className="size-4" />} loading={busy === 'preview'} disabled={!!busy} onClick={() => run(false)}>Preview</Button>
           <Button variant="primary" icon={<Check className="size-4" />} loading={busy === 'apply'}
             disabled={!!busy || !report || report.applied || total + report.do_not_call_elsewhere + report.meeting_elsewhere === 0}
-            onClick={() => { if (window.confirm(`Remove ${n(total, 'repeated card')}? Their call history moves onto the card that stays. This can't be undone.`)) void run(true); }}>
+            onClick={async () => {
+              if (await confirm({ title: `Remove ${n(total, 'repeated card')}?`, body: "Their call history moves onto the card that stays. This can't be undone.", confirm: 'Remove', danger: true })) void run(true);
+            }}>
             {report && !report.applied ? `Remove ${n(total, 'repeat')}` : 'Remove repeats'}
           </Button>
         </div>

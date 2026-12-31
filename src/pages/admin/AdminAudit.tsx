@@ -6,7 +6,7 @@ import { useAudit } from '@/data/admin';
 import { must, supabase } from '@/lib/supabase';
 import type { AuditEntry, Profile } from '@/lib/types';
 import { AgentAvatar } from '@/shell/AgentAvatar';
-import { Empty, Input, PageHeader, Panel, Picker, Segmented, Skeleton } from '@/ui/kit';
+import { DateField, Empty, PageHeader, Panel, Picker, Segmented, Skeleton } from '@/ui/kit';
 import { addDaysISO, localISO, time } from '@/lib/format';
 
 const ENTITY_LABEL: Record<string, string> = {
@@ -79,8 +79,8 @@ export default function AdminAudit() {
           {tab === 'changes' && (
             <Picker className="w-[180px]" value={entity} onChange={setEntity} options={[{ value: '__all', label: 'Anything' }, ...Object.entries(ENTITY_LABEL).map(([k, v]) => ({ value: k, label: v.charAt(0).toUpperCase() + v.slice(1) }))]} />
           )}
-          <Input type="date" className="w-[160px]" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
-          <Input type="date" className="w-[160px]" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" />
+          <DateField className="w-[160px]" placeholder="From" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
+          <DateField className="w-[160px]" placeholder="To" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" />
         </div>
       </Panel>
 

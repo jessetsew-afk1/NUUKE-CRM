@@ -7,6 +7,7 @@ import { useAuth } from '@/app/auth';
 import { must, rpc, supabase } from '@/lib/supabase';
 import type { Lead, QuickMessage } from '@/lib/types';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { Button, Spinner } from '@/ui/kit';
 import { copyText } from './LeadCard';
 
@@ -50,6 +51,7 @@ export function QuickMessages({ lead, company }: { lead: Lead; company: string }
   const list = useQuickMessages();
   const qc = useQueryClient();
   const toast = useToast();
+  const confirm = useConfirm();
   const [adding, setAdding] = useState(false);
   const key = ['quick-messages', profile?.id];
   const vars = {
@@ -98,7 +100,7 @@ export function QuickMessages({ lead, company }: { lead: Lead; company: string }
               <motion.div key={m.id} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
                 <QuickCard msg={m} vars={vars}
                   onSave={(title, body) => save.mutateAsync({ id: m.id, title, body })}
-                  onDelete={() => { if (window.confirm('Delete this quick message?')) remove.mutate(m.id); }}
+                  onDelete={async () => { if (await confirm({ title: 'Delete this quick message?', confirm: 'Delete', danger: true })) remove.mutate(m.id); }}
                   onUp={idx > 0 ? () => move.mutate({ a: m, b: items[idx - 1] }) : undefined}
                   onDown={idx < items.length - 1 ? () => move.mutate({ a: m, b: items[idx + 1] }) : undefined} />
               </motion.div>

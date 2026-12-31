@@ -10,7 +10,7 @@ import { CalendarRange, ListChecks } from 'lucide-react';
 import { PLATFORMS, useProjectRefresh, type ProjectWithTeam } from '@/data/projects';
 import { addChecklist, CHECKLISTS, planClipMonth } from '@/data/work';
 import { localISO } from '@/lib/format';
-import { Button, Input, Sheet } from '@/ui/kit';
+import { Button, DateField, Input, Sheet } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 
 const CHOICES = ['instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'x'];
@@ -54,7 +54,7 @@ export function PlanSheet({ project, open, onClose, isNew }: { project: ProjectW
           <div className="mb-3 flex items-center gap-2 text-[15px] font-extrabold"><CalendarRange className="size-4 text-iris" />Clips</div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1.4fr_1fr]">
             <Input label="How many" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, '').slice(0, 3))} />
-            <Input label="First post" className="order-last col-span-2 sm:order-none sm:col-span-1" type="date" value={start} onChange={(e) => setStart(e.target.value || start)} />
+            <DateField label="First post" className="order-last col-span-2 sm:order-none sm:col-span-1" value={start} onChange={(e) => setStart(e.target.value || start)} />
             <Input label="Every … days" inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value.replace(/\D/g, '').slice(0, 2))} />
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">

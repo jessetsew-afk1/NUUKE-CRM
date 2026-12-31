@@ -6,6 +6,7 @@ import { KINDS, KIND_ORDER, type Kind, type VCategory } from '@/lib/finance';
 import { dateTime } from '@/lib/format';
 import { Button, Input, Panel, PanelHeader, Picker, Pill, Switch, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { Def, useV } from './parts';
 
 export function VaultSettings() {
@@ -99,6 +100,7 @@ function Types() {
   const { data } = useV();
   const { save, remove } = useVaultMutations();
   const toast = useToast();
+  const confirm = useConfirm();
   const [kind, setKind] = useState<Kind>('expense');
   const [name, setName] = useState('');
   const used = new Set(data.entries.map((e) => e.category_id));
@@ -122,7 +124,7 @@ function Types() {
         {list.map((c) => (
           <TypeRow key={c.id} c={c} used={used.has(c.id)} onSave={(p) => void upd(c, p)}
             onDelete={async () => {
-              if (!confirm(`Delete "${c.name}"? Entries using it keep their amounts but lose the type.`)) return;
+              if (!(await confirm({ title: `Delete "${c.name}"?`, body: 'Entries using it keep their amounts but lose the type.', confirm: 'Delete', danger: true }))) return;
               try { await remove('category', c.id); toast({ title: `"${c.name}" deleted` }); } catch (e) { toast({ title: 'Not deleted', body: (e as Error).message, tone: 'danger' }); }
             }} />
         ))}

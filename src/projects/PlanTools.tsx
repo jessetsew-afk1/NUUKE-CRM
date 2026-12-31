@@ -9,7 +9,7 @@ import {
 import type { Task } from '@/lib/types';
 import { parseDate } from '@/admin/ImportWizard';
 import { readWorkbook, tableOf, text, type Cell } from '@/admin/workbook';
-import { Button, Input, Segmented, Sheet } from '@/ui/kit';
+import { Button, DateField, Input, Segmented, Sheet } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { celebrate } from '@/lib/celebrate';
 import { count, localISO } from '@/lib/format';
@@ -196,7 +196,7 @@ export function ImportPlanSheet({ open, project, onClose }: { open: boolean; pro
           </div>
           {plan.usesDays && (
             <div className="flex flex-wrap items-end gap-3">
-              <Input type="date" label="Day 1 is" value={day1} onChange={(e) => setDay1(e.target.value)} className="w-[200px]" />
+              <DateField label="Day 1 is" value={day1} onChange={(e) => setDay1(e.target.value)} className="w-[200px]" />
               {day1 && <p className="text-2 pb-2 text-[13px]">Day 1 is {format(parseISO(day1), 'EEE d MMM')}; the last task is on {format(parseISO(dates.at(-1) ?? day1), 'EEE d MMM yyyy')}. If the start moves later, use Move dates.</p>}
             </div>
           )}
@@ -268,7 +268,7 @@ export function MovePlanSheet({ open, project, tasks, onClose }: { open: boolean
         <Button variant="primary" icon={<MoveRight className="size-4" />} loading={busy} disabled={!n} onClick={() => void run()}>Move {count(moving)} tasks</Button></>}>
       <p className="text-2 mb-4 text-[13.5px]">When the start or the launch moves, everything from that day moves with it: tasks, phases and calendar days. Finished tasks stay where they are.</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Input type="date" label="Everything from" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <DateField label="Everything from" value={from} onChange={(e) => setFrom(e.target.value)} />
         <Input type="number" min={1} max={365} label="By how many days" value={days} onChange={(e) => setDays(e.target.value)} />
       </div>
       <div className="mt-3"><Segmented value={dir} onChange={setDir} options={[{ value: 'later', label: 'Later' }, { value: 'earlier', label: 'Earlier' }]} /></div>

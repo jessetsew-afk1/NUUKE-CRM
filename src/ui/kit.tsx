@@ -9,7 +9,8 @@ import {
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, type HTMLMotionProps } from 'framer-motion';
 import clsx from 'clsx';
-import { Check, ChevronDown, Loader2, X } from 'lucide-react';
+import { format, isValid, parseISO } from 'date-fns';
+import { CalendarDays, Check, ChevronDown, Loader2, X } from 'lucide-react';
 
 export const spring = { type: 'spring' as const, stiffness: 420, damping: 34, mass: 0.8 };
 export const softSpring = { type: 'spring' as const, stiffness: 260, damping: 30 };
@@ -184,6 +185,113 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
     );
   },
 );
+
+/* =============================================================== DateField */
+/**
+ * A YYYY-MM-DD day the app's way: "Mon 4 Jan" ("4 Jan" when `short`), with the year when it isn't this one.
+ * Null for no (or a bad) date.
+ */
+export function dayLabel(v: string | null | undefined, short = false) {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const d = parseISO(v);
+  if (!isValid(d)) return null;
+  const day = short ? 'd MMM' : 'EEE d MMM';
+  return format(d, d.getFullYear() === new Date().getFullYear() ? day : `${day} yyyy`);
+}
+
+type DateFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'size' | 'placeholder'> & {
+  value: string | null | undefined;
+  label?: ReactNode;
+  hint?: ReactNode;
+  /** What it says with no date. */
+  placeholder?: string;
+  /**
+   * field: the look's own text box (glass in classic, the dark or paper well in Midnight), next to Inputs.
+   * capsule: Midnight's 48 px pill ("Mon 4 Jan", 15/800) for white sheets. paper: a PaperField-style well with
+   * the label inside. bare: just the words, for a chip that draws its own box.
+   */
+  variant?: 'field' | 'capsule' | 'paper' | 'bare';
+  size?: 'sm' | 'md';
+  /** A small × that empties it (sends the same change event as clearing the native field). */
+  clearable?: boolean;
+};
+
+/**
+ * Picks a day. It reads "Mon 4 Jan" (or "Pick a date") in the look's own field, and the browser's own date input
+ * sits invisibly over it, so a tap or click still opens the native picker on iOS, Android and computers. The value
+ * stays YYYY-MM-DD and onChange gets the native input's change event, exactly as with <input type="date">.
+ */
+export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function DateField(
+  { value, label, hint, placeholder = 'Pick a date', variant = 'field', size = 'md', clearable, className, id, disabled, onClick, ...rest },
+  ref,
+) {
+  const auto = useId();
+  const fid = id ?? auto;
+  const inner = useRef<HTMLInputElement | null>(null);
+  // Compact fields (a table cell) drop the weekday so the day and year fit.
+  const text = dayLabel(value, size === 'sm');
+  const setRef = (el: HTMLInputElement | null) => {
+    inner.current = el;
+    if (typeof ref === 'function') ref(el); else if (ref) ref.current = el;
+  };
+  // Empties the native input the way the browser would, so React sends the caller's onChange with ''.
+  const clear = () => {
+    const el = inner.current;
+    if (!el) return;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(el, '');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const native = (
+    <input ref={setRef} id={fid} type="date" value={value ?? ''} disabled={disabled} {...rest}
+      onClick={(e) => {
+        onClick?.(e);
+        // Desktop browsers only open the calendar from their own icon: open it from anywhere on the field.
+        if (!e.defaultPrevented) { try { e.currentTarget.showPicker?.(); } catch { /* it still takes typing */ } }
+      }}
+      className="absolute inset-0 size-full min-w-0 cursor-pointer appearance-none opacity-0 disabled:cursor-not-allowed" />
+  );
+  const x = clearable && text && !disabled && (
+    <button type="button" aria-label="Clear the date" onClick={clear}
+      className="text-3 relative z-[1] -my-1 -mr-1 grid size-6 shrink-0 place-items-center rounded-full hover:bg-[var(--fill-2)] hover:text-[color:var(--text)]">
+      <X className="size-3.5" strokeWidth={2.6} />
+    </button>
+  );
+  const words = <span className={clsx('min-w-0 flex-1 truncate', !text && 'text-3')}>{text ?? placeholder}</span>;
+
+  if (variant === 'bare') {
+    return <span className={clsx('relative inline-flex min-w-0 items-center gap-1.5', disabled && 'opacity-50', className)}>{words}{native}{x}</span>;
+  }
+  if (variant === 'paper') {
+    return (
+      <div className={clsx('relative rounded-[20px] bg-[#f4f4f7] px-4 py-2.5 transition-shadow focus-within:ring-[3px] focus-within:ring-iris', disabled && 'opacity-50', className)}>
+        <label htmlFor={fid} className="flex items-baseline justify-between gap-2 text-[12px] font-bold text-[#6e6e76]"><span>{label}</span>{hint && <span className="font-semibold text-[#9a9aa3]">{hint}</span>}</label>
+        <span className="mt-0.5 flex items-center gap-2 text-[16px] font-semibold text-[#0b0b10]">
+          <span className={clsx('min-w-0 flex-1 truncate', !text && 'font-medium text-[#9a9aa3]')}>{text ?? placeholder}</span>
+          {!x && <CalendarDays className="size-4 shrink-0 text-[#9a9aa3]" />}
+        </span>
+        {native}
+        {x && <span className="absolute right-3 top-1/2 -translate-y-1/2">{x}</span>}
+      </div>
+    );
+  }
+  const face = variant === 'capsule' ? (
+    <span className={clsx('relative flex h-12 items-center justify-center gap-2 rounded-full bg-[var(--fill)] px-3 text-[15px] font-extrabold',
+      'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-iris', disabled && 'opacity-50')}>
+      <span className={clsx('truncate', !text && 'text-3')}>{text ?? placeholder}</span>{native}{x}
+    </span>
+  ) : (
+    <span className={clsx('field relative flex items-center gap-2 focus-within:!border-[color-mix(in_srgb,var(--color-iris)_55%,transparent)] focus-within:!bg-[var(--glass-strong)] focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-iris)_16%,transparent)]',
+      '[.midnight_&]:font-semibold', size === 'sm' ? 'h-8 !py-1 text-[12px]' : 'min-h-[2.75rem]', disabled && 'opacity-50')}>
+      {words}{native}{x || <CalendarDays className={clsx('text-3 shrink-0', size === 'sm' ? 'size-3.5' : 'size-4')} />}
+    </span>
+  );
+  return (
+    <div className={className}>
+      {label && <Label htmlFor={fid} hint={hint}>{label}</Label>}
+      {face}
+    </div>
+  );
+});
 
 /* ================================================================== Picker */
 export interface PickerOption<V extends string = string> {
@@ -487,7 +595,7 @@ function lockScroll() {
  * `layoutId` to have it grow out of the element that opened it (iOS App Store style).
  */
 export function Sheet({
-  open, onClose, children, title, width = 560, layoutId, footer, className,
+  open, onClose, children, title, width = 560, layoutId, footer, className, z = 80, label,
 }: {
   open: boolean;
   onClose: () => void;
@@ -497,6 +605,10 @@ export function Sheet({
   layoutId?: string;
   footer?: ReactNode;
   className?: string;
+  /** Stacking order; raise it for something that opens over other sheets (a confirm). */
+  z?: number;
+  /** The dialog's accessible name when the title isn't plain text. */
+  label?: string;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -513,7 +625,7 @@ export function Sheet({
     <Floating>
     <AnimatePresence>
       {open && (
-        <div className={clsx('fixed inset-0 z-[80] flex items-end justify-center', !midnight && 'sm:items-center sm:p-6')}>
+        <div className={clsx('fixed inset-0 flex items-end justify-center', !midnight && 'sm:items-center sm:p-6')} style={{ zIndex: z }}>
           <motion.div
             className={midnight ? 'absolute inset-0 bg-black/60' : 'absolute inset-0 bg-[var(--scrim)] backdrop-blur-[6px]'}
             initial={{ opacity: 0 }}
@@ -525,6 +637,7 @@ export function Sheet({
             layoutId={layoutId}
             role="dialog"
             aria-modal="true"
+            aria-label={label ?? (typeof title === 'string' ? title : undefined)}
             initial={layoutId ? undefined : midnight ? { y: '105%' } : { y: 40, opacity: 0, scale: 0.98 }}
             animate={layoutId ? undefined : midnight ? { y: 0 } : { y: 0, opacity: 1, scale: 1 }}
             exit={layoutId ? undefined : midnight ? { y: '105%' } : { y: 30, opacity: 0, scale: 0.98 }}

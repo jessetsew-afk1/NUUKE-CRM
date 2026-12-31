@@ -5,7 +5,7 @@ import { CalendarHeart, Plus, Save, Trash2 } from 'lucide-react';
 import { useSettings } from '@/data/common';
 import { must, supabase } from '@/lib/supabase';
 import type { Holiday, Settings } from '@/lib/types';
-import { Button, IconButton, Input, PageHeader, Panel, PanelHeader, Picker, Skeleton } from '@/ui/kit';
+import { Button, DateField, IconButton, Input, PageHeader, Panel, PanelHeader, Picker, Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 
 type Num = Exclude<{ [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings], undefined>;
@@ -51,7 +51,7 @@ export default function AdminSettings() {
             <Input label="Break allowance (min)" type="number" {...num('break_allowance_minutes')} />
             <Input label="Auto sign-out after reminder (min)" type="number" {...num('signout_grace_minutes')} />
             <Input label="Alert me if not in after (min)" type="number" {...num('absent_alert_minutes')} />
-            <Input label="Track attendance from" type="date" value={form.attendance_starts_on ?? ''} hint="go-live day"
+            <DateField label="Track attendance from" clearable value={form.attendance_starts_on ?? ''} hint="go-live day"
               onChange={(e) => setForm({ ...form, attendance_starts_on: e.target.value || null })} />
           </div>
           <p className="text-3 mt-3 text-[12px]">
@@ -130,7 +130,7 @@ function Holidays() {
     <Panel>
       <PanelHeader title="Holidays" sub="Nobody is marked absent on these days" />
       <div className="mb-4 flex flex-wrap items-end gap-2">
-        <Input label="Date" type="date" value={day} onChange={(e) => setDay(e.target.value)} className="w-[170px]" />
+        <DateField label="Date" value={day} onChange={(e) => setDay(e.target.value)} className="w-[170px]" />
         <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Eid ul-Fitr" className="min-w-[180px] flex-1" />
         <Button variant="primary" icon={<Plus className="size-4" />} onClick={add}>Add</Button>
       </div>

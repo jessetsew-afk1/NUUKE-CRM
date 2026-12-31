@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { rpc } from '@/lib/supabase';
 import { contactsOf, joinPhones, splitPhones } from '@/lib/phones';
 import type { Lead } from '@/lib/types';
-import { Button, IconButton, Input, Label, Sheet, Textarea } from '@/ui/kit';
+import { Button, DateField, IconButton, Input, Label, Sheet, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 
 const FIELDS = ['name', 'personal_email', 'work_email', 'country', 'service', 'platform', 'lead_date', 'post_link', 'query'] as const;
@@ -103,7 +103,7 @@ export function EditLeadSheet({ lead, onClose, onSaved }: { lead: Lead | null; o
         <Input label="Country" value={form.country} onChange={(e) => set('country', e.target.value)} />
         <Input label="Service" value={form.service} onChange={(e) => set('service', e.target.value)} />
         <Input label="Lead platform" value={form.platform} onChange={(e) => set('platform', e.target.value)} placeholder="Bark, Upwork, Website…" />
-        <Input label="Enquiry date" type="date" value={form.lead_date} onChange={(e) => set('lead_date', e.target.value)} />
+        <DateField label="Enquiry date" clearable value={form.lead_date} onChange={(e) => set('lead_date', e.target.value)} />
         <Input className="sm:col-span-2" label="Post link" value={form.post_link} onChange={(e) => set('post_link', e.target.value)} placeholder="https://…" />
         <Textarea className="sm:col-span-2" label="Query details" hint="the message ideas are written from this" rows={5} value={form.query} onChange={(e) => set('query', e.target.value)} />
       </div>

@@ -15,6 +15,7 @@ import { useLeadSheets } from '@/data/sheets';
 import { AgentAvatar } from '@/shell/AgentAvatar';
 import { Button, Chip, Input, PageHeader, Panel, Picker, Pill, Segmented, Sheet, Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { ago, count, dayShort } from '@/lib/format';
 import { LeadCard } from '@/sales/LeadCard';
 import { useOpenLeadFromLink } from '@/data/search';
@@ -52,6 +53,7 @@ export default function AdminLeads() {
   const imports = useImports();
   const qc = useQueryClient();
   const toast = useToast();
+  const confirm = useConfirm();
 
   useEffect(() => { const t = window.setTimeout(() => setF((c) => ({ ...c, q })), 250); return () => window.clearTimeout(t); }, [q]);
   useEffect(() => { setPage(0); setSelected(new Set()); setAllMatching(false); }, [f, brand]);
@@ -245,7 +247,7 @@ export default function AdminLeads() {
             <Button size="sm" variant="primary" icon={<Shuffle className="size-4" />} onClick={() => setAssigning(true)}>Assign</Button>
             <Button size="sm" variant="glass" icon={<UserMinus className="size-4" />} onClick={() => void assign([])}>Unassign</Button>
             <Button size="sm" variant="glass" icon={<Recycle className="size-4" />} onClick={() => void recycle()}>Recycle</Button>
-            <Button size="sm" variant="ghost" className="text-bad" icon={<Trash2 className="size-4" />} onClick={() => { if (window.confirm(`Delete ${selCount} leads and their call history? This cannot be undone.`)) void remove(); }}>Delete</Button>
+            <Button size="sm" variant="ghost" className="text-bad" icon={<Trash2 className="size-4" />} onClick={async () => { if (await confirm({ title: `Delete ${selCount} leads and their call history?`, body: 'This cannot be undone.', confirm: 'Delete', danger: true })) void remove(); }}>Delete</Button>
             <button type="button" aria-label="Clear selection" onClick={() => { setSelected(new Set()); setAllMatching(false); }} className="text-3 ml-1 hover:text-[color:var(--text)]"><X className="size-4" /></button>
           </motion.div>
         )}

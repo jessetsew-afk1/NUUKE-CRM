@@ -16,7 +16,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { ProspectSheet } from '@/outreach/ProspectSheet';
 import type { ScriptContext } from '@/outreach/scripts';
-import { Button, Empty, Input, PageHeader, Panel, Picker, Pill, Ring, Sheet, Skeleton, Stat, Textarea } from '@/ui/kit';
+import { Button, DateField, Empty, Input, PageHeader, Panel, Picker, Pill, Ring, Sheet, Skeleton, Stat, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { useLook } from '@/m/look';
 import { ProspectRows } from './OutreachList';
@@ -337,7 +337,7 @@ function AddProspect({ open, onClose, setterId, next }: { open: boolean; onClose
         </div>
         <Input label="Hook (what Isaiah emailed about)" value={f.hook} onChange={set('hook')} />
         <Textarea label="The one personal line" hint="under 20 words" rows={2} value={f.line} onChange={set('line')} />
-        <Input label="Start from" type="date" value={f.available_on} onChange={set('available_on')} />
+        <DateField label="Start from" value={f.available_on} onChange={set('available_on')} />
       </div>
     </Sheet>
   );

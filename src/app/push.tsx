@@ -30,6 +30,51 @@ export function registerServiceWorker() {
   window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 }
 
+/* ------------------------------------------------------------------ a tapped push */
+/** Fired when a tapped push marked its notification read, so the bell and list catch up. */
+export const NOTIFICATIONS_CHANGED = 'nuuke:notifications-changed';
+/** The address parameter public/sw.js adds when a tap has to load the page: ?nid=<notification id>. */
+export const PUSH_PARAM = 'nid';
+
+/** The notification id a push carries (`nid`, a string; older pushes have none). */
+export function pushId(nid: unknown): number | null {
+  const t = typeof nid === 'number' ? String(nid) : typeof nid === 'string' ? nid.trim() : '';
+  if (!/^\d{1,15}$/.test(t)) return null;
+  const id = Number(t);
+  return id > 0 ? id : null;
+}
+
+/** Tapping a push read it: marks that notification read. Quietly does nothing without an id or a session. */
+export async function markPushRead(nid: unknown): Promise<boolean> {
+  const id = pushId(nid);
+  if (id == null) return false;
+  try { await call('mark_notifications_read', { p_ids: [id] }); } catch { return false; }
+  window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
+  return true;
+}
+
+let tapped: string | null = null;
+/**
+ * Before the app starts: a tap that had to load the page arrives as ?nid=<id>. Keep the id for after sign-in and
+ * take it off the address, so the link reads as it was sent.
+ */
+export function takeTappedPush() {
+  try {
+    const url = new URL(window.location.href);
+    const nid = url.searchParams.get(PUSH_PARAM);
+    if (nid == null) return;
+    tapped = nid;
+    url.searchParams.delete(PUSH_PARAM);
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  } catch { /* an odd address: leave it */ }
+}
+/** The id from takeTappedPush, once (NotificationsProvider marks it read when someone is signed in). */
+export function consumeTappedPush() {
+  const v = tapped;
+  tapped = null;
+  return v;
+}
+
 const keyBytes = (b64: string) => {
   const pad = '='.repeat((4 - (b64.length % 4)) % 4);
   const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
@@ -54,12 +99,14 @@ export async function enablePush() {
 }
 
 type Perm = 'granted' | 'denied' | 'prompt';
-const nativePush = () => import('@capacitor/push-notifications').then((m) => m.PushNotifications);
+// The plugin is a Proxy that answers every property, `then` included. If a promise resolved to it, the promise would
+// call "PushNotifications.then()", which iOS doesn't have, and wait forever. So it's handed over inside an object.
+const nativePush = () => import('@capacitor/push-notifications').then((m) => ({ P: m.PushNotifications }));
 let nativeWired = false;
 
-/** iPhone app: asks iOS (only when `ask`), registers with Apple, saves this phone's token. Taps open the alert's page. */
+/** iPhone app: asks iOS (only when `ask`), registers with Apple, saves this phone's token. Taps open the alert's page and mark it read. */
 async function enableNativePush(ask: boolean): Promise<Perm> {
-  const P = await nativePush();
+  const { P } = await nativePush();
   let perm = (await P.checkPermissions()).receive;
   if (perm !== 'granted' && perm !== 'denied' && ask) perm = (await P.requestPermissions()).receive;
   if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'prompt';
@@ -71,7 +118,10 @@ async function enableNativePush(ask: boolean): Promise<Perm> {
         .catch(() => {});
     });
     await P.addListener('pushNotificationActionPerformed', ({ notification }) => {
-      const link = (notification.data as { link?: unknown } | undefined)?.link;
+      const data = notification.data as { link?: unknown; nid?: unknown } | undefined;
+      // The push names its notification (nid): tapping it reads it. Older pushes have no nid.
+      void markPushRead(data?.nid);
+      const link = data?.link;
       if (typeof link === 'string' && link.startsWith('/')) {
         window.history.pushState({}, '', link);
         window.dispatchEvent(new PopStateEvent('popstate'));
@@ -95,7 +145,7 @@ export function useKeepPushSaved(signedIn: boolean) {
 /** Whether this device could be asked for notifications right now ('prompt'), or already answered. */
 export async function pushPermission(): Promise<Perm | 'unsupported'> {
   if (isNativeApp()) {
-    const { receive } = await (await nativePush()).checkPermissions();
+    const { receive } = await (await nativePush()).P.checkPermissions();
     return receive === 'granted' || receive === 'denied' ? receive : 'prompt';
   }
   if (!pushSupported()) return 'unsupported';
@@ -130,7 +180,7 @@ function NativeToggle({ variant }: { variant: 'button' | 'card' }) {
   const [perm, setPerm] = useState<Perm | null>(null);
   useEffect(() => {
     let live = true;
-    void nativePush().then((P) => P.checkPermissions())
+    void nativePush().then(({ P }) => P.checkPermissions())
       .then(({ receive }) => { if (live) setPerm(receive === 'granted' || receive === 'denied' ? receive : 'prompt'); })
       .catch(() => {});
     return () => { live = false; };
