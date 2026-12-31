@@ -57,7 +57,8 @@ export function navFor(role: Role, ctx: NavContext = {}): NavGroup[] {
   if (role === 'sales' && ctx.outreach) {
     groups[0].items.push({ to: '/outreach', label: 'Outreach', icon: i(Mic) });
   }
-  if ((role === 'sales' || role === 'admin' || role === 'setter') && ctx.texts) {
+  // Admins always have Texts (they run the automatic texts there); reps get it once they have a list.
+  if ((role === 'sales' || role === 'setter') && ctx.texts) {
     const sales = groups[0].items;
     const at = role === 'sales' ? sales.findIndex((x) => x.to === '/sales/meetings') : sales.length;
     // Setters work from a phone, so Texts sits in their bottom bar.
@@ -122,6 +123,7 @@ function baseNav(role: Role, ctx: NavContext): NavGroup[] {
             { to: '/today', label: 'Today', icon: i(CalendarCheck), mobile: true },
             { to: '/admin/sales', label: 'Sales floor', short: 'Sales', icon: i(Gauge), mobile: true },
             { to: '/team', label: 'Calls & texts', icon: i(Users) },
+            { to: '/sales/texts', label: 'Texts', icon: i(MessageSquareText) },
             { to: '/admin/meetings', label: 'Meetings calendar', short: 'Meetings', icon: i(CalendarDays) },
             { to: '/projects', label: 'Projects', icon: i(FolderKanban), mobile: true, badge: ctx.unread },
             { to: '/admin/leads', label: 'Leads & import', short: 'Leads', icon: i(FileSpreadsheet) },
