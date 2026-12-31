@@ -1,3 +1,4 @@
+import SmsHandoff from '@/samples/SmsHandoff';
 import { useMemo, useState } from 'react';
 import { CalendarCheck, CalendarDays, Globe2, UserCog } from 'lucide-react';
 import { usePeople } from '@/data/common';
@@ -43,6 +44,7 @@ export default function AdminMeetingsPage() {
     <>
       <PageHeader title="Meetings calendar" sub="Every meeting the team has booked, in any time zone. Colours show the client's zone; switch the clock to see them in Pakistan time or the client's." />
 
+      <SmsHandoff mode="admin" />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Coming up" value={upcoming.length} sub={`${upcoming.filter((m) => Date.parse(m.starts_at) < weekAhead).length} in the next 7 days`} icon={<CalendarCheck className="size-4" />} accent="#7C5CFF" />
         <Stat label="Today (PKT)" value={todays.length} sub="still to happen" icon={<CalendarDays className="size-4" />} accent="#0A84FF" />
