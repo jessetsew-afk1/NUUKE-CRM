@@ -13,6 +13,7 @@ import { dayShort, friendly, localISO } from '@/lib/format';
 import { ActivityFeed, ReviewDot } from './bits';
 import { FileThumb } from './Files';
 import { useLook } from '@/m/look';
+import { taskLink } from './kinds';
 
 export function Overview({ project, isClient }: { project: ProjectWithTeam; isClient: boolean }) {
   const tasks = useTasks(project.id);
@@ -38,20 +39,20 @@ export function Overview({ project, isClient }: { project: ProjectWithTeam; isCl
     const list: { key: string; at: number; label: string; title: string; color: string; icon: React.ReactNode; to: string }[] = [];
     for (const e of events.data ?? []) {
       const at = Date.parse(e.starts_at);
-      if (at >= now - 36e5 && at <= horizon) list.push({ key: `e${e.id}`, at, label: friendly(e.starts_at), title: e.title, color: eventKindMeta(e.kind).color, icon: <Flag className="size-4" />, to: 'calendar' });
+      if (at >= now - 36e5 && at <= horizon) list.push({ key: `e${e.id}`, at, label: friendly(e.starts_at), title: e.title, color: eventKindMeta(e.kind).color, icon: <Flag className="size-4" />, to: `/projects/${project.id}/calendar` });
     }
     for (const t of tasks.data ?? []) {
       if (!t.due_on || t.status === 'done') continue;
       const at = Date.parse(`${t.due_on}T23:59:00`);
-      if (at >= now - 864e5 * 30 && at <= horizon) list.push({ key: `t${t.id}`, at, label: t.due_on < today ? `Overdue · ${dayShort(t.due_on)}` : `Due ${dayShort(t.due_on)}`, title: t.title, color: t.due_on < today ? '#FF453A' : '#FF9A6B', icon: <SquareCheck className="size-4" />, to: `board?task=${t.id}` });
+      if (at >= now - 864e5 * 30 && at <= horizon) list.push({ key: `t${t.id}`, at, label: t.due_on < today ? `Overdue · ${dayShort(t.due_on)}` : `Due ${dayShort(t.due_on)}`, title: t.title, color: t.due_on < today ? '#FF453A' : '#FF9A6B', icon: <SquareCheck className="size-4" />, to: taskLink(project.id, t.id, project.kinds) });
     }
     for (const p of posts.data ?? []) {
       if (!p.scheduled_at || p.status === 'posted') continue;
       const at = Date.parse(p.scheduled_at);
-      if (at >= now && at <= horizon) list.push({ key: `p${p.id}`, at, label: friendly(p.scheduled_at), title: p.title, color: platformMeta(p.platform).color, icon: <Megaphone className="size-4" />, to: 'content' });
+      if (at >= now && at <= horizon) list.push({ key: `p${p.id}`, at, label: friendly(p.scheduled_at), title: p.title, color: platformMeta(p.platform).color, icon: <Megaphone className="size-4" />, to: `/projects/${project.id}/content` });
     }
     return list.sort((a, b) => a.at - b.at).slice(0, 7);
-  }, [events.data, tasks.data, posts.data, today]);
+  }, [events.data, tasks.data, posts.data, today, project.id, project.kinds]);
 
   const team = teamOf(project);
   const daysLeft = active ? Math.max(0, differenceInCalendarDays(parseISO(active.ends_on), parseISO(today))) : 0;
@@ -132,7 +133,7 @@ export function Overview({ project, isClient }: { project: ProjectWithTeam; isCl
             {upcoming.length === 0 && <p className="text-3 py-4 text-[13px]">Nothing scheduled.</p>}
             <div className="space-y-1.5">
               {upcoming.map((u) => (
-                <button key={u.key} type="button" onClick={() => go(u.to)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-[var(--fill)]">
+                <button key={u.key} type="button" onClick={() => navigate(u.to)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-[var(--fill)]">
                   <span className="grid size-9 shrink-0 place-items-center rounded-xl text-white" style={{ background: u.color }}>{u.icon}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-bold">{u.title}</span>

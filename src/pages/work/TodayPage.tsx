@@ -1,10 +1,11 @@
 /**
  * Today: everything given to me across every project, in the order to do it. One list, no tabs.
- * Tap a task for the brief and one button (Upload the clip / Mark done). Dropping a video onto
- * a row uploads it and sends it to the client for review in one go.
+ * Tick a task off from its row (Undo on the toast), or tap it for the brief and one button
+ * (Upload the clip / Mark done). Dropping a video onto a row uploads it and sends it to the client
+ * for review in one go. What clients said lately sits beside the list.
  */
 import { useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
 import clsx from 'clsx';
 import { Check, ChevronRight, Clapperboard, ExternalLink, MessagesSquare, Upload } from 'lucide-react';
@@ -12,12 +13,14 @@ import { useAuth } from '@/app/auth';
 import { useClipBadge } from '@/data/clips';
 import { setTaskStatus, uploadDeliverable, useMyDay, useProjectFileUrls, useWorkRefresh, type WorkFile, type WorkTask } from '@/data/work';
 import { localISO } from '@/lib/format';
-import { Button, Empty, PageHeader, Pill, Sheet, Skeleton, type Tone } from '@/ui/kit';
+import { Button, Empty, PageHeader, Panel, PanelHeader, Pill, Sheet, Skeleton, type Tone } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { PushToggle } from '@/app/push';
 import { useLook } from '@/m/look';
-import { changed, groupOf, type DayKey } from '@/m/prod/day';
+import { canTick, changed, groupOf, useTickTask, type DayKey } from '@/m/prod/day';
+import { FeedItem, FeedLayer, Loved, recentRows, useClientFeed, useFeedRows, type FeedRow } from '@/m/prod/Feed';
 import MidnightToday from '@/m/prod/Today';
+import { Tick } from './Tick';
 
 type Key = DayKey;
 const GROUPS: { key: Key; title: string; hint: string; tone: string }[] = [
@@ -39,8 +42,14 @@ function ClassicToday() {
   const { profile } = useAuth();
   const day = useMyDay(profile?.id);
   const prospects = useClipBadge(profile?.role === 'admin' || !!profile?.is_sales_lead);
+  const feed = useClientFeed();
+  const feedRows = useFeedRows(feed.data);
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [showLater, setShowLater] = useState(false);
+  const [feedOpen, setFeedOpen] = useState(false);
+  const [loved, setLoved] = useState<FeedRow | null>(null);
+  const [ticked, setTicked] = useState<Set<number>>(new Set());
   const today = localISO();
   const open = Number(params.get('task')) || null;
   const setOpen = (id: number | null) => setParams((p) => { if (id) p.set('task', String(id)); else p.delete('task'); return p; }, { replace: true });
@@ -52,12 +61,16 @@ function ClassicToday() {
   }, [day.data, today]);
   const todo = ['changes', 'late', 'today'].reduce((s, k) => s + groups.get(k as Key)!.length, 0);
   const task = day.data?.tasks.find((t) => t.id === open) ?? null;
+  const recent = recentRows(feedRows);
+  const openFeed = (r: FeedRow) => (r.f.review_status === 'approved' ? setLoved(r) : navigate(`/projects/${r.f.project_id}/files/${r.f.id}`));
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl xl:max-w-[1152px]">
       <PageHeader eyebrow={format(new Date(), 'EEEE d MMMM')} title="Today" right={<PushToggle />}
         sub={day.isLoading ? 'Loading…' : todo ? `${todo} to do today · ${day.data?.doneThisWeek ?? 0} done this week` : `Nothing due today · ${day.data?.doneThisWeek ?? 0} done this week`} />
 
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0">
       {!!prospects.data && (
         <Link to="/outreach/clips" className="glass mb-5 flex items-center gap-3 rounded-[22px] p-4 transition hover:brightness-105">
           <span className="grid size-10 place-items-center rounded-2xl bg-[#FF453A]/15 text-[#FF453A]"><Clapperboard className="size-5" /></span>
@@ -85,7 +98,10 @@ function ClassicToday() {
                   <span className="text-3 ml-1 hidden text-[12.5px] sm:inline">· {g.hint}</span>
                 </div>
                 <div className="glass divide-y divide-[var(--fill-2)] overflow-hidden rounded-[22px]">
-                  {cut.map((t) => <Row key={t.id} t={t} f={day.data!.latest.get(t.id)} group={g.key} today={today} onOpen={() => setOpen(t.id)} />)}
+                  {cut.map((t) => (
+                    <Row key={t.id} t={t} f={day.data!.latest.get(t.id)} group={g.key} today={today} onOpen={() => setOpen(t.id)}
+                      ticked={ticked.has(t.id)} onTicked={(on) => setTicked((s) => { const n = new Set(s); if (on) n.add(t.id); else n.delete(t.id); return n; })} />
+                  ))}
                 </div>
                 {cut.length < rows.length && (
                   <button type="button" onClick={() => setShowLater(true)} className="text-iris mt-2 px-1 text-[13px] font-bold">Show {rows.length - cut.length} more</button>
@@ -95,18 +111,41 @@ function ClassicToday() {
           })}
         </div>
       )}
+      </div>
+
+      <Panel className="xl:sticky xl:top-4">
+        <PanelHeader className="!mb-2" title="From clients" sub="Approvals and changes, last two days"
+          right={feedRows.length > 0 && <Button size="sm" variant="ghost" onClick={() => setFeedOpen(true)}>See all</Button>} />
+        {feed.isLoading ? <Skeleton className="h-40 rounded-2xl" /> : recent.length ? (
+          <div className="-mx-2 space-y-0.5">
+            {recent.slice(0, 4).map((r, i) => <FeedItem key={r.f.id} r={r} i={i} onOpen={() => openFeed(r)} />)}
+          </div>
+        ) : (
+          <p className="text-3 py-6 text-center text-[13px]">{feedRows.length ? 'Nothing new from clients in the last two days.' : 'When a client approves something or asks for changes, it shows up here.'}</p>
+        )}
+      </Panel>
+      </div>
+
       <WorkSheet task={task} file={task ? day.data?.latest.get(task.id) : undefined} onClose={() => setOpen(null)} />
+      <FeedLayer open={feedOpen} onClose={() => setFeedOpen(false)} rows={feedRows} />
+      <Loved r={loved} onClose={() => setLoved(null)} />
     </div>
   );
 }
 
 /* --------------------------------------------------------------------------------- a row */
-function Row({ t, f, group, today, onOpen }: { t: WorkTask; f?: WorkFile; group: Key; today: string; onOpen: () => void }) {
+function Row({ t, f, group, today, ticked, onTicked, onOpen }: {
+  t: WorkTask; f?: WorkFile; group: Key; today: string; ticked: boolean; onTicked: (on: boolean) => void; onOpen: () => void;
+}) {
   const toast = useToast();
   const refresh = useWorkRefresh();
+  const { tick, untick } = useTickTask();
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const canDrop = group !== 'waiting';
+  // Clips are done when the client approves them, and work with the client waits on their answer.
+  const tickable = canTick(t, f);
+  const toggle = () => (ticked ? untick(t, t.status, onTicked) : void tick(t, onTicked));
   const drop = async (file: File) => {
     setBusy(true);
     try {
@@ -118,25 +157,37 @@ function Row({ t, f, group, today, onOpen }: { t: WorkTask; f?: WorkFile; group:
   };
   const days = t.due_on ? differenceInCalendarDays(parseISO(t.due_on), parseISO(today)) : null;
   let pill: { tone: Tone; text: string } | null = null;
-  if (group === 'changes') pill = { tone: 'bad', text: f?.review_status === 'rejected' ? 'Not usable' : 'Changes' };
+  if (ticked) pill = { tone: 'good', text: 'Done' };
+  else if (group === 'changes') pill = { tone: 'bad', text: f?.review_status === 'rejected' ? 'Not usable' : 'Changes' };
   else if (group === 'waiting') pill = { tone: 'good', text: 'With client' };
   else if (days != null) pill = { tone: days < 0 ? 'bad' : days === 0 ? 'warn' : 'neutral', text: days < 0 ? `${-days}d late` : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : format(parseISO(t.due_on!), 'EEE d MMM') };
   return (
-    <button type="button" onClick={onOpen}
+    <div
       onDragOver={(e) => { if (canDrop && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const file = e.dataTransfer.files[0]; if (canDrop && file) void drop(file); }}
-      className={clsx('flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-[var(--fill)]', over && 'bg-iris/15 ring-2 ring-inset ring-iris')}>
-      <span className="size-3 shrink-0 rounded-full" style={{ background: t.project?.color ?? '#7C5CFF' }} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-bold">{t.title}</span>
-        <span className="text-3 block truncate text-[12.5px]">
-          {busy ? 'Uploading…' : over ? 'Drop to upload and send for review' : [t.project?.client_name || t.project?.name, changed(f) && f?.review_note ? `“${f.review_note}”` : null].filter(Boolean).join(' · ')}
+      className={clsx('flex w-full items-center gap-3 px-4 py-3 transition hover:bg-[var(--fill)]', over && 'bg-iris/15 ring-2 ring-inset ring-iris')}>
+      {tickable ? (
+        <Tick done={ticked} label={ticked ? `Mark ${t.title} not done` : `Mark ${t.title} done`} onClick={toggle} />
+      ) : (
+        // Rows that can't be ticked here keep the project's dot, and open the task like the rest of the row.
+        <button type="button" tabIndex={-1} onClick={onOpen} aria-label={`Open ${t.title}`}
+          title={group === 'waiting' ? 'With the client: done when they approve it' : 'Done when the client approves it'}
+          className="grid size-6 shrink-0 place-items-center">
+          <span className="size-3 rounded-full" style={{ background: t.project?.color ?? '#7C5CFF' }} />
+        </button>
+      )}
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <span className="min-w-0 flex-1">
+          <span className={clsx('block truncate text-[15px] font-bold transition-colors', ticked && 'text-3 line-through')}>{t.title}</span>
+          <span className="text-3 block truncate text-[12.5px]">
+            {busy ? 'Uploading…' : over ? 'Drop to upload and send for review' : [t.project?.client_name || t.project?.name, changed(f) && f?.review_note ? `“${f.review_note}”` : null].filter(Boolean).join(' · ')}
+          </span>
         </span>
-      </span>
-      {pill && <Pill tone={pill.tone}>{pill.text}</Pill>}
-      <ChevronRight className="text-3 size-4 shrink-0" />
-    </button>
+        {pill && <Pill tone={pill.tone}>{pill.text}</Pill>}
+        <ChevronRight className="text-3 size-4 shrink-0" />
+      </button>
+    </div>
   );
 }
 

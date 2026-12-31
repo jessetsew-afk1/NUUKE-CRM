@@ -3,7 +3,8 @@
  * tomorrow, this week, with the client, and later. Shared by the classic Today page and Midnight.
  */
 import { differenceInCalendarDays, parseISO } from 'date-fns';
-import type { WorkFile, WorkTask } from '@/data/work';
+import { setTaskStatus, useWorkRefresh, type WorkFile, type WorkTask } from '@/data/work';
+import { useToast } from '@/ui/toast';
 
 export type DayKey = 'changes' | 'late' | 'today' | 'tomorrow' | 'week' | 'waiting' | 'later';
 
@@ -19,3 +20,28 @@ export function groupOf(t: WorkTask, f: WorkFile | undefined, today: string): Da
 
 /** Tasks the maker can tick off themselves (clips are done when the client approves them). */
 export const canTick = (t: WorkTask, f?: WorkFile) => !t.labels?.includes('clip') && t.status !== 'review' && f?.review_status !== 'pending';
+
+/**
+ * Ticking a task off a Today list: done at once, with Undo on the toast that puts back the status it had.
+ * `onTicked` shows the tick, and takes it away again on Undo or when it doesn't save. The list
+ * refreshes a moment later, so the done task leaves it.
+ */
+export function useTickTask() {
+  const toast = useToast();
+  const refresh = useWorkRefresh();
+  const untick = (t: Pick<WorkTask, 'id'>, was: WorkTask['status'], onTicked: (on: boolean) => void) => {
+    onTicked(false);
+    void setTaskStatus(t.id, was).then(() => refresh());
+  };
+  const tick = async (t: Pick<WorkTask, 'id' | 'title' | 'status'>, onTicked: (on: boolean) => void) => {
+    const was = t.status;
+    onTicked(true);
+    try {
+      await setTaskStatus(t.id, 'done');
+      navigator.vibrate?.(12);
+      toast({ title: `Done · ${t.title}`, tone: 'success', duration: 4000, action: { label: 'Undo', onClick: () => untick(t, was, onTicked) } });
+      window.setTimeout(() => void refresh(), 1600);
+    } catch (e) { onTicked(false); toast({ title: 'Not saved', body: (e as Error).message, tone: 'danger' }); }
+  };
+  return { tick, untick };
+}

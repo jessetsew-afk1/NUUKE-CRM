@@ -19,8 +19,8 @@ import { Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { BigTitle, SectionTitle } from '@/m/ui';
 import { MSwitch, PaperSheet, RoundButton } from '@/m/sheet';
-import { canTick, changed, groupOf, type DayKey } from './day';
-import { FeedItem, FeedLayer, Loved, useClientFeed, useFeedRows, type FeedRow } from './Feed';
+import { canTick, changed, groupOf, useTickTask, type DayKey } from './day';
+import { FeedItem, FeedLayer, Loved, recentRows, useClientFeed, useFeedRows, type FeedRow } from './Feed';
 
 const GROUPS: { key: DayKey; title: string; dot: string; ink: string; white: boolean }[] = [
   { key: 'changes', title: 'Changes asked', dot: '#ff453a', ink: '#ff8a80', white: true },
@@ -71,7 +71,7 @@ export default function MidnightToday() {
   const redo = groups.get('changes')!.length;
   const late = groups.get('late')!.length;
   const task = day.data?.tasks.find((t) => t.id === open) ?? null;
-  const recent = feedRows.filter((r) => r.f.reviewed_at && Date.now() - Date.parse(r.f.reviewed_at) < 48 * 3600_000);
+  const recent = recentRows(feedRows);
   const summary = day.isLoading ? 'Loading…' : !total ? `Nothing on your plate · ${day.data?.doneThisWeek ?? 0} done this week`
     : [`${total} thing${total === 1 ? '' : 's'}`, redo ? `${redo} need${redo === 1 ? 's' : ''} changes` : late ? `${late} late` : 'all on track'].join(' · ');
 
@@ -148,6 +148,7 @@ function Row({ t, f, group, white, today, i, ticked, onTicked, onOpen }: {
 }) {
   const toast = useToast();
   const refresh = useWorkRefresh();
+  const { tick: tickTask } = useTickTask();
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const tick = canTick(t, f);
@@ -162,18 +163,9 @@ function Row({ t, f, group, white, today, i, ticked, onTicked, onOpen }: {
     : [client, group === 'changes' && f?.review_note ? `\u201c${f.review_note}\u201d` : group === 'waiting' && f ? `v${f.version} sent ${ago(f.created_at)}` : null].filter(Boolean).join(' · ');
 
   const toggle = async () => {
-    const was = t.status;
     onTicked(!ticked);
     if (ticked) return;
-    try {
-      await setTaskStatus(t.id, 'done');
-      navigator.vibrate?.(12);
-      toast({
-        title: `Done · ${t.title}`, tone: 'success', duration: 4000,
-        action: { label: 'Undo', onClick: () => { onTicked(false); void setTaskStatus(t.id, was as WorkTask['status']).then(() => refresh()); } },
-      });
-      window.setTimeout(() => void refresh(), 1600);
-    } catch (e) { onTicked(false); toast({ title: 'Not saved', body: (e as Error).message, tone: 'danger' }); }
+    await tickTask(t, onTicked);
   };
   const drop = async (file: File) => {
     setBusy(true);

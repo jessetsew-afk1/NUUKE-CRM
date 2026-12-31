@@ -10,9 +10,10 @@ import {
 } from '@/data/projects';
 import { must, supabase } from '@/lib/supabase';
 import type { ProjectFile } from '@/lib/types';
-import { Button, Chip, Empty, Input, Panel, Picker, Pill, Sheet, Skeleton, Switch, Textarea } from '@/ui/kit';
+import { Button, Chip, Empty, Input, Panel, PanelHeader, Picker, Pill, Sheet, Skeleton, Switch, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { ago } from '@/lib/format';
+import { FeedItem, Loved, useClientFeed, useFeedRows, type FeedRow } from '@/m/prod/Feed';
 import { ReviewDot } from './bits';
 
 type Filter = 'all' | 'pending' | 'approved' | 'changes_requested' | 'client';
@@ -22,6 +23,10 @@ export function Files({ project, canEdit, isClient }: { project: ProjectWithTeam
   const [filter, setFilter] = useState<Filter>('all');
   const [upload, setUpload] = useState<'file' | 'link' | null>(null);
   const navigate = useNavigate();
+  // What the client said lately on this project (the team's view): the newest three answers.
+  const feed = useClientFeed(!isClient);
+  const said = useFeedRows(useMemo(() => (feed.data ?? []).filter((f) => f.project_id === project.id).slice(0, 3), [feed.data, project.id]));
+  const [loved, setLoved] = useState<FeedRow | null>(null);
 
   const groups = useMemo(() => latestVersions(files.data ?? []), [files.data]);
   const n = (f: Filter) => groups.filter(({ latest }) => match(latest, f)).length;
@@ -62,6 +67,15 @@ export function Files({ project, canEdit, isClient }: { project: ProjectWithTeam
         </div>
       </div>
 
+      {!isClient && filter === 'all' && said.length > 0 && (
+        <Panel className="mb-5 !p-4">
+          <PanelHeader className="!mb-2 px-1" title="From the client" sub="What they said lately, newest first." />
+          <div className="-mx-1 grid gap-1 lg:grid-cols-3">
+            {said.map((r, i) => <FeedItem key={r.f.id} r={r} i={i} onOpen={() => (r.f.review_status === 'approved' ? setLoved(r) : navigate(`/projects/${project.id}/files/${r.f.id}`))} />)}
+          </div>
+        </Panel>
+      )}
+
       {files.isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-64 rounded-[26px]" />)}</div>
       ) : shown.length === 0 ? (
@@ -78,6 +92,7 @@ export function Files({ project, canEdit, isClient }: { project: ProjectWithTeam
 
       <UploadSheet mode={upload} project={project} canEdit={canEdit} isClient={isClient} onClose={() => setUpload(null)}
         onDone={(id) => navigate(`/projects/${project.id}/files/${id}`)} />
+      <Loved r={loved} onClose={() => setLoved(null)} />
     </div>
   );
 }

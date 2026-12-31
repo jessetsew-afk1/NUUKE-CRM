@@ -1,7 +1,8 @@
 /**
  * The maker's day in Midnight: a week strip, then the day as a timeline of meetings, posts,
  * client calls and deadlines from every project, with a red line for now. Ticking a deadline
- * marks the task done. The month view stays one tap away.
+ * marks the task done. The month view stays one tap away. useDayPlan() is the data and the tick,
+ * shared with the classic calendar's Day view (src/pages/work/DayView.tsx).
  */
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -18,8 +19,9 @@ import { CAL_LEGEND, calendarItems } from '@/projects/Calendar';
 import { MonthCalendar } from '@/projects/MonthCalendar';
 import { BigTitle, useOffscreenPause } from '@/m/ui';
 import { MSeg, MSwitch } from '@/m/sheet';
+import { taskLink } from '@/projects/kinds';
 
-type Kind = 'meet' | 'due' | 'post' | 'call' | 'launch';
+export type Kind = 'meet' | 'due' | 'post' | 'call' | 'launch';
 const K: Record<Kind, { label: string; tile: string; icon: string; ink: string; path: string }> = {
   meet: { label: 'Meeting', tile: '#7c5cff', icon: '#fff', ink: '#b8a6ff', path: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6' },
   due: { label: 'Deadline', tile: '#ff453a', icon: '#fff', ink: '#ff8a82', path: 'M5 21V4M5 4h11l-2 4 2 4H5' },
@@ -27,7 +29,72 @@ const K: Record<Kind, { label: string; tile: string; icon: string; ink: string; 
   call: { label: 'Client call', tile: '#ff9f0a', icon: '#1a0f00', ink: '#ffbd5a', path: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z' },
   launch: { label: 'Milestone', tile: '#ffffff', icon: '#0b0b10', ink: '#c9c9d1', path: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-.7z' },
 };
-interface Item { key: string; kind: Kind; at: number | null; mins: number; title: string; sub: string; taskId?: number; status?: string; done?: boolean; to: string }
+export interface PlanItem { key: string; kind: Kind; at: number | null; mins: number; title: string; sub: string; taskId?: number; status?: string; done?: boolean; to: string; projectId?: number }
+type Item = PlanItem;
+
+/**
+ * The day plan's data: everything on a day from the live projects I'm on (deadlines, meetings and
+ * milestones, posts, client calls I join as technical manager), soonest first, and the tick that
+ * marks my deadline done (or puts it back). `only` keeps one project's things (client calls stay).
+ */
+export function useDayPlan({ mine, only }: { mine: boolean; only?: number | null }) {
+  const { profile } = useAuth();
+  const projects = useProjects();
+  const tasks = useTaskIndex();
+  const events = useEvents();
+  const posts = usePosts();
+  const calls = useMeetingsWithLeads('tm', !!profile?.is_technical_manager);
+  const toast = useToast();
+  const refresh = useProjectRefresh();
+  const [ticked, setTicked] = useState<Set<number>>(new Set());
+
+  const live = useMemo(() => new Map((projects.data ?? []).filter((p) => !p.archived_at).map((p) => [p.id, p])), [projects.data]);
+  const name = (id: number) => live.get(id)?.client_name || live.get(id)?.name || '';
+  const shows = (id: number) => live.has(id) && (!only || only === id);
+
+  const itemsOn = useMemo(() => (d: Date) => {
+    const iso = format(d, 'yyyy-MM-dd');
+    const out: Item[] = [];
+    for (const t of tasks.data ?? []) {
+      if (!shows(t.project_id) || t.due_on !== iso || (mine && t.assignee_id !== profile?.id)) continue;
+      out.push({ key: `t${t.id}`, kind: 'due', at: null, mins: 0, title: t.title, sub: `${name(t.project_id)}${t.assignee_id === profile?.id ? ' · yours' : ''}`,
+        taskId: t.assignee_id === profile?.id && t.status !== 'review' ? t.id : undefined, status: t.status, done: t.status === 'done',
+        to: taskLink(t.project_id, t.id, live.get(t.project_id)?.kinds), projectId: t.project_id });
+    }
+    for (const e of events.data ?? []) {
+      if (!shows(e.project_id) || !isSameDay(parseISO(e.starts_at), d)) continue;
+      const at = Date.parse(e.starts_at);
+      out.push({ key: `e${e.id}`, kind: e.kind === 'meeting' ? 'meet' : e.kind === 'deadline' ? 'due' : 'launch', at: e.all_day ? null : at,
+        mins: e.ends_at ? Math.max(0, (Date.parse(e.ends_at) - at) / 60_000) : 0, title: e.title, sub: [name(e.project_id), e.location].filter(Boolean).join(' · '), to: `/projects/${e.project_id}/calendar`, projectId: e.project_id });
+    }
+    for (const p of posts.data ?? []) {
+      if (!shows(p.project_id) || !p.scheduled_at || !isSameDay(new Date(p.scheduled_at), d)) continue;
+      out.push({ key: `p${p.id}`, kind: 'post', at: Date.parse(p.scheduled_at), mins: 0, title: p.title, sub: `${name(p.project_id)} · ${p.status === 'posted' ? 'posted' : p.platform}`,
+        done: p.status === 'posted', to: `/projects/${p.project_id}/content`, projectId: p.project_id });
+    }
+    for (const m of calls.data ?? []) {
+      if (m.status === 'cancelled' || !isSameDay(new Date(m.starts_at), d)) continue;
+      out.push({ key: `c${m.id}`, kind: 'call', at: Date.parse(m.starts_at), mins: m.duration_minutes ?? 30, title: `Client: ${m.leads?.name || m.title}`, sub: 'You join as technical manager', to: `/meetings/tech?meeting=${m.id}` });
+    }
+    return out.sort((a, b) => (a.at ?? -1) - (b.at ?? -1));
+  }, [tasks.data, events.data, posts.data, calls.data, live, mine, only, profile?.id]);
+
+  const tick = async (x: Item) => {
+    if (!x.taskId) return;
+    const on = !ticked.has(x.taskId) && !x.done;
+    setTicked((s) => { const n = new Set(s); if (on) n.add(x.taskId!); else n.delete(x.taskId!); return n; });
+    // Unticking puts it back where it was (or To do, if it was already done when the page opened).
+    const back = x.status && x.status !== 'done' ? x.status : 'todo';
+    try { await setTaskStatus(x.taskId, on ? 'done' : back); if (on) toast({ title: `Done · ${x.title}`, tone: 'success', duration: 2200 }); refresh(); }
+    catch (e) { toast({ title: 'Not saved', body: (e as Error).message, tone: 'danger' }); }
+  };
+  const isDone = (x: Item) => x.done || (x.taskId ? ticked.has(x.taskId) : false);
+
+  return { itemsOn, tick, isDone, live, loading: tasks.isLoading || events.isLoading };
+}
+
+/** Where the red "now" line goes in a day's list: before the first timed thing still to come, on today only. */
+export const nowIndex = (list: Item[], isToday: boolean) => (isToday ? list.findIndex((x) => x.at !== null && x.at > Date.now()) : -1);
 
 export default function MidnightDayPlan() {
   const { profile } = useAuth();
@@ -36,50 +103,18 @@ export default function MidnightDayPlan() {
   const events = useEvents();
   const posts = usePosts();
   const sprints = useAllSprints();
-  const calls = useMeetingsWithLeads('tm', !!profile?.is_technical_manager);
   const navigate = useNavigate();
-  const toast = useToast();
-  const refresh = useProjectRefresh();
   const [view, setView] = useState<'day' | 'month'>('day');
   const [day, setDay] = useState(() => new Date());
   const [mine, setMine] = useState(false);
-  const [ticked, setTicked] = useState<Set<number>>(new Set());
+  const { itemsOn, tick, isDone, live } = useDayPlan({ mine });
   const today = new Date();
-
-  const live = useMemo(() => new Map((projects.data ?? []).filter((p) => !p.archived_at).map((p) => [p.id, p])), [projects.data]);
-  const name = (id: number) => live.get(id)?.client_name || live.get(id)?.name || '';
-
-  const itemsOn = useMemo(() => (d: Date) => {
-    const iso = format(d, 'yyyy-MM-dd');
-    const out: Item[] = [];
-    for (const t of tasks.data ?? []) {
-      if (!live.has(t.project_id) || t.due_on !== iso || (mine && t.assignee_id !== profile?.id)) continue;
-      out.push({ key: `t${t.id}`, kind: 'due', at: null, mins: 0, title: t.title, sub: `${name(t.project_id)}${t.assignee_id === profile?.id ? ' · yours' : ''}`,
-        taskId: t.assignee_id === profile?.id && t.status !== 'review' ? t.id : undefined, status: t.status, done: t.status === 'done', to: `/projects/${t.project_id}/board?task=${t.id}` });
-    }
-    for (const e of events.data ?? []) {
-      if (!live.has(e.project_id) || !isSameDay(parseISO(e.starts_at), d)) continue;
-      const at = Date.parse(e.starts_at);
-      out.push({ key: `e${e.id}`, kind: e.kind === 'meeting' ? 'meet' : e.kind === 'deadline' ? 'due' : 'launch', at: e.all_day ? null : at,
-        mins: e.ends_at ? Math.max(0, (Date.parse(e.ends_at) - at) / 60_000) : 0, title: e.title, sub: [name(e.project_id), e.location].filter(Boolean).join(' · '), to: `/projects/${e.project_id}/calendar` });
-    }
-    for (const p of posts.data ?? []) {
-      if (!live.has(p.project_id) || !p.scheduled_at || !isSameDay(new Date(p.scheduled_at), d)) continue;
-      out.push({ key: `p${p.id}`, kind: 'post', at: Date.parse(p.scheduled_at), mins: 0, title: p.title, sub: `${name(p.project_id)} · ${p.status === 'posted' ? 'posted' : p.platform}`,
-        done: p.status === 'posted', to: `/projects/${p.project_id}/content` });
-    }
-    for (const m of calls.data ?? []) {
-      if (m.status === 'cancelled' || !isSameDay(new Date(m.starts_at), d)) continue;
-      out.push({ key: `c${m.id}`, kind: 'call', at: Date.parse(m.starts_at), mins: m.duration_minutes ?? 30, title: `Client: ${m.leads?.name || m.title}`, sub: 'You join as technical manager', to: `/meetings/tech?meeting=${m.id}` });
-    }
-    return out.sort((a, b) => (a.at ?? -1) - (b.at ?? -1));
-  }, [tasks.data, events.data, posts.data, calls.data, live, mine, profile?.id]);
 
   const week = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(day, { weekStartsOn: 1 }), i));
   const list = itemsOn(day);
   const deadlines = list.filter((x) => x.kind === 'due').length;
   const isToday = isSameDay(day, today);
-  const nowAt = isToday ? list.findIndex((x) => x.at !== null && x.at > Date.now()) : -1;
+  const nowAt = nowIndex(list, isToday);
   const rel = differenceInCalendarDays(day, today);
   const title = rel === 0 ? 'Today' : rel === 1 ? 'Tomorrow' : rel === -1 ? 'Yesterday' : format(day, 'EEEE');
   const weekend = [0, 6].includes(day.getDay());
@@ -109,16 +144,6 @@ export default function MidnightDayPlan() {
     requestAnimationFrame(() => strip.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus());
   };
 
-  const tick = async (x: Item) => {
-    if (!x.taskId) return;
-    const on = !ticked.has(x.taskId) && !x.done;
-    setTicked((s) => { const n = new Set(s); if (on) n.add(x.taskId!); else n.delete(x.taskId!); return n; });
-    // Unticking puts it back where it was (or To do, if it was already done when the page opened).
-    const back = x.status && x.status !== 'done' ? x.status : 'todo';
-    try { await setTaskStatus(x.taskId, on ? 'done' : back); if (on) toast({ title: `Done · ${x.title}`, tone: 'success', duration: 2200 }); refresh(); }
-    catch (e) { toast({ title: 'Not saved', body: (e as Error).message, tone: 'danger' }); }
-  };
-
   // The month view: everything from every project, like the classic calendar.
   const names = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p.name])), [projects.data]);
   const ok = (id: number) => live.has(id);
@@ -127,7 +152,7 @@ export default function MidnightDayPlan() {
     events: (events.data ?? []).filter((e) => ok(e.project_id)),
     posts: (posts.data ?? []).filter((p) => ok(p.project_id)),
     sprints: (sprints.data ?? []).filter((s) => ok(s.project_id)),
-    onTask: (t) => navigate(`/projects/${t.project_id}/board?task=${t.id}`),
+    onTask: (t) => navigate(taskLink(t.project_id, t.id, live.get(t.project_id)?.kinds)),
     onEvent: (e) => navigate(`/projects/${e.project_id}/calendar`),
     onPost: (p) => navigate(`/projects/${p.project_id}/content`),
     onSprint: (s) => navigate(`/projects/${s.project_id}/sprints`),
@@ -179,7 +204,7 @@ export default function MidnightDayPlan() {
           <div className="mt-[18px]">
             {tasks.isLoading || events.isLoading ? <Skeleton className="h-64 rounded-[24px]" /> : list.length ? list.map((x, i) => {
               const k = K[x.kind];
-              const done = x.done || (x.taskId ? ticked.has(x.taskId) : false);
+              const done = isDone(x);
               return (
                 <div key={x.key} className="m-rise" style={{ animationDelay: `${Math.min(i, 10) * 0.04}s` }}>
                   {i === nowAt && (
