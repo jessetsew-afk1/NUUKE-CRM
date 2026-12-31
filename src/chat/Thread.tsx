@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
-import { isSameDay, parseISO } from 'date-fns';
+import { format, isSameDay, isToday, isYesterday, parseISO } from 'date-fns';
 import {
   ArrowDown, AtSign, ChevronDown, ChevronLeft, ChevronUp, Copy, CornerUpLeft, Eye, Info, Lock, MessagesSquare, Pencil, Pin, PinOff, Search, Trash2, X,
 } from 'lucide-react';
@@ -23,6 +23,9 @@ import {
 } from './data';
 import { HeartBurst, Lightbox, MessageMenu, type MenuAction } from './Overlays';
 import { ChatInfoSheet, DeleteSheet, InfoSheet, PinSheet, WhoSheet } from './Sheets';
+import { CLIENT_CHIPS, clientRoleOf, ReviewCard, TeamStack, teamTones, useAwaiting } from './ClientBits';
+import { BackButton } from '@/m/sheet';
+import { Initial } from '@/m/ui';
 import './chat.css';
 
 const GROUP_GAP = 2 * 60_000;
@@ -30,6 +33,8 @@ const EDIT_FOR = 15 * 60_000;
 const DELETE_FOR = 48 * 3600_000;
 const WIN = /\b(approved|signed)\b|🎉/i;
 const CLIENT_QUICK = ['Looks great!', 'When does it post?', 'Can we talk?'];
+/** In the client's chat, a time chip also marks a pause of an hour or more. */
+const CHIP_GAP = 60 * 60_000;
 
 export interface ChatThreadProps {
   kind: ChatKind;
@@ -41,13 +46,19 @@ export interface ChatThreadProps {
   onBack?: () => void;
   /** Switch between a project's client and team chats (optionally opening at a message). */
   onChannel?: (c: Channel, jump?: number) => void;
+  /**
+   * "client": the client's own project chat in the phone look (board C6). A back button (onBack) instead of search,
+   * the team's faces, role tags, time chips, review cards, quick replies and the round composer. Clients only.
+   */
+  variant?: 'client';
 }
 
 /** One chat: header, pins, the thread and the composer. Used by the Chats tab and the classic project page. */
-export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChannel }: ChatThreadProps) {
+export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChannel, variant }: ChatThreadProps) {
   const { profile, isStaff } = useAuth();
   const me = profile?.id ?? '';
   const isClient = profile?.role === 'client';
+  const cv = variant === 'client' && isClient && kind === 'p';
   const isAdmin = profile?.role === 'admin';
   const toast = useToast();
   const chatRef = useMemo<ChatRef>(() => ({ kind, id, channel: kind === 'p' ? (isClient ? 'client' : channel ?? 'client') : null }), [kind, id, channel, isClient]);
@@ -65,6 +76,7 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
   const pins = usePins(chatRef);
   const actions = useChatActions(chatRef);
   const live = useChatLive(chatRef, () => void receipts.refetch());
+  const awaiting = useAwaiting(id, cv);
 
   /* ------------------------------------------------------------ scrolling */
   const scroller = useRef<HTMLDivElement>(null);
@@ -357,8 +369,23 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
     const newDay = !prev || !isSameDay(parseISO(prev.created_at), d);
     const joins = (a?: ChatMessage, b?: ChatMessage) => !!a && !!b && a.author_id === b.author_id && !a.deleted_at && !b.deleted_at
       && Math.abs(Date.parse(b.created_at) - Date.parse(a.created_at)) < GROUP_GAP && isSameDay(parseISO(a.created_at), parseISO(b.created_at));
-    return { m, newDay, d, first: newDay || !joins(prev, m), last: !joins(m, next) };
-  }), [messages]);
+    const chip = newDay || (cv && !!prev && Date.parse(m.created_at) - Date.parse(prev.created_at) >= CHIP_GAP);
+    return { m, newDay, chip, d, first: newDay || !joins(prev, m), last: !joins(m, next) };
+  }), [messages, cv]);
+  // The client's chat says how far their own last message got, under it: Sending… / Sent / Delivered / Seen.
+  const lastOwn = cv ? [...messages].reverse().find((m) => m.author_id === me && !m.deleted_at) : undefined;
+  const lastOwnTick = lastOwn ? tickOf(lastOwn) : undefined;
+  const teamFaces = useMemo(() => {
+    const lead = new Set((project?.members ?? []).filter((m) => m.is_lead).map((m) => m.profile_id));
+    return members.filter((m) => m.member && m.role !== 'client').sort((a, b) => Number(lead.has(b.id)) - Number(lead.has(a.id))).map((m) => m.profile);
+  }, [members, project?.members]);
+  const tones = useMemo(() => teamTones(teamFaces), [teamFaces]);
+  // A team message that links files waiting on the client's review gets a card with Review now.
+  const clientBubble = (m: ChatMessage) => {
+    const author = people.get(m.author_id);
+    const a = m.author_id !== me && author?.role !== 'client' ? awaiting(m.body) : null;
+    return { look: 'client' as const, role: clientRoleOf(project, author), tone: tones.get(m.author_id), card: a ? <ReviewCard files={a.files} projectId={id} /> : undefined, cardUrls: a?.urls };
+  };
 
   const isNotFound = summary.isSuccess && !summary.isFetching && !row && !(kind === 'p' && project);
   const channelCapsule = (
@@ -372,8 +399,24 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
   return (
     <div className={clsx('chat-root relative flex h-full min-h-0 flex-col overflow-hidden bg-[var(--c-canvas)]', !embedded && 'pt-[env(safe-area-inset-top)]')}>
       {/* header */}
-      <header className={clsx('relative z-20 shrink-0 border-b border-[var(--hairline)] px-3 pb-2.5 pt-2 transition-colors duration-300', team && 'bg-[var(--c-team)]')}>
-        {search ? (
+      <header className={clsx('relative z-20 shrink-0 border-b transition-colors duration-300', cv ? 'border-[#16161a] px-4 pb-3 pt-2' : 'border-[var(--hairline)] px-3 pb-2.5 pt-2', team && 'bg-[var(--c-team)]')}>
+        {cv && !search ? (
+          <div className="flex items-center gap-2.5">
+            {onBack && <BackButton label="Back to Overview" onClick={onBack} />}
+            <button type="button" onClick={() => setSheet(true)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left" aria-label="Chat info">
+              <TeamStack people={teamFaces} tones={tones} />
+              <span className="min-w-0">
+                <span className="block truncate text-[16px] font-extrabold">{title}</span>
+                {typers.length ? <span className="block truncate text-[12px] font-semibold text-iris">{subtitle}</span> : (
+                  <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-[#9a9aa3]">
+                    <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-mint" />
+                    <span className="truncate">{staffHere.length ? `${people.get(staffHere[0])?.full_name?.split(' ')[0] ?? 'The team'} is here` : 'Usually replies in 10 min'}</span>
+                  </span>
+                )}
+              </span>
+            </button>
+          </div>
+        ) : search ? (
           <div className="flex items-center gap-2">
             <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-[var(--c-control)] px-4">
               <Search className="size-4 shrink-0 text-[color:var(--c-muted)]" />
@@ -436,9 +479,13 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
           </div>
         )}
         {!thread.complete && messages.length > 0 && <div className="flex justify-center py-3"><Spinner className="size-4" /></div>}
-        {items.map(({ m, newDay, d, first, last }) => (
+        {items.map(({ m, newDay, chip, d, first, last }) => (
           <div key={m.nonce ?? m.id}>
-            {newDay && (
+            {cv ? chip && (
+              <div className="mb-2.5 mt-4 text-center text-[12px] font-bold text-[#6e6e76]">
+                {isToday(d) || isYesterday(d) ? `${dayLabel(d)} ${format(d, 'h:mm')}` : `${dayLabel(d)} · ${format(d, 'h:mm')}`}
+              </div>
+            ) : newDay && (
               <div className="sticky top-2 z-10 my-3 flex justify-center">
                 <span className="rounded-full bg-[var(--c-raised)] px-3 py-1 text-[12px] font-bold text-[color:var(--c-muted)] shadow-[0_2px_10px_rgba(0,0,0,.12)] backdrop-blur">{dayLabel(d)}</span>
               </div>
@@ -456,8 +503,14 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
               nextVoice={m.attachments.some((a) => a.kind === 'voice') ? voiceIds[voiceIds.indexOf(m.id) + 1] ?? null : null}
               onMenu={openMenu} onReply={startReply} onReact={react} onHeart={heart} onJump={onJump} onQuote={openQuote}
               onImages={openImages} onWho={openWho} onRetry={retry} onDiscard={discard}
+              {...(cv ? clientBubble(m) : {})}
             />
-            {seenAt.get(m.id) && (
+            {cv && lastOwn === m && lastOwnTick && (
+              <div className="mx-1 mt-1.5 text-right text-[11px] font-bold text-[#6e6e76]" aria-live="polite">
+                {{ sending: 'Sending…', sent: 'Sent', delivered: 'Delivered', read: 'Seen' }[lastOwnTick]}
+              </div>
+            )}
+            {!cv && seenAt.get(m.id) && (
               <div className="mt-1 flex justify-end gap-0.5 pr-1" aria-label={`Seen by ${seenAt.get(m.id)!.map((u) => people.get(u)?.full_name ?? 'someone').join(', ')}`}>
                 {seenAt.get(m.id)!.slice(0, 5).map((u) => (
                   <motion.span key={u} layoutId={`seen-${key}-${u}`} transition={{ type: 'spring', stiffness: 400, damping: 32 }} title={people.get(u)?.full_name}>
@@ -474,7 +527,11 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
             <motion.div key="typing" initial={{ opacity: 0, scale: 0.85, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.85 }}
               transition={{ type: 'spring', stiffness: 500, damping: 28 }} className="mt-3 flex items-end gap-2" role="status" aria-label={typingLine(typers)}>
               <span className="flex">
-                {live.typing.slice(0, 3).map((u, i) => <span key={u} style={{ marginLeft: i ? -10 : 0 }} className="rounded-full ring-2 ring-[var(--c-canvas,var(--canvas))]"><PersonAvatar who={people.get(u)} size={28} /></span>)}
+                {live.typing.slice(0, 3).map((u, i) => (
+                  <span key={u} style={{ marginLeft: i ? -10 : 0 }} className="rounded-full ring-2 ring-[var(--c-canvas,var(--canvas))]">
+                    {cv ? <Initial name={people.get(u)?.full_name ?? '?'} size={32} tone={tones.get(u)} /> : <PersonAvatar who={people.get(u)} size={28} />}
+                  </span>
+                ))}
               </span>
               <span className="flex h-[38px] items-center rounded-[19px] rounded-bl-[6px] bg-[var(--c-other)] px-3.5 text-[color:var(--c-muted)]"><TypingDots /></span>
             </motion.div>
@@ -514,7 +571,8 @@ export function ChatThread({ kind, id, channel, embedded, jumpTo, onBack, onChan
             reply={reply}
             quote={quote}
             editing={editing}
-            quick={isClient && !messages.some((m) => m.author_id === me) ? CLIENT_QUICK : undefined}
+            quick={cv ? CLIENT_CHIPS : isClient && !messages.some((m) => m.author_id === me) ? CLIENT_QUICK : undefined}
+            look={cv ? 'client' : undefined}
             onClear={(w) => (w === 'reply' ? setReply(null) : w === 'quote' ? setQuoteId(null) : setEditing(null))}
             onSend={(o) => {
               actions.send({ ...o, reply_to: reply?.id ?? null, quote_of: quoteId });
