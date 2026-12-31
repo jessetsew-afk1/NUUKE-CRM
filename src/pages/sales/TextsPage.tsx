@@ -1,3 +1,5 @@
+import { call as readSheet } from '@/lib/supabase';
+import { useQuery as useSheetQuery } from '@tanstack/react-query';
 /**
  * Texts: a salesperson's text kit. "Send text" copies the lead's message and opens a
  * new Zoom Phone text with their number already in; they paste, check, send, then tick
@@ -150,6 +152,7 @@ export default function TextsPage() {
           : `${all.length} leads to text from Zoom, newest first. Send text copies the message and opens Zoom with their number in. Paste it, check it, send.`}
       />
 
+      <SheetInbox viewer={profile?.id ?? ''} />
       <Panel className="mb-4">
         <div className="flex items-start gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#0B5CFF1f] text-[#0B5CFF]"><MessageSquareText className="size-[18px]" /></span>
@@ -610,4 +613,44 @@ function TextCard({ r, now, sender, owner, onReplying, startOpen }: {
       {replying && <ReplyAssistant r={r} sender={sender} onClose={() => setReplying(false)} />}
     </Panel>
   );
+}
+
+interface SheetStats {
+  total:number; nuuke:number; sent:number; blocked:number; zone:number; review:number;
+  reps:{rep:string;qty:number}[] | null;
+  preview:{rep:string;brand:string;topic:string;body:string}[] | null;
+  inbox:{rep:string;brand:string;ending:string;body:string;at:string}[];
+}
+
+function SheetInbox({viewer}:{viewer:string}) {
+  const {data:s,isError,refetch}=useSheetQuery({
+    queryKey:['sheet-sms-overview',viewer],
+    queryFn:()=>readSheet<SheetStats>('sheet_sms_overview'),
+    refetchInterval:60000, retry:1, enabled:!!viewer
+  });
+  return <Panel className="mb-4">
+    <div className="flex flex-wrap items-center gap-3">
+      <h2 className="text-lg font-bold">US outreach</h2>
+      <span className="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-semibold">Sending paused</span>
+      <button type="button" className="ml-auto text-sm underline" onClick={()=>void refetch()}>Refresh</button>
+    </div>
+    {isError ? <p role="alert">Could not refresh the campaign. Try again.</p> : !s ? <p>Loading campaign…</p> : <>
+      <div className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {Object.entries({'Sheet contacts':s.total,'NUUKE':s.nuuke,'Story & House':s.total-s.nuuke,'Texts sent':s.sent}).map(([label,value])=>
+          <div key={label} className="rounded-xl border p-3"><div className="text-2 text-xs">{label}</div><strong className="text-xl">{value.toLocaleString('en-US')}</strong></div>)}
+      </div>
+      <p className="text-2 text-sm">Review flags may overlap. {s.blocked} suppressed · {s.zone} missing a time zone · {s.review} flagged sources</p>
+      <details className="my-3"><summary className="cursor-pointer font-semibold">Assignments and unsent previews</summary>
+        <div className="my-3 flex flex-wrap gap-2">{s.reps?.map(r=><span key={r.rep} className="rounded-lg border px-2 py-1 text-xs">{r.rep} · {r.qty}</span>)}</div>
+        <div className="grid gap-2 sm:grid-cols-2">{s.preview?.map(m=><div key={m.brand+m.topic} className="rounded-xl border p-3 text-sm">
+          <strong>{m.brand} · {m.topic}</strong><p className="mt-1">{m.body}</p></div>)}</div>
+      </details>
+      <h3 className="font-semibold">Inbox · latest incoming texts from sheet contacts</h3>
+      {s.inbox.length===0 && <p className="text-2 text-sm">No incoming texts for these assignments since import.</p>}
+      {s.inbox.map(m=><div key={m.at+m.ending} className="my-2 rounded-xl border p-3 text-sm">
+        <strong>{m.rep} · {m.brand} · ending {m.ending}</strong> · {new Date(m.at).toLocaleString()}
+        <p className="whitespace-pre-wrap break-words">{m.body}</p></div>)}
+      <p className="text-2 mt-3 text-xs">The controls below apply only to the original text kits.</p>
+    </>}
+  </Panel>;
 }
