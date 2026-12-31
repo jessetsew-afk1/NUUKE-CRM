@@ -11,6 +11,7 @@ import { motion } from 'framer-motion';
 import clsx from 'clsx';
 import { BookOpen, CalendarClock, ChevronDown, FileSpreadsheet, Inbox, Search, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '@/app/auth';
+import { PushReminderCard } from '@/app/PushReminder';
 import { usePeople } from '@/data/common';
 import { emptyFilters, useFilterOptions, useMeetings, useQueueSummary, useToday, type QueueFilters } from '@/data/sales';
 import { useMySheets } from '@/data/sheets';
@@ -80,6 +81,8 @@ export function MidnightDialerHome({ filters, setFilters, onStart }: { filters: 
         {t ? <>{`${count(t.dials)} of ${count(target)} calls.`} <span className="text-[#9a9aa3]">{mood(t.dials, target)}</span></>
           : <>Today&rsquo;s calls. <span className="text-[#9a9aa3]">{today.isError ? 'Couldn\u2019t load.' : 'Loading\u2026'}</span></>}
       </h1>
+
+      <PushReminderCard className="mb-2.5" />
 
       <section className="m-rise flex items-center gap-[18px] rounded-[28px] bg-white p-5 text-[#0b0b10]" style={{ animationDelay: '.06s' }}>
         <div className="relative size-28 shrink-0">

@@ -9,6 +9,7 @@ import { motion } from 'framer-motion';
 import { AlarmClock, CalendarCheck, ChevronRight, Clock, MessageCircle, Mic, PartyPopper, Plus, Reply, Settings2, Sparkles, Timer } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/app/auth';
+import { PushReminderCard } from '@/app/PushReminder';
 import { useSettings } from '@/data/common';
 import {
   etTime, etToday, queues, READY, STATUS, useOutreachNumbers, useProspects, type Prospect,
@@ -98,6 +99,8 @@ function SetterToday() {
           <p className="text-2 text-[13.5px]">Memos and follow-ups both count. {n ? `$${n.earned.toLocaleString()} earned from ${n.all.held} held calls.` : ''}</p>
         </div>
       </div>
+
+      <PushReminderCard className="mb-4" />
 
       {(etHour < 10 || etHour >= 16) && (
         <div className="mb-4 flex items-center gap-2 rounded-2xl border border-info/30 bg-info/10 px-4 py-2.5 text-[13px]">

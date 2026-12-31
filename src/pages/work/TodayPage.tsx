@@ -15,7 +15,7 @@ import { setTaskStatus, uploadDeliverable, useMyDay, useProjectFileUrls, useWork
 import { localISO } from '@/lib/format';
 import { Button, Empty, PageHeader, Panel, PanelHeader, Pill, Sheet, Skeleton, type Tone } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
-import { PushToggle } from '@/app/push';
+import { PushReminderCard } from '@/app/PushReminder';
 import { useLook } from '@/m/look';
 import { canTick, changed, groupOf, useTickTask, type DayKey } from '@/m/prod/day';
 import { FeedItem, FeedLayer, Loved, recentRows, useClientFeed, useFeedRows, type FeedRow } from '@/m/prod/Feed';
@@ -66,11 +66,12 @@ function ClassicToday() {
 
   return (
     <div className="mx-auto max-w-3xl xl:max-w-[1152px]">
-      <PageHeader eyebrow={format(new Date(), 'EEEE d MMMM')} title="Today" right={<PushToggle />}
+      <PageHeader eyebrow={format(new Date(), 'EEEE d MMMM')} title="Today"
         sub={day.isLoading ? 'Loading…' : todo ? `${todo} to do today · ${day.data?.doneThisWeek ?? 0} done this week` : `Nothing due today · ${day.data?.doneThisWeek ?? 0} done this week`} />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0">
+      <PushReminderCard className="mb-5" />
       {!!prospects.data && (
         <Link to="/outreach/clips" className="glass mb-5 flex items-center gap-3 rounded-[22px] p-4 transition hover:brightness-105">
           <span className="grid size-10 place-items-center rounded-2xl bg-[#FF453A]/15 text-[#FF453A]"><Clapperboard className="size-5" /></span>
