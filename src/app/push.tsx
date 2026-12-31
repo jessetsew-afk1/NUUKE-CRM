@@ -150,7 +150,7 @@ function ToggleView({ variant, perm, turnOn }: { variant: 'button' | 'card'; per
   if (perm === 'denied') {
     return variant === 'button'
       ? <span className="text-3 hidden items-center gap-1 text-[12px] sm:inline-flex" title="Allow notifications for NUUKE in your settings"><BellOff className="size-3.5" />Notifications blocked</span>
-      : <Panel className="!p-4 text-[13.5px]"><b>Notifications are blocked.</b> <span className="text-2">Turn them on for NUUKE in your phone or browser settings to hear when clips are ready.</span></Panel>;
+      : <Panel className="!p-4 text-[13.5px]"><b>Notifications are blocked.</b> <span className="text-2">Turn them on for NUUKE in your phone or browser settings to hear when something needs you.</span></Panel>;
   }
   const onClick = async () => {
     setBusy(true);
@@ -163,7 +163,7 @@ function ToggleView({ variant, perm, turnOn }: { variant: 'button' | 'card'; per
     return (
       <Panel className="flex items-center gap-3 !p-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-iris/15 text-iris"><Bell className="size-5" /></span>
-        <div className="min-w-0 flex-1"><div className="text-[15px] font-extrabold">Get notified</div><div className="text-3 text-[12.5px]">Know the moment new clips are ready.</div></div>
+        <div className="min-w-0 flex-1"><div className="text-[15px] font-extrabold">Get notified</div><div className="text-3 text-[12.5px]">Know the moment something needs you.</div></div>
         <Button variant="iris" size="sm" loading={busy} onClick={onClick}>Turn on</Button>
       </Panel>
     );
