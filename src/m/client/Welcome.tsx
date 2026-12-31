@@ -115,7 +115,7 @@ export function Welcome({ project, onDone }: { project: ProjectWithTeam; onDone:
               <Bell className="m-ring size-14 text-white" strokeWidth={2} />
             </div>
             <h1 className="m-word m-display mt-8 text-[36px] leading-[1.02]" style={{ animationDelay: '.1s' }}>Know when there's something to see</h1>
-            <p className="m-word mt-2 text-[16px] leading-relaxed text-[#9a9aa3]" style={{ animationDelay: '.16s' }}>We only ping you for new work to review, messages from your team and big moments.</p>
+            <p className="m-word mt-2 text-[16px] leading-relaxed text-[#9a9aa3]" style={{ animationDelay: '.16s' }}>We ping you for work to review, messages from your team, changes to your plan, reminders for what’s yours to do and new invoices.</p>
             <div className="m-rise mt-6 flex w-full items-center gap-3 rounded-[20px] bg-[#121215] px-3.5 py-3 text-left" style={{ animationDelay: '.24s' }}>
               <span className="grid size-[38px] shrink-0 place-items-center rounded-[10px] border border-[#2c2c33] bg-black"><Logo markOnly className="!size-6" /></span>
               <span className="min-w-0 flex-1">
