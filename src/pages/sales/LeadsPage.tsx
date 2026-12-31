@@ -17,8 +17,16 @@ import { OutreachPanel } from '@/sales/OutreachPanel';
 import { OutcomeForm, type OutcomePayload } from '@/sales/OutcomeForm';
 import { ago, count, dayShort, friendly } from '@/lib/format';
 import { celebrate } from '@/lib/celebrate';
+import { useLook } from '@/m/look';
+import { MidnightLeads } from '@/m/sales/Leads';
 
 export default function LeadsPage() {
+  const { midnight } = useLook();
+  // The phone look triages leads on a swipe deck; its list view and lead sheet are this page's own.
+  return midnight ? <MidnightLeads Row={LeadRow} Detail={LeadDetail} /> : <ClassicLeadsPage />;
+}
+
+function ClassicLeadsPage() {
   const { agent } = useAuth();
   const [f, setF] = useState<LeadListFilters>({ q: '', stage: 'all', service: null, platform: null });
   const [q, setQ] = useState('');

@@ -20,12 +20,15 @@ import {
 } from '@/data/payments';
 import { day, dateTime, usd } from '@/lib/format';
 import { rpc } from '@/lib/supabase';
-import { BRAND_KEYS, BRANDS, money, payUrl, totals, type BrandKey, type Currency, type PayItem, type PublicLink } from '@/payments/brands';
+import { BRAND_KEYS, BRANDS, money, payUrl, type BrandKey, type Currency, type PayItem, type PublicLink } from '@/payments/brands';
+import { createPaymentLink, draftFrom, draftProblem, draftTotals, itemsOf, newDraft, withCurrency, type Draft } from '@/payments/draft';
 import { InvoiceSheet, ReceiptSheet, useBrandFonts } from '@/pay/Invoice';
 import {
   Button, Chip, Empty, IconButton, Input, PageHeader, Panel, Picker, Pill, Segmented, Sheet, Skeleton, Stat, Switch, Textarea,
 } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useLook } from '@/m/look';
+import { MidnightNewLink } from '@/m/payments/NewLink';
 
 type StatusFilter = 'all' | 'open' | 'paid' | 'closed';
 
@@ -42,6 +45,7 @@ const commissionAmount = (l: PaymentLink) =>
 
 export default function PaymentsPage() {
   const { profile } = useAuth();
+  const { midnight } = useLook();
   const admin = profile?.role === 'admin';
   const links = usePaymentLinks();
   const setup = usePaymentSetup();
@@ -141,12 +145,23 @@ export default function PaymentsPage() {
         )}
       </Panel>
 
-      <NewLinkSheet
-        draft={draft}
-        setDraft={setDraft}
-        emailReady={!!setup.data?.email}
-        onCreated={(id) => { setDraft(null); open(id); }}
-      />
+      {/* The phone look makes the link on a full-screen keypad; both use the same draft, checks and create call. */}
+      {midnight ? (
+        <MidnightNewLink
+          draft={draft}
+          setDraft={setDraft}
+          emailReady={!!setup.data?.email}
+          links={rows}
+          onCreated={(id) => { setDraft(null); open(id); }}
+        />
+      ) : (
+        <NewLinkSheet
+          draft={draft}
+          setDraft={setDraft}
+          emailReady={!!setup.data?.email}
+          onCreated={(id) => { setDraft(null); open(id); }}
+        />
+      )}
       <LinkSheet
         link={current}
         admin={admin}
@@ -295,35 +310,6 @@ function DecideRow({ link, onOpen }: { link: PaymentLinkRow; onOpen: () => void 
 }
 
 /* --------------------------------------------------------------- new link */
-interface Draft {
-  brand: BrandKey;
-  currency: Currency;
-  client_name: string;
-  client_email: string;
-  client_company: string;
-  purpose: string;
-  items: { description: string; quantity: string; unit_price: string }[];
-  discount: string;
-  tax_label: string;
-  tax_rate: string;
-  due_on: string;
-  note: string;
-  project_id: string;
-}
-const newDraft = (): Draft => ({
-  brand: 'nuuke', currency: 'USD', client_name: '', client_email: '', client_company: '', purpose: '',
-  items: [{ description: '', quantity: '1', unit_price: '' }], discount: '', tax_label: 'Tax', tax_rate: '', due_on: '', note: '', project_id: '',
-});
-const draftFrom = (l: PaymentLink): Draft => ({
-  brand: l.brand as BrandKey, currency: l.currency as Currency, client_name: l.client_name, client_email: l.client_email ?? '',
-  client_company: l.client_company ?? '', purpose: l.purpose,
-  items: (l.items as unknown as PayItem[]).map((i) => ({ description: i.description, quantity: String(i.quantity), unit_price: String(i.unit_price) })),
-  discount: Number(l.discount) ? String(l.discount) : '', tax_label: l.tax_label, tax_rate: Number(l.tax_rate) ? String(l.tax_rate) : '',
-  due_on: '', note: l.note ?? '', project_id: l.project_id ? String(l.project_id) : '',
-});
-const itemsOf = (d: Draft): PayItem[] =>
-  d.items.map((i) => ({ description: i.description.trim(), quantity: Math.max(0, Math.floor(Number(i.quantity) || 0)), unit_price: Math.round((Number(i.unit_price) || 0) * 100) / 100 }));
-
 function NewLinkSheet({ draft, setDraft, emailReady, onCreated }: {
   draft: Draft | null; setDraft: (d: Draft | null) => void; emailReady: boolean; onCreated: (id: number) => void;
 }) {
@@ -338,14 +324,8 @@ function NewLinkSheet({ draft, setDraft, emailReady, onCreated }: {
   const d = draft ?? newDraft();
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft({ ...d, [k]: v });
   const setItem = (i: number, k: keyof Draft['items'][number], v: string) => set('items', d.items.map((it, n) => (n === i ? { ...it, [k]: v } : it)));
-  const t = totals(itemsOf(d), Number(d.discount) || 0, Number(d.tax_rate) || 0);
-  const problem = !d.client_name.trim() ? 'Type the client\'s name'
-    : !d.purpose.trim() ? 'Say what the payment is for'
-      : d.items.some((i) => !i.description.trim()) ? 'Every line needs a description'
-        : itemsOf(d).some((i) => i.quantity < 1) ? 'Quantities are whole numbers from 1'
-          : t.total <= 0 ? 'The total must be more than zero'
-            : (Number(d.discount) || 0) > t.subtotal ? 'The discount is more than the lines add up to'
-              : d.client_email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.client_email.trim()) ? 'Check the client\'s email' : null;
+  const t = draftTotals(d);
+  const problem = draftProblem(d);
 
   const preview: PublicLink = {
     code: 'preview', brand: d.brand, number: `${BRANDS[d.brand].prefix}-${new Date().getFullYear()}-····`, status: 'open', mode: null,
@@ -361,13 +341,7 @@ function NewLinkSheet({ draft, setDraft, emailReady, onCreated }: {
     if (problem) return;
     setSaving(true);
     try {
-      const row = await rpc<PaymentLink>('create_payment_link', {
-        p: {
-          brand: d.brand, currency: d.currency, client_name: d.client_name, client_email: d.client_email, client_company: d.client_company,
-          purpose: d.purpose, items: itemsOf(d), discount: Number(d.discount) || 0, tax_label: d.tax_label, tax_rate: Number(d.tax_rate) || 0,
-          due_on: d.due_on || null, note: d.note, project_id: d.project_id || null,
-        } as never,
-      });
+      const row = await createPaymentLink(d);
       await qc.invalidateQueries({ queryKey: ['payment-links'] });
       setDone(row);
     } catch (e) {
@@ -427,7 +401,7 @@ function NewLinkSheet({ draft, setDraft, emailReady, onCreated }: {
               <Input label="Client's business" hint="optional" value={d.client_company} onChange={(e) => set('client_company', e.target.value)} />
               <div>
                 <div className="label mb-2">Currency</div>
-                <Segmented<Currency> value={d.currency} onChange={(v) => setDraft({ ...d, currency: v, tax_label: d.tax_label === 'Tax' && v === 'GBP' ? 'VAT' : d.tax_label === 'VAT' && v === 'USD' ? 'Tax' : d.tax_label })}
+                <Segmented<Currency> value={d.currency} onChange={(v) => setDraft(withCurrency(d, v))}
                   options={[{ value: 'USD', label: '$ USD' }, { value: 'GBP', label: '£ GBP' }]} />
               </div>
             </div>
