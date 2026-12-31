@@ -137,7 +137,7 @@ export function useAdminToday(on = true) {
     const sent7 = mail.filter((m) => m.direction === 'out').length;
     const replies7 = mail.filter((m) => m.direction === 'in').length;
     const yesToday = leads.filter((l) => isToday(l.yes_at));
-    const sentSamples = leads.filter((l) => l.sent_at && now - Date.parse(l.sent_at) < 7 * DAY);
+    const sentSamples = leads.filter((l) => l.sent_at && l.stage !== 'built' && now - Date.parse(l.sent_at) < 7 * DAY);
     const onTime = sentSamples.filter((l) => l.due_at && Date.parse(l.sent_at!) <= Date.parse(l.due_at)).length;
     const meetings = leads.filter((l) => l.meeting_time && Math.abs(Date.parse(l.meeting_time) - now) < 7 * DAY && ['booked', 'won'].includes(l.stage));
     const meetingsToday = meetings.filter((l) => isToday(l.meeting_time)).length;
@@ -152,7 +152,7 @@ export function useAdminToday(on = true) {
         ['Emails sent', mail.filter((m) => m.direction === 'out' && inD(m)).length, '#ffffff'],
         ['Replied', mail.filter((m) => m.direction === 'in' && inD(m)).length, '#9a9aa3'],
         ['Said yes', ls.filter((l) => l.yes_at && now - Date.parse(l.yes_at) < 7 * DAY).length, '#7c5cff'],
-        ['Sample sent', ls.filter((l) => l.sent_at && now - Date.parse(l.sent_at) < 7 * DAY).length, '#a996ff'],
+        ['Sample sent', ls.filter((l) => l.sent_at && l.stage !== 'built' && now - Date.parse(l.sent_at) < 7 * DAY).length, '#a996ff'],
         ['Meeting', ls.filter((l) => ['meeting_requested', 'booked', 'won'].includes(l.stage)).length, '#ff9f0a'],
         ['Won', ls.filter((l) => l.stage === 'won').length, '#34d3a0'],
       ] as [string, number, string][];

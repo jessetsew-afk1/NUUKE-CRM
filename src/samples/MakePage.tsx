@@ -1,7 +1,7 @@
 /**
  * One sample, start to finish. Not taken yet: the alarm screen and "hold, I've got it".
  * Taken: the brief (what we promised, their pain, their link, their answers), the Claude prompt
- * written from all of it, the upload, and "hold to send". Sent: 10 minutes to undo, then the
+ * written from all of it, the upload, and "hold to send". Sent: 2 minutes to undo, then the
  * engine replies from the same inbox; after that, who opened it and what happened next.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -25,6 +25,7 @@ import type { Clip } from '@/data/clips';
 import {
   DEPT, OFFER, OPEN, clockColor, clockOf, deptOf, hm, hms, offerOf, priorityOf, shareLink, useFileUrls, useSample, useSampleActions, useTick, who,
   type Offer, type Sample,
+  sampleEmail,
 } from './data';
 import { LOOKS, buildPrompt, claudeLink, defaultLook, useRules, type Look } from './prompt';
 
@@ -275,11 +276,11 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
               .then(() => {
                 reloadWidgets();
                 if (s.due_at) countdown.sending(s.id, s.due_at);
-                toast({ title: `Sending to ${firstName(s.name) || 'them'} in 10 minutes`, body: `From ${s.inbox || 'the same inbox'}, in the same thread.`, tone: 'success', action: { label: 'Undo', onClick: () => void act.undo(s.id) } });
+                toast({ title: `Sending to ${firstName(s.name) || 'them'} in 2 minutes`, body: `From ${s.inbox || 'the same inbox'}, in the same thread.`, tone: 'success', action: { label: 'Undo', onClick: () => void act.undo(s.id) } });
               }, (e: Error) => toast({ title: e.message, tone: 'danger' }))
               .finally(() => setBusy(false));
           }}
-          hint={ready ? 'You get 10 minutes to undo.' : !uploaded ? `${live.length} of ${SLOTS[offer]} uploaded.` : 'Tap what you did above. It goes in the email.'}>
+          hint={ready ? 'You get 2 minutes to undo.' : !uploaded ? `${live.length} of ${SLOTS[offer]} uploaded.` : 'Tap what you did above. It goes in the email.'}>
           {ready ? `Hold to send to ${them}` : !uploaded ? uploadFirst(offer) : 'Say what you made'}
         </HoldButton>
       </div>
@@ -508,7 +509,7 @@ function SentClassic({ s, now, detail }: { s: Sample; now: number; detail: NonNu
     <div className="pb-6">
       <Back />
       <p className="mt-6 px-1 font-extrabold text-[#b8a6ff]">{`Done · ${dateTime(s.updated_at)}`}</p>
-      <h1 className="m-display mt-2 px-1 text-[52px] leading-[0.95] sm:text-[58px]">{`Sent to ${first}.`}</h1>
+      <h1 className="m-display mt-2 px-1 text-[52px] leading-[0.95] sm:text-[58px]">{`Sending to ${first}.`}</h1>
       <p className="text-2 mt-2.5 px-1 text-[15px] leading-relaxed">
         {left > 0 ? <>The reply goes from <b className="text-[color:var(--text)]">{s.inbox || 'the same inbox'}</b>, in the same thread, in {hms(left)}.</> : 'Handing it to the engine now…'}
       </p>
@@ -555,7 +556,7 @@ function SentMidnight({ s, now, detail }: { s: Sample; now: number; detail: NonN
   const note = s.maker_note.trim();
   const steps: { t: string; sub: string; st: 'done' | 'now' | 'next' }[] = [
     { t: 'Made and checked', sub: `${maker ? `by ${maker}, ` : ''}${since >= 3600 ? `${Math.round(since / 3600)} h` : 'minutes'} after the yes`, st: 'done' },
-    { t: `Email from ${s.inbox || 'the same inbox'}`, sub: left > 0 ? `Claude sends it in ${hms(left)}` : 'Sent in the same thread', st: left > 0 ? 'now' : 'done' },
+    { t: `Email from ${s.inbox || 'the same inbox'}`, sub: left > 0 ? `Claude sends it in ${hms(left)}` : 'Leaving now, in the same thread', st: 'now' },
     { t: `${first} watches`, sub: `You'll see when ${first} opens the link`, st: 'next' },
     { t: 'Meeting', sub: `If ${first} picks a time, an admin books a closer`, st: 'next' },
   ];
@@ -563,7 +564,7 @@ function SentMidnight({ s, now, detail }: { s: Sample; now: number; detail: NonN
     <div className="pb-6">
       <Back />
       <p className="m-word mt-6 px-1 font-extrabold text-[#b8a6ff]">{kicker}</p>
-      <h1 className="m-display m-word mt-2 px-1 text-[52px] sm:text-[58px]" style={{ animationDelay: '.06s', letterSpacing: '-0.05em', lineHeight: 0.95 }}>{`Sent to ${first}.`}</h1>
+      <h1 className="m-display m-word mt-2 px-1 text-[52px] sm:text-[58px]" style={{ animationDelay: '.06s', letterSpacing: '-0.05em', lineHeight: 0.95 }}>{`Sending to ${first}.`}</h1>
       <p className="m-word text-2 mt-2.5 px-1 text-[15px] leading-relaxed" style={{ animationDelay: '.1s' }}>
         {left > 0 ? <>Claude replies from <b className="text-white">{s.inbox || 'the same inbox'}</b>, in the same thread, in {hms(left)}.</> : 'Handing it to the engine now…'}
       </p>
@@ -609,8 +610,9 @@ function After({ detail }: { detail: NonNullable<ReturnType<typeof useSample>['d
   useEffect(() => { countdown.end(s.id); }, [s.id]);
   const link = shareLink(s);
   const urls = useFileUrls(detail.clips.map((c) => c.storage_path));
+  const email = sampleEmail(s);
   const steps = [
-    { t: 'Sent', on: !!s.sent_at, at: s.sent_at },
+    { t: { sent: 'Sent', sending: 'Sending now', stuck: 'Not sent yet', no: 'Not sent from here' }[email], on: email === 'sent', at: s.sent_at },
     { t: s.views ? `Opened ${s.views} time${s.views === 1 ? '' : 's'}` : 'Not opened yet', on: s.views > 0, at: s.last_viewed_at },
     { t: 'Asked for a meeting', on: ['meeting_requested', 'booked', 'won'].includes(s.stage), at: s.stage === 'meeting_requested' ? s.stage_at : null },
     { t: 'Meeting booked', on: ['booked', 'won'].includes(s.stage), at: s.meeting_time },
@@ -622,9 +624,14 @@ function After({ detail }: { detail: NonNullable<ReturnType<typeof useSample>['d
         <Initial name={s.name || s.email} size={56} />
         <div className="min-w-0">
           <div className="m-display truncate text-[26px] tracking-[-0.03em]">{who(s)}</div>
-          <div className="text-2 text-[14px]">{`${OFFER[offerOf(s)].label} · ${s.stage === 'lost' ? 'Lost' : s.stage === 'won' ? 'Won' : 'Sent'}`}</div>
+          <div className="text-2 text-[14px]">{`${OFFER[offerOf(s)].label} · ${s.stage === 'lost' ? 'Lost' : s.stage === 'won' ? 'Won' : { sent: 'Sent', sending: 'Sending now', stuck: 'Not sent yet', no: 'Made' }[email]}`}</div>
         </div>
       </div>
+      {email === 'stuck' && (
+        <p role="alert" className="mt-4 rounded-[20px] bg-bad/12 p-3.5 text-[14px] font-semibold text-bad">
+          The email to {who(s)} hasn't left yet. The server keeps trying and alerts the admins with the reason.
+        </p>
+      )}
       <div className="glass mt-4 rounded-[24px] p-4">
         {steps.map((x, i) => (
           <div key={x.t} className="flex gap-3">

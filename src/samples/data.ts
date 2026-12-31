@@ -204,7 +204,7 @@ export function useSampleActions() {
   return {
     refresh,
     take: (id: number) => call('take_sample', { p_lead: id }),
-    /** Hold-to-send: goes to the engine in 10 minutes unless undone. */
+    /** Hold-to-send: goes to the engine in 2 minutes unless undone. */
     finish: async (id: number, note: string) => (await call('finish_sample', { p_lead: id, p_note: note })) as string,
     undo: (id: number) => call('undo_sample_send', { p_lead: id }),
     async upload(id: number, file: File, onProgress?: (share: number) => void) {
@@ -257,3 +257,13 @@ export function useMyProspects(me: string | undefined) {
 
 /** The site link the prospect's page lives at, once it's switched on. */
 export const shareLink = (s: Pick<Sample, 'share_token'>) => (s.share_token ? `https://nuuke.space/s/${s.share_token}` : null);
+
+/**
+ * Has the email with the finished sample really left? The server only moves a card on from "built" once it has.
+ * Until then it is on its way, and after 10 minutes something is holding it up.
+ */
+export function sampleEmail(s: Pick<Sample, 'stage' | 'sent_at'>, now = Date.now()): 'sent' | 'sending' | 'stuck' | 'no' {
+  if (s.stage !== 'built') return s.sent_at ? 'sent' : 'no';
+  if (!s.sent_at) return 'no';
+  return now - Date.parse(s.sent_at) > 10 * 60_000 ? 'stuck' : 'sending';
+}

@@ -14,7 +14,7 @@ import { ago } from '@/lib/format';
 import { PKT, fmtIn, zoneMeta } from '@/lib/timezones';
 import { Skeleton } from '@/ui/kit';
 import { BigTitle, Chips, HoldButton, Initial } from '@/m/ui';
-import { OFFER, offerOf, useMyProspects, useSamples, who } from './data';
+import { sampleEmail, OFFER, offerOf, useMyProspects, useSamples, who } from './data';
 import Queue from './Queue';
 
 const MeetingsBoard = lazy(() => import('./MeetingsBoard'));
@@ -72,7 +72,7 @@ function SentList() {
     .sort((a, b) => Date.parse(b.sent_at!) - Date.parse(a.sent_at!));
   if (board.isLoading) return <Skeleton className="h-24 rounded-[24px]" />;
   if (!sent.length) return <p className="text-2 glass rounded-[24px] px-5 py-8 text-center text-[14px]">Samples you send show up here, with who opened them.</p>;
-  const label = { built: 'With the engine', delivered: 'Sent', meeting_requested: 'Wants a meeting', booked: 'Meeting booked' } as Record<string, string>;
+  const label = { delivered: 'Sent', meeting_requested: 'Wants a meeting', booked: 'Meeting booked' } as Record<string, string>;
   return (
     <div className="grid gap-1.5">
       {sent.map((s) => (
@@ -80,7 +80,7 @@ function SentList() {
           <Initial name={s.name || s.email} size={40} />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-extrabold">{who(s)}</span>
-            <span className="text-2 block truncate text-[13px]">{`${OFFER[offerOf(s)].label} · ${label[s.stage] ?? s.stage} · ${ago(s.sent_at)}`}</span>
+            <span className="text-2 block truncate text-[13px]">{`${OFFER[offerOf(s)].label} · ${{ sending: 'Sending now', stuck: 'Not sent yet' }[sampleEmail(s) as string] ?? label[s.stage] ?? s.stage} · ${ago(s.sent_at)}`}</span>
           </span>
           <span className="text-2 flex flex-none items-center gap-1 text-[13px] font-extrabold"><Eye className="size-4" />{s.views}</span>
         </Link>
