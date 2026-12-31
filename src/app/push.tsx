@@ -239,6 +239,8 @@ async function readPushState(): Promise<PushState> {
   if (isNativeApp()) {
     const { receive } = await (await nativePush()).P.checkPermissions();
     if (receive === 'granted') return savedHere() ? 'on' : 'off';
+    // Turned off in iOS Settings: forget "on" here, so the in-app banners (skipped while iOS shows them) come back.
+    if (savedHere()) { try { localStorage.removeItem(ON_KEY); } catch { /* private mode */ } }
     return receive === 'denied' ? 'blocked' : 'ask'; // 'prompt' or 'prompt-with-rationale' is still 'ask'
   }
   if (!pushSupported()) return 'unsupported';
