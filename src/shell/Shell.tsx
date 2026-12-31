@@ -40,6 +40,7 @@ import { localISO } from '@/lib/format';
 // The phone look's first-run onboarding and Search (src/m/Onboarding.tsx, src/m/Search.tsx).
 import { FirstRun, useReportShiftGate } from '@/m/Onboarding';
 import { SearchButton } from '@/m/Search';
+import { FaceIdRow, FaceIdSetupHost } from '@/app/FaceIdRow';
 
 const ROLE_LABEL = { admin: 'Admin', sales: 'Sales', production: 'Production', client: 'Client', setter: 'Appointment setter' } as const;
 
@@ -106,6 +107,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Clients move around with their project's own Home / Chat / Files tabs, so no second bar (classic look). */}
       {midnight ? <MidnightTabBar tabs={tabs} groups={groups} more={role !== 'client'} /> : role !== 'client' && <TabBar groups={groups} />}
       <ShiftGate />
+      <FaceIdSetupHost />
       {midnight && role !== 'client' && <FirstRun />}
     </div>
   );
@@ -244,6 +246,8 @@ function UserMenu({ onClose, placement }: { onClose: () => void; placement: 'up'
           {snow.on ? 'Turn off snow' : 'Let it snow'}
         </MenuItem>
       )}
+      <FaceIdRow onDone={onClose} iconClass="size-4"
+        className="flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-left text-[14px] font-semibold hover:bg-[var(--fill-2)]" />
       {profile?.role === 'client' && (
         <MenuItem icon={<UserX className="size-4" />} onClick={() => { window.location.href = 'mailto:billing@nuuke.us?subject=Please%20delete%20my%20NUUKE%20account'; }}>
           Delete my account

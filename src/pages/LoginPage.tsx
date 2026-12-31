@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { motion, useAnimationControls } from 'framer-motion';
-import { Eye, EyeOff, KeyRound, Lock, Mail, MousePointer2 } from 'lucide-react';
-import { useSignInFlow } from '@/app/signIn';
+import { Eye, EyeOff, Lock, Mail, MousePointer2, ScanFace } from 'lucide-react';
+import { useFaceId } from '@/app/faceId';
+import { RESET_MAIL, useSignInFlow } from '@/app/signIn';
 import { Button, Input } from '@/ui/kit';
 import { Logo } from '@/shell/Logo';
 import { OrbCanvas, type OrbHandle } from '@/scene/OrbCanvas';
@@ -22,8 +23,9 @@ function ClassicLogin() {
   const [leaving, setLeaving] = useState(false);
   const shake = useAnimationControls();
   const orb = useRef<OrbHandle>(null);
+  const faceId = useFaceId();
   const {
-    email, setEmail, password, setPassword, mode, switchTo, code, setCode, busy, error, askForCode, submit,
+    email, setEmail, password, setPassword, busy, error, submit, faceIdSignIn,
   } = useSignInFlow({
     fail: () => {
       setLeaving(false);
@@ -84,68 +86,43 @@ function ClassicLogin() {
             </div>
             <h2 className="text-[28px] font-extrabold">Sign in</h2>
             <p className="text-2 mt-1 text-[14px]">
-              {mode === 'password' ? 'Use the email and password your admin gave you.'
-                : mode === 'code' ? 'Enter your email and we\'ll send you a 6-digit code.'
-                : <>We sent a code to <b className="text-[color:var(--text)]">{email.trim()}</b>. It can take a minute.</>}
+              Use the email and password your admin gave you.
             </p>
 
             <div className="mt-7 space-y-4">
-              {mode !== 'enter' && (
+              <Input
+                label="Email"
+                type="email"
+                autoComplete="username"
+                inputMode="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@company.com"
+                leading={<Mail className="size-4" />}
+                className="[&_.field]:h-12"
+              />
+              <div>
                 <Input
-                  label="Email"
-                  type="email"
-                  autoComplete="username"
-                  inputMode="email"
+                  label="Password"
+                  type={show ? 'text' : 'password'}
+                  autoComplete="current-password"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@company.com"
-                  leading={<Mail className="size-4" />}
-                  className="[&_.field]:h-12"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  leading={<Lock className="size-4" />}
+                  className="[&_.field]:h-12 [&_.field]:pr-12"
                 />
-              )}
-              {mode === 'password' && (
-                <div>
-                  <Input
-                    label="Password"
-                    type={show ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    leading={<Lock className="size-4" />}
-                    className="[&_.field]:h-12 [&_.field]:pr-12"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShow((s) => !s)}
-                    className="text-3 relative float-right -mt-[38px] mr-3 hover:text-[color:var(--text)]"
-                    aria-label={show ? 'Hide password' : 'Show password'}
-                  >
-                    {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
-                </div>
-              )}
-              {mode === 'enter' && (
-                <Input
-                  label="Code"
-                  autoFocus
-                  required
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => {
-                    const v = e.target.value.replace(/\D/g, '').slice(0, 6);
-                    setCode(v);
-                    if (v.length === 6 && !busy) void submit(undefined, v);
-                  }}
-                  placeholder="123456"
-                  leading={<KeyRound className="size-4" />}
-                  className="[&_.field]:h-12 [&_input]:text-[20px] [&_input]:font-bold [&_input]:tracking-[0.35em]"
-                />
-              )}
+                <button
+                  type="button"
+                  onClick={() => setShow((s) => !s)}
+                  className="text-3 relative float-right -mt-[38px] mr-3 hover:text-[color:var(--text)]"
+                  aria-label={show ? 'Hide password' : 'Show password'}
+                >
+                  {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
             </div>
 
             {error && (
@@ -155,15 +132,15 @@ function ClassicLogin() {
             )}
 
             <Button type="submit" variant="primary" size="lg" block loading={busy} className="mt-7">
-              {mode === 'code' ? 'Email me a code' : 'Sign in'}
+              Sign in
             </Button>
+            {faceId.on && (
+              <Button type="button" variant="ghost" size="lg" block disabled={busy} className="mt-3" icon={<ScanFace className="size-5" />} onClick={() => void faceIdSignIn()}>
+                Sign in with {faceId.label}
+              </Button>
+            )}
             <div className="text-3 mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 text-center text-[13px] font-semibold">
-              {mode === 'password' && <button type="button" className="hover:text-[color:var(--text)]" onClick={() => switchTo('code')}>Email me a code instead</button>}
-              {mode === 'code' && <button type="button" className="hover:text-[color:var(--text)]" onClick={() => switchTo('password')}>Use a password instead</button>}
-              {mode === 'enter' && <>
-                <button type="button" className="hover:text-[color:var(--text)]" disabled={busy} onClick={() => void askForCode()}>Send a new code</button>
-                <button type="button" className="hover:text-[color:var(--text)]" onClick={() => switchTo('code')}>Change email</button>
-              </>}
+              <a href={RESET_MAIL} className="hover:text-[color:var(--text)]">Forgot your password?</a>
             </div>
           </motion.form>
         </div>

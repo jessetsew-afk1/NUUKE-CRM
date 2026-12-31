@@ -2,12 +2,16 @@
  * Midnight's way in (the "Main" board): a full-bleed welcome with the aurora glow, then the
  * same sign-in as the classic page on a white sheet over it. "I'm new at NUUKE" explains that
  * the team makes every account (there is no sign-up) and how to reach them.
+ *
+ * In the iPhone app, once Face ID is set up, the welcome asks for Face ID by itself and signs
+ * straight in; the password is always there under it.
  */
-import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import clsx from 'clsx';
-import { Eye, EyeOff, Mail } from 'lucide-react';
-import { useSignInFlow } from '@/app/signIn';
+import { Eye, EyeOff, Mail, ScanFace } from 'lucide-react';
+import { mayAutoSignIn, useFaceId } from '@/app/faceId';
+import { RESET_MAIL, useSignInFlow } from '@/app/signIn';
 import { Logo } from '@/shell/Logo';
 import { PaperSheet } from './sheet';
 
@@ -18,12 +22,29 @@ export function MidnightLogin() {
   const [sheet, setSheet] = useState<null | 'signin' | 'new'>(null);
   const [leaving, setLeaving] = useState(false);
   const [shakes, setShakes] = useState(0);
+  // "Use Face ID next time?", asked on the sheet once the password has worked.
+  const [ask, setAsk] = useState<null | { label: string; answer: (yes: boolean) => void }>(null);
+  const faceId = useFaceId();
   const flow = useSignInFlow({
     // The sheet comes back (if it had sunk) so the reason is on screen.
     fail: () => { setLeaving(false); setSheet('signin'); setShakes((n) => n + 1); navigator.vibrate?.([12, 40, 12]); },
     // Accepted: the sheet sinks and the welcome fades before the app takes over.
     beforeEnter: async () => { setSheet(null); setLeaving(true); await new Promise((r) => window.setTimeout(r, 420)); },
+    askFaceId: (label) => new Promise<boolean>((resolve) => {
+      setSheet('signin');
+      setAsk({ label, answer: (yes) => { setAsk(null); resolve(yes); } });
+    }),
   });
+
+  // Opening the app signed out with Face ID set up: ask for it straight away (not after signing out here).
+  const tried = useRef(false);
+  const faceIdSignIn = useRef(flow.faceIdSignIn);
+  faceIdSignIn.current = flow.faceIdSignIn;
+  useEffect(() => {
+    if (!faceId.on || tried.current || !mayAutoSignIn()) return;
+    const t = window.setTimeout(() => { tried.current = true; void faceIdSignIn.current(); }, 450);
+    return () => window.clearTimeout(t);
+  }, [faceId.on]);
 
   return (
     <motion.main
@@ -42,22 +63,45 @@ export function MidnightLogin() {
         <p className="m-rise relative mb-8 mt-4 text-[16px] leading-[1.45] text-[#9a9aa3]" style={{ animationDelay: '.16s' }}>
           Calls, projects, clients and pay, in one calm place.
         </p>
-        <button type="button" onClick={() => setSheet('signin')}
-          className="m-press m-rise h-[58px] w-full shrink-0 rounded-[29px] bg-white text-[17px] font-bold text-[#0b0b10]" style={{ animationDelay: '.22s' }}>
-          Sign in
-        </button>
-        <button type="button" onClick={() => setSheet('new')}
-          className="m-press m-rise mt-3 h-[58px] w-full shrink-0 rounded-[29px] border-[1.5px] border-white/[0.22] text-[17px] font-semibold text-white" style={{ animationDelay: '.28s' }}>
-          I'm new at NUUKE
-        </button>
+        {faceId.on ? <>
+          <button type="button" onClick={() => void flow.faceIdSignIn()} disabled={flow.busy}
+            className="m-press m-rise flex h-[58px] w-full shrink-0 items-center justify-center gap-2.5 rounded-[29px] bg-white text-[17px] font-bold text-[#0b0b10]" style={{ animationDelay: '.22s' }}>
+            {flow.busy ? <span aria-hidden className="size-[18px] animate-spin rounded-full border-[2.5px] border-black/15 border-t-[#0b0b10]" /> : <ScanFace className="size-5" strokeWidth={2.2} />}
+            {flow.busy ? 'Signing in…' : `Sign in with ${faceId.label}`}
+          </button>
+          <button type="button" onClick={() => setSheet('signin')}
+            className="m-press m-rise mt-3 h-[58px] w-full shrink-0 rounded-[29px] border-[1.5px] border-white/[0.22] text-[17px] font-semibold text-white" style={{ animationDelay: '.28s' }}>
+            Use my password
+          </button>
+        </> : <>
+          <button type="button" onClick={() => setSheet('signin')}
+            className="m-press m-rise h-[58px] w-full shrink-0 rounded-[29px] bg-white text-[17px] font-bold text-[#0b0b10]" style={{ animationDelay: '.22s' }}>
+            Sign in
+          </button>
+          <button type="button" onClick={() => setSheet('new')}
+            className="m-press m-rise mt-3 h-[58px] w-full shrink-0 rounded-[29px] border-[1.5px] border-white/[0.22] text-[17px] font-semibold text-white" style={{ animationDelay: '.28s' }}>
+            I'm new at NUUKE
+          </button>
+        </>}
+        {flow.error && !sheet && (
+          <p role="alert" className="m-shake mt-3 rounded-[18px] bg-[#3a1514] px-4 py-3 text-center text-[14px] font-semibold leading-snug text-[#ffb4ab]">{flow.error}</p>
+        )}
         <p className="m-rise mt-[18px] text-center text-[12px] text-[#8a8a93]" style={{ animationDelay: '.32s' }}>
           By continuing you agree to our <a href="/privacy.html" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-white">privacy policy</a>.
         </p>
       </div>
 
-      <PaperSheet open={sheet === 'signin'} onClose={() => setSheet(null)} label="Sign in"
-        footer={<SignInButton flow={flow} />}>
-        <SignInForm flow={flow} shakes={shakes} />
+      <PaperSheet open={sheet === 'signin'} onClose={() => { ask?.answer(false); setSheet(null); }} label={ask ? ask.label : 'Sign in'}
+        footer={ask ? <>
+          <button type="button" onClick={() => ask.answer(true)}
+            className="m-press flex h-[58px] w-full items-center justify-center gap-2.5 rounded-[29px] bg-[#0b0b10] text-[17px] font-bold text-white">
+            <ScanFace className="size-5" strokeWidth={2.2} />Use {ask.label}
+          </button>
+          <button type="button" onClick={() => ask.answer(false)} className="m-press mt-1 h-12 w-full rounded-full text-[15px] font-bold text-[#6e6e76]">
+            Not now
+          </button>
+        </> : <SignInButton flow={flow} />}>
+        {ask ? <FaceIdOffer label={ask.label} /> : <SignInForm flow={flow} shakes={shakes} />}
       </PaperSheet>
 
       <PaperSheet open={sheet === 'new'} onClose={() => setSheet(null)} label="New at NUUKE"
@@ -95,11 +139,7 @@ export function MidnightLogin() {
 type Flow = ReturnType<typeof useSignInFlow>;
 const FORM_ID = 'm-signin';
 
-function canSubmit(f: Flow) {
-  if (f.mode === 'enter') return f.code.length === 6;
-  if (f.mode === 'code') return looksLikeEmail(f.email);
-  return looksLikeEmail(f.email) && f.password.length > 0;
-}
+const canSubmit = (f: Flow) => looksLikeEmail(f.email) && f.password.length > 0;
 
 /** The sheet's main action, pinned under the form (it submits it from outside). Grey until it can work. */
 function SignInButton({ flow }: { flow: Flow }) {
@@ -109,65 +149,56 @@ function SignInButton({ flow }: { flow: Flow }) {
       className={clsx('m-press flex h-[58px] w-full items-center justify-center gap-2.5 rounded-[29px] text-[17px] font-bold transition-colors duration-300',
         ready || flow.busy ? 'bg-[#0b0b10] text-white' : 'bg-[#e7e7ec] text-[#8a8a93]')}>
       {flow.busy && <span aria-hidden className="size-[18px] animate-spin rounded-full border-[2.5px] border-white/30 border-t-white" />}
-      {flow.busy ? (flow.mode === 'code' ? 'Sending…' : 'Signing in…') : flow.mode === 'code' ? 'Email me a code' : 'Sign in'}
+      {flow.busy ? 'Signing in…' : 'Sign in'}
     </button>
   );
 }
 
 function SignInForm({ flow, shakes }: { flow: Flow; shakes: number }) {
-  const { email, setEmail, password, setPassword, mode, switchTo, code, setCode, busy, error, askForCode, submit } = flow;
+  const { email, setEmail, password, setPassword, error, submit } = flow;
   const [show, setShow] = useState(false);
   return (
     <form id={FORM_ID} onSubmit={submit} className="pb-1 pt-1" noValidate>
-      <h2 className="font-display text-[30px] font-extrabold leading-[1.05] tracking-[-0.03em]">
-        {mode === 'enter' ? 'Enter your code' : 'Sign in'}
-      </h2>
-      <p className="mt-1.5 text-[15px] leading-[1.45] text-[#6e6e76]">
-        {mode === 'password' ? 'Use the email and password your admin gave you.'
-          : mode === 'code' ? 'Enter your email and we\'ll send you a 6-digit code.'
-          : <>We sent a code to <b className="text-[#0b0b10]">{email.trim()}</b>. It can take a minute.</>}
-      </p>
+      <h2 className="font-display text-[30px] font-extrabold leading-[1.05] tracking-[-0.03em]">Sign in</h2>
+      <p className="mt-1.5 text-[15px] leading-[1.45] text-[#6e6e76]">Use the email and password your admin gave you.</p>
 
       <div className="mt-5 grid gap-2.5">
-        {mode !== 'enter' && (
-          <PaperField label="Email" valid={looksLikeEmail(email)} type="email" autoComplete="username" inputMode="email" autoCapitalize="none" autoCorrect="off"
-            spellCheck={false} enterKeyHint={mode === 'code' ? 'send' : 'next'} required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@nuuke.us" />
-        )}
-        {mode === 'password' && (
-          <PaperField label="Password" valid={password.length > 0} type={show ? 'text' : 'password'} autoComplete="current-password" enterKeyHint="go" required
-            value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••"
-            trailing={
-              <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}
-                className="m-press -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-[#6e6e76]">
-                {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
-              </button>
-            } />
-        )}
-        {mode === 'enter' && (
-          <PaperField label="Code" valid={code.length === 6} autoFocus required inputMode="numeric" autoComplete="one-time-code" maxLength={6} enterKeyHint="go"
-            value={code} placeholder="123456" className="[&_input]:font-display [&_input]:text-[26px] [&_input]:font-extrabold [&_input]:tracking-[0.35em]"
-            onChange={(e) => {
-              const v = e.target.value.replace(/\D/g, '').slice(0, 6);
-              setCode(v);
-              if (v.length === 6 && !busy) void submit(undefined, v);
-            }} />
-        )}
+        <PaperField label="Email" valid={looksLikeEmail(email)} type="email" autoComplete="username" inputMode="email" autoCapitalize="none" autoCorrect="off"
+          spellCheck={false} enterKeyHint="next" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@nuuke.us" />
+        <PaperField label="Password" valid={password.length > 0} type={show ? 'text' : 'password'} autoComplete="current-password" enterKeyHint="go" required
+          value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••"
+          trailing={
+            <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}
+              className="m-press -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-[#6e6e76]">
+              {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+            </button>
+          } />
       </div>
 
       {error && (
         <p key={shakes} role="alert" className="m-shake mt-3 rounded-[18px] bg-[#ffe5e3] px-4 py-3 text-[14px] font-semibold leading-snug text-[#b3261e]">{error}</p>
       )}
 
-      {/* The same switches as the classic page. Apple's reviewer signs in with "Use a password instead". */}
-      <div className="mt-2 flex flex-wrap justify-center gap-x-2 text-[14px] font-bold text-[#6e6e76]">
-        {mode === 'password' && <LinkButton onClick={() => switchTo('code')}>Email me a code instead</LinkButton>}
-        {mode === 'code' && <LinkButton onClick={() => switchTo('password')}>Use a password instead</LinkButton>}
-        {mode === 'enter' && <>
-          <LinkButton disabled={busy} onClick={() => void askForCode()}>Send a new code</LinkButton>
-          <LinkButton onClick={() => switchTo('code')}>Change email</LinkButton>
-        </>}
+      <div className="mt-2 flex justify-center text-[14px] font-bold text-[#6e6e76]">
+        <LinkButton onClick={() => { window.location.href = RESET_MAIL; }}>Forgot your password?</LinkButton>
       </div>
     </form>
+  );
+}
+
+/** "Use Face ID next time?", once the password has worked. */
+function FaceIdOffer({ label }: { label: string }) {
+  return (
+    <div className="pb-2 pt-1">
+      <span className="m-word grid size-14 place-items-center rounded-[20px] bg-[#f2f2f5] text-[#0b0b10]"><ScanFace className="size-7" strokeWidth={2} /></span>
+      <h2 className="m-word mt-4 font-display text-[30px] font-extrabold leading-[1.05] tracking-[-0.03em]" style={{ animationDelay: '.04s' }}>
+        Sign in with {label} next time?
+      </h2>
+      <p className="m-word mt-2 text-[15px] leading-[1.5] text-[#6e6e76]" style={{ animationDelay: '.08s' }}>
+        Your password stays on this iPhone, locked behind {label}, so opening NUUKE signs you straight in.
+        You can turn it off any time from your menu.
+      </p>
+    </div>
   );
 }
 
