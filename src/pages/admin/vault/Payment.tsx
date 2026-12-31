@@ -6,6 +6,7 @@ import { useVaultMutations } from '@/data/vault';
 import { computePayment, deductionKind, fmtValue, type PayDeduction, type PaymentDetails, type PayRoute, type VPayment } from '@/lib/finance';
 import { Button, Input, Picker, Sheet, Switch, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { monthOptions, thisMonth, useV } from './parts';
 
 /* What was used last time, so the next payment is quick (this browser only). */
@@ -29,6 +30,7 @@ export function PaymentEditor({ draft, onClose }: { draft: PaymentDraft | null; 
   const { data, knownMonths } = useV();
   const { savePayment, remove } = useVaultMutations();
   const toast = useToast();
+  const confirm = useConfirm();
   const ref = Number(data.settings.pkr_rate) || 280;
   const feeCats = data.categories.filter((c) => (DED_KINDS as string[]).includes(c.kind) && !c.archived)
     .sort((a, b) => DED_KINDS.indexOf(a.kind as PayDeduction['kind']) - DED_KINDS.indexOf(b.kind as PayDeduction['kind']));
@@ -82,7 +84,7 @@ export function PaymentEditor({ draft, onClose }: { draft: PaymentDraft | null; 
     <Sheet open={!!draft} onClose={onClose} width={1000} title={draft?.payment ? 'Edit client payment' : 'Log a client payment'}
       footer={<div className="flex w-full items-center gap-2">
         {draft?.payment && <Button variant="ghost" icon={<Trash2 className="size-4" />} onClick={async () => {
-          if (!confirm('Delete this payment and all its lines?')) return;
+          if (!(await confirm({ title: 'Delete this payment and all its lines?', confirm: 'Delete', danger: true }))) return;
           try { await remove('payment', draft.payment!.id); toast({ title: 'Payment deleted' }); onClose(); } catch (e) { toast({ title: 'Not deleted', body: (e as Error).message, tone: 'danger' }); }
         }}>Delete</Button>}
         <div className="flex-1" />

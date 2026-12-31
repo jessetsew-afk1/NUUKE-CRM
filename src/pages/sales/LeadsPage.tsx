@@ -48,8 +48,10 @@ function ClassicLeadsPage() {
   const unGone = useCallback((id: number) => setGone((s) => { const n = new Set(s); n.delete(id); return n; }), []);
   const skip = useLater(unGone);
   const later = (lead: Lead) => { setGone((s) => new Set(s).add(lead.id)); skip.later(lead); };
-  const rows = useMemo(() => (list.data?.pages.flatMap((p) => p.rows) ?? []).filter((l) => !gone.has(l.id)), [list.data, gone]);
-  const total = list.data?.pages[0]?.total ?? 0;
+  const loaded = useMemo(() => list.data?.pages.flatMap((p) => p.rows) ?? [], [list.data]);
+  const rows = useMemo(() => loaded.filter((l) => !gone.has(l.id)), [loaded, gone]);
+  // The count leaves out the leads put off with Later while they're off the list, as the phone look's deck does.
+  const total = Math.max(0, (list.data?.pages[0]?.total ?? 0) - (loaded.length - rows.length));
   const sentinel = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [params, setParams] = useSearchParams();

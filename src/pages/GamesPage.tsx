@@ -13,6 +13,7 @@ import { Agent } from '@/agent/Agent';
 import type { Profile } from '@/lib/types';
 import { ago } from '@/lib/format';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { Button, Empty, PageHeader, Panel, PanelHeader, Pill, Sheet, Skeleton, Spinner } from '@/ui/kit';
 import { celebrate } from '@/lib/celebrate';
 import { CheckersBoard, ChessBoard, LudoBoard, TicTacToeBoard, type MoveResult } from '@/games/Boards';
@@ -319,6 +320,7 @@ function GameView({ id, onBack, onOpen }: { id: number; onBack: () => void; onOp
   const onBreak = useOnBreak();
   const qc = useQueryClient();
   const toast = useToast();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const byId = useMemo(() => new Map((people.data ?? []).map((p) => [p.id, p])), [people.data]);
   const g = game.data;
@@ -403,9 +405,13 @@ function GameView({ id, onBack, onOpen }: { id: number; onBack: () => void; onOp
           {g.status === 'finished' && <Button size="sm" variant="iris" icon={<RotateCcw className="size-4" />} loading={busy} onClick={rematch}>Rematch</Button>}
           {(g.status === 'active' || g.status === 'waiting') && me.status !== 'left' && (
             <Button size="sm" variant="ghost" className="text-bad" icon={g.status === 'active' ? <Flag className="size-4" /> : <LogOut className="size-4" />} disabled={busy}
-              onClick={() => {
-                const msg = g.status === 'active' ? (players.length > 2 ? 'Leave this game? The others carry on without you.' : 'Resign? Your opponent wins.') : me.seat === 0 ? 'Cancel this game?' : 'Leave this game?';
-                if (window.confirm(msg)) void run(() => gameApi.leave(g.id));
+              onClick={async () => {
+                const ask = g.status === 'active'
+                  ? (players.length > 2
+                    ? { title: 'Leave this game?', body: 'The others carry on without you.', confirm: 'Leave' }
+                    : { title: 'Resign?', body: 'Your opponent wins.', confirm: 'Resign' })
+                  : me.seat === 0 ? { title: 'Cancel this game?', confirm: 'Cancel game', cancel: 'Keep it' } : { title: 'Leave this game?', confirm: 'Leave' };
+                if (await confirm({ ...ask, danger: true })) void run(() => gameApi.leave(g.id));
               }}>
               {g.status === 'active' ? (players.length > 2 ? 'Leave' : 'Resign') : me.seat === 0 ? 'Cancel' : 'Leave'}
             </Button>

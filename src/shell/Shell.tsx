@@ -24,7 +24,7 @@ import { useCanTakePayments, useDecideCount } from '@/data/payments';
 import { dueCount, useProspects } from '@/data/outreach';
 import { useSettings } from '@/data/common';
 import { useTextKit } from '@/data/textKit';
-import { useSampleBadge } from '@/samples/data';
+import { useCountdownWatch, useSampleBadge } from '@/samples/data';
 import { useApplyLook, useLook } from '@/m/look';
 import { MidnightTabBar, tabsFor } from '@/m/TabBar';
 import { useWidgetSync } from '@/app/widgets';
@@ -82,6 +82,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { midnight } = useLook();
   useApplyLook(midnight);
   useWidgetSync(profile?.id);
+  useCountdownWatch(profile?.id);
   const tabs = useMemo(() => tabsFor({
     role, salesLead: !!profile?.is_sales_lead, projectManager: !!profile?.is_project_manager, samples: clips, chats: chatCount,
     projects: unreadCount, reviews, outreachDue, textsToSend, projectId, hasChats: role !== 'setter',

@@ -9,7 +9,7 @@ import { rpc } from '@/lib/supabase';
 import type { BoardRow } from '@/lib/types';
 import { Agent } from '@/agent/Agent';
 import { normaliseAgent } from '@/agent/catalog';
-import { Button, Input, PageHeader, Picker, Pill, Sheet, Skeleton, type Tone } from '@/ui/kit';
+import { Button, DateField, Input, PageHeader, Picker, Pill, Sheet, Skeleton, type Tone } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { Calendar } from '@/pages/me/PayPage';
 import { duration, localISO, payPeriod, pkr, time } from '@/lib/format';
@@ -46,7 +46,7 @@ export default function AdminAttendance() {
   return (
     <>
       <PageHeader title="Attendance" sub="Who is in, who is late, who forgot to sign out. Tap a person to see their period or correct a day."
-        right={<Input type="date" value={date} max={localISO()} onChange={(e) => setDate(e.target.value || localISO())} className="w-[170px]" />} />
+        right={<DateField value={date} max={localISO()} onChange={(e) => setDate(e.target.value || localISO())} className="w-[170px]" />} />
 
       <div className="mb-5 flex flex-wrap gap-2">
         {groups.map(([s, rows]) => <Pill key={s} tone={STATE[s]?.tone ?? 'neutral'}>{rows.length} {STATE[s]?.label.toLowerCase() ?? s}</Pill>)}
@@ -163,7 +163,7 @@ function PersonAttendance({ row, defaultDate, onClose }: { row: BoardRow | null;
           <div className="fill h-fit space-y-3 rounded-[24px] p-5">
             <h3 className="text-[15px] font-bold">Correct a day</h3>
             <p className="text-2 text-[13px]">Sick leave, a public holiday, or a late arrival you are forgiving. The note is kept in the activity log.</p>
-            <Input label="Day" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField label="Day" value={date} onChange={(e) => setDate(e.target.value)} />
             <Picker label="Count it as" value={status} onChange={setStatus} options={OVERRIDES} />
             <Input label="Note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Doctor's appointment, approved" />
             <Button variant="primary" block loading={busy} onClick={save}>Save correction</Button>

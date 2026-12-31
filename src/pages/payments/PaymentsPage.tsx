@@ -3,7 +3,7 @@
  * from the company's own address), and follow it to paid. Admins see every link
  * and decide who each paid link counts towards for commission.
  */
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
@@ -15,33 +15,22 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/app/auth';
 import { usePeople, useSettings } from '@/data/common';
 import { useProjects } from '@/data/projects';
-import {
-  needsDecision, PAY_STATUS, paymentsFn, usePaymentLinks, usePaymentSetup, type PaymentLink, type PaymentLinkRow,
-} from '@/data/payments';
+import { needsDecision, PAY_STATUS, usePaymentLinks, usePaymentSetup, type PaymentLink, type PaymentLinkRow } from '@/data/payments';
 import { day, dateTime, usd } from '@/lib/format';
-import { rpc } from '@/lib/supabase';
 import { BRAND_KEYS, BRANDS, money, payUrl, type BrandKey, type Currency, type PayItem, type PublicLink } from '@/payments/brands';
 import { createPaymentLink, draftFrom, draftProblem, draftTotals, itemsOf, newDraft, withCurrency, type Draft } from '@/payments/draft';
 import { InvoiceSheet, ReceiptSheet, useBrandFonts } from '@/pay/Invoice';
 import {
-  Button, Chip, Empty, IconButton, Input, PageHeader, Panel, Picker, Pill, Segmented, Sheet, Skeleton, Stat, Switch, Textarea,
+  Button, Chip, DateField, Empty, IconButton, Input, PageHeader, Panel, Picker, Pill, Segmented, Sheet, Skeleton, Stat, Switch, Textarea,
 } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { useLook } from '@/m/look';
 import { MidnightNewLink } from '@/m/payments/NewLink';
-
-type StatusFilter = 'all' | 'open' | 'paid' | 'closed';
-
-const sumBy = (rows: PaymentLink[], pick: (l: PaymentLink) => number) => {
-  const by: Record<string, number> = {};
-  for (const r of rows) by[r.currency] = (by[r.currency] ?? 0) + pick(r);
-  const parts = Object.entries(by).filter(([, v]) => v > 0).map(([c, v]) => money(c, v));
-  return parts.length ? parts.join(' · ') : money('USD', 0);
-};
-
-/** What a paid link counts for, in USD: the amount set by an admin, or before-tax × the rate used. */
-const commissionAmount = (l: PaymentLink) =>
-  l.commission_usd != null ? Number(l.commission_usd) : Math.round((Number(l.subtotal) - Number(l.discount)) * Number(l.commission_fx ?? 1) * 100) / 100;
+import { MidnightPayments } from '@/m/payments/Links';
+import {
+  BrandTile, closeLink, commissionAmount, emailInvoice, emailReceipt, keepLink, linkMatches, linkNumbers, saveCommission, saveWords, sumBy, TILE,
+  useLinkActions, wordsOf, type StatusFilter,
+} from '@/payments/links';
 
 export default function PaymentsPage() {
   const { profile } = useAuth();
@@ -65,20 +54,33 @@ export default function PaymentsPage() {
   };
   const current = rows.find((r) => r.id === openId) ?? null;
 
-  const shown = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return rows.filter((r) =>
-      (status === 'all' || (status === 'open' ? ['open', 'pending'].includes(r.status) : status === 'paid' ? ['paid', 'refunded'].includes(r.status) : r.status === 'closed'))
-      && (who === 'all' || r.created_by === profile?.id)
-      && (brand === 'all' || r.brand === brand)
-      && (!term || [r.number, r.client_name, r.client_company, r.client_email, r.purpose, r.maker?.full_name].some((v) => v?.toLowerCase().includes(term))));
-  }, [rows, status, who, brand, q, profile?.id]);
+  const shown = useMemo(() => rows.filter((r) => linkMatches(r, { status, who, brand, q }, profile?.id)), [rows, status, who, brand, q, profile?.id]);
 
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
-  const live = rows.filter((r) => r.mode !== 'sandbox');
-  const waiting = rows.filter((r) => r.status === 'open' || r.status === 'pending');
-  const paidMonth = live.filter((r) => r.status === 'paid' && (r.paid_at ?? '') >= monthStart);
-  const decide = rows.filter((r) => needsDecision(r) && (admin || r.created_by === profile?.id));
+  const { waiting, paidMonth, decide } = linkNumbers(rows, admin, profile?.id);
+
+  // The phone look has its own list and white link sheet (same filters, numbers and calls), and makes links on the keypad.
+  if (midnight) {
+    return (
+      <>
+        <MidnightPayments
+          links={links}
+          setup={setup}
+          admin={admin}
+          current={current}
+          open={open}
+          onNew={() => setDraft(newDraft())}
+          onDuplicate={(l) => { open(null); setDraft(draftFrom(l)); }}
+        />
+        <MidnightNewLink
+          draft={draft}
+          setDraft={setDraft}
+          emailReady={!!setup.data?.email}
+          links={rows}
+          onCreated={(id) => { setDraft(null); open(id); }}
+        />
+      </>
+    );
+  }
 
   return (
     <div>
@@ -145,23 +147,12 @@ export default function PaymentsPage() {
         )}
       </Panel>
 
-      {/* The phone look makes the link on a full-screen keypad; both use the same draft, checks and create call. */}
-      {midnight ? (
-        <MidnightNewLink
-          draft={draft}
-          setDraft={setDraft}
-          emailReady={!!setup.data?.email}
-          links={rows}
-          onCreated={(id) => { setDraft(null); open(id); }}
-        />
-      ) : (
-        <NewLinkSheet
-          draft={draft}
-          setDraft={setDraft}
-          emailReady={!!setup.data?.email}
-          onCreated={(id) => { setDraft(null); open(id); }}
-        />
-      )}
+      <NewLinkSheet
+        draft={draft}
+        setDraft={setDraft}
+        emailReady={!!setup.data?.email}
+        onCreated={(id) => { setDraft(null); open(id); }}
+      />
       <LinkSheet
         link={current}
         admin={admin}
@@ -209,36 +200,6 @@ function Notice({ tone, children }: { tone: 'warn' | 'info' | 'neutral'; childre
   );
 }
 
-/** How each brand's tile and picker card look in the CRM. */
-const TILE: Record<BrandKey, { colors: string; ring: string; style?: CSSProperties; card: CSSProperties; mark: ReactNode }> = {
-  nuuke: {
-    colors: 'bg-[#050506] text-white', ring: 'ring-1 ring-white/10',
-    style: { backgroundImage: 'radial-gradient(circle at 20% 10%, rgba(255,46,136,.55), transparent 60%), radial-gradient(circle at 90% 90%, rgba(139,92,255,.6), transparent 60%)' },
-    card: { backgroundImage: 'radial-gradient(circle at 0% 0%, rgba(255,46,136,.35), transparent 55%), radial-gradient(circle at 100% 100%, rgba(139,92,255,.45), transparent 55%)' },
-    mark: 'N',
-  },
-  marketing: {
-    colors: 'bg-[#f3efe8] text-[#111]', ring: 'ring-1 ring-black/10',
-    card: { backgroundImage: 'radial-gradient(circle at 100% 0%, #efdedb, transparent 60%)' },
-    mark: <span style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>M</span>,
-  },
-  storyhouse: {
-    colors: 'bg-[#14110e] text-[#c9a45c]', ring: 'ring-1 ring-[#c9a45c]/30',
-    style: { backgroundImage: 'radial-gradient(circle at 80% 0%, rgba(201,164,92,.28), transparent 60%)' },
-    card: { backgroundImage: 'radial-gradient(circle at 100% 0%, rgba(201,164,92,.35), transparent 55%), radial-gradient(circle at 0% 100%, rgba(107,31,31,.55), transparent 60%)' },
-    mark: <span style={{ fontFamily: "'Cormorant Garamond', Georgia, serif", fontStyle: 'italic', fontWeight: 500, fontSize: '1.45em', lineHeight: 1 }}>&amp;</span>,
-  },
-};
-
-function BrandTile({ brand, className }: { brand: string; className?: string }) {
-  const t = TILE[(brand in TILE ? brand : 'nuuke') as BrandKey];
-  return (
-    <span className={clsx('grid size-10 shrink-0 place-items-center rounded-[13px] text-[13px] font-black', t.colors, t.ring, className)} style={t.style}>
-      {t.mark}
-    </span>
-  );
-}
-
 function LinkRow({ link, admin, onOpen }: { link: PaymentLinkRow; admin: boolean; onOpen: () => void }) {
   const s = PAY_STATUS[link.status];
   return (
@@ -272,25 +233,6 @@ function LinkRow({ link, admin, onOpen }: { link: PaymentLinkRow; admin: boolean
   );
 }
 
-function useLinkActions() {
-  const qc = useQueryClient();
-  const toast = useToast();
-  const [busy, setBusy] = useState<string | null>(null);
-  const run = async (key: string, fn: () => Promise<unknown>, ok?: string) => {
-    setBusy(key);
-    try {
-      await fn();
-      if (ok) toast({ title: ok, tone: 'success' });
-      await qc.invalidateQueries({ queryKey: ['payment-links'] });
-    } catch (e) {
-      toast({ title: 'That didn\'t work', body: (e as Error).message, tone: 'danger' });
-    } finally {
-      setBusy(null);
-    }
-  };
-  return { busy, run };
-}
-
 function DecideRow({ link, onOpen }: { link: PaymentLinkRow; onOpen: () => void }) {
   const { busy, run } = useLinkActions();
   const days = Math.floor((Date.now() - new Date(link.created_at).getTime()) / 864e5);
@@ -302,8 +244,8 @@ function DecideRow({ link, onOpen }: { link: PaymentLinkRow; onOpen: () => void 
         <div className="text-2 truncate text-[12px]">{link.number} · unpaid for {days} days</div>
       </button>
       <div className="flex gap-2">
-        <Button size="sm" variant="glass" loading={busy === 'keep'} onClick={() => run('keep', () => rpc('keep_payment_link', { p_id: link.id }), 'Kept open. We\'ll ask again in 10 days.')}>Keep open</Button>
-        <Button size="sm" variant="ghost" loading={busy === 'close'} onClick={() => run('close', () => rpc('close_payment_link', { p_id: link.id }), 'Link closed')}>Close it</Button>
+        <Button size="sm" variant="glass" loading={busy === 'keep'} onClick={() => run('keep', () => keepLink(link.id), 'Kept open. We\'ll ask again in 10 days.')}>Keep open</Button>
+        <Button size="sm" variant="ghost" loading={busy === 'close'} onClick={() => run('close', () => closeLink(link.id), 'Link closed')}>Close it</Button>
       </div>
     </div>
   );
@@ -436,7 +378,7 @@ function NewLinkSheet({ draft, setDraft, emailReady, onCreated }: {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input label="Due date" hint="optional" type="date" value={d.due_on} onChange={(e) => set('due_on', e.target.value)} />
+              <DateField label="Due date" hint="optional" clearable value={d.due_on} onChange={(e) => set('due_on', e.target.value)} />
               <Picker
                 label="Project"
                 value={d.project_id || 'none'}
@@ -508,7 +450,7 @@ function ShareBox({ link, url, emailReady }: { link: PaymentLink; url: string; e
   const send = async () => {
     setSending(true);
     try {
-      const out = await paymentsFn<{ to: string; from: string }>({ action: 'email_invoice', id: link.id, to });
+      const out = await emailInvoice(link.id, to);
       toast({ title: `Invoice emailed to ${out.to}`, body: `Sent from ${out.from}`, tone: 'success' });
       await qc.invalidateQueries({ queryKey: ['payment-links'] });
     } catch (e) {
@@ -577,15 +519,15 @@ function LinkSheet({ link, admin, emailReady, onClose, onDuplicate }: {
           <Button variant="ghost" className="mr-auto" icon={<CopyPlus className="size-4" />} onClick={() => onDuplicate(link)}>Duplicate</Button>
           {link.status === 'paid' && (
             <Button variant="glass" icon={<Mail className="size-4" />} loading={busy === 'receipt'} disabled={!emailReady}
-              onClick={() => run('receipt', () => paymentsFn({ action: 'email_receipt', id: link.id }), 'Receipt sent')}>Email receipt</Button>
+              onClick={() => run('receipt', () => emailReceipt(link.id), 'Receipt sent')}>Email receipt</Button>
           )}
           {link.status === 'open' && (
             <Button variant="glass" icon={<X className="size-4" />} loading={busy === 'close'}
-              onClick={() => run('close', () => rpc('close_payment_link', { p_id: link.id }), 'Link closed: the client can no longer pay it')}>Close link</Button>
+              onClick={() => run('close', () => closeLink(link.id), 'Link closed: the client can no longer pay it')}>Close link</Button>
           )}
           {link.status === 'closed' && (
             <Button variant="glass" icon={<RotateCcw className="size-4" />} loading={busy === 'keep'}
-              onClick={() => run('keep', () => rpc('keep_payment_link', { p_id: link.id }), 'Link reopened')}>Reopen</Button>
+              onClick={() => run('keep', () => keepLink(link.id), 'Link reopened')}>Reopen</Button>
           )}
         </>
       )}
@@ -596,8 +538,8 @@ function LinkSheet({ link, admin, emailReady, onClose, onDuplicate }: {
             <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-warn/35 bg-warn/10 px-4 py-3">
               <AlertTriangle className="size-5 text-warn" />
               <div className="min-w-0 flex-1 text-[14px] font-semibold">Still unpaid. Keep it open, or close it?</div>
-              <Button size="sm" variant="glass" loading={busy === 'keep'} onClick={() => run('keep', () => rpc('keep_payment_link', { p_id: link.id }), 'Kept open')}>Keep open</Button>
-              <Button size="sm" variant="ghost" loading={busy === 'close'} onClick={() => run('close', () => rpc('close_payment_link', { p_id: link.id }), 'Link closed')}>Close it</Button>
+              <Button size="sm" variant="glass" loading={busy === 'keep'} onClick={() => run('keep', () => keepLink(link.id), 'Kept open')}>Keep open</Button>
+              <Button size="sm" variant="ghost" loading={busy === 'close'} onClick={() => run('close', () => closeLink(link.id), 'Link closed')}>Close it</Button>
             </div>
           )}
 
@@ -660,10 +602,7 @@ function Step({ children, on, good, warn, bad }: { children: ReactNode; on?: boo
 
 function EditWords({ link, onDone }: { link: PaymentLink; onDone: () => void }) {
   const { busy, run } = useLinkActions();
-  const [f, setF] = useState({
-    client_name: link.client_name, client_email: link.client_email ?? '', client_company: link.client_company ?? '',
-    purpose: link.purpose, note: link.note ?? '', due_on: link.due_on ?? '',
-  });
+  const [f, setF] = useState(() => wordsOf(link));
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <Panel strong className="grid gap-3 !p-4">
@@ -672,13 +611,13 @@ function EditWords({ link, onDone }: { link: PaymentLink; onDone: () => void }) 
         <Input label="Client name" value={f.client_name} onChange={set('client_name')} />
         <Input label="Client email" type="email" value={f.client_email} onChange={set('client_email')} />
         <Input label="Client's business" value={f.client_company} onChange={set('client_company')} />
-        <Input label="Due date" type="date" value={f.due_on} onChange={set('due_on')} />
+        <DateField label="Due date" clearable value={f.due_on} onChange={set('due_on')} />
       </div>
       <Input label="What it's for" value={f.purpose} onChange={set('purpose')} maxLength={200} />
       <Textarea label="Note to the client" rows={2} value={f.note} onChange={set('note')} />
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onDone}>Cancel</Button>
-        <Button variant="primary" loading={busy === 'save'} onClick={() => run('save', async () => { await rpc('update_payment_link', { p_id: link.id, p: f as never }); onDone(); }, 'Saved')}>Save</Button>
+        <Button variant="primary" loading={busy === 'save'} onClick={() => run('save', async () => { await saveWords(link.id, f); onDone(); }, 'Saved')}>Save</Button>
       </div>
     </Panel>
   );
@@ -727,7 +666,7 @@ function Commission({ link, admin }: { link: PaymentLinkRow; admin: boolean }) {
           )}
           <div className="flex justify-end">
             <Button size="sm" variant="primary" disabled={!changed || (counts && !owner)} loading={busy === 'comm'}
-              onClick={() => run('comm', () => rpc('set_payment_commission', { p_id: link.id, p_counts: counts, p_owner: (counts ? owner : link.commission_owner) as string, p_amount_usd: amount === '' ? (null as unknown as number) : Number(amount) }), 'Commission updated')}>
+              onClick={() => run('comm', () => saveCommission(link, counts, owner, amount), 'Commission updated')}>
               Save commission
             </Button>
           </div>

@@ -53,6 +53,17 @@ export default function ClientInvoices() {
     if (seen.current?.id === page.id && seen.current.status === 'open' && page.status === 'paid') setParams({ paid: page.number }, { replace: true });
     seen.current = { id: page.id, status: page.status };
   }, [page, setParams]);
+  // The classic look has no full-screen invoice: a link to one (?invoice=, or ?paid= on the way back from paying,
+  // e.g. the iPhone app's nuuke://invoices/open/… and …/paid/…) opens its sheet instead.
+  const linked = midnight ? null : params.get('invoice') ?? params.get('paid');
+  useEffect(() => {
+    if (!linked || !invoices.data) return;
+    const i = invoices.data.find((x) => String(x.id) === linked || x.number === linked);
+    if (i) setOpen(i);
+    setParams({}, { replace: true });
+  }, [linked, invoices.data, setParams]);
+  // The sheet follows the list, so a payment that lands while it's open shows.
+  const sheet = open ? all.find((x) => x.id === open.id) ?? open : null;
   const due = all.filter(isDue);
   const done = all.filter((i) => !isDue(i));
   const dueTotal = due.length && due.every((i) => i.currency === due[0].currency) ? money(due[0].currency, due.reduce((s, i) => s + Number(i.total), 0)) : null;
@@ -85,7 +96,7 @@ export default function ClientInvoices() {
       )}
 
       <PaperSheet open={!!open} onClose={() => setOpen(null)} label="Invoice">
-        {open && <Detail i={open} />}
+        {sheet && <Detail i={sheet} />}
       </PaperSheet>
       {midnight && (
         <>

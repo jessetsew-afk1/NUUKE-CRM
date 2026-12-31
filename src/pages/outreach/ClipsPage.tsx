@@ -18,7 +18,7 @@ import { driveLink, pkDay, podLabel, PODS, type EmailLead, type Stage } from '@/
 import {
   useClipActions, useClipBoard, useClipUrls, useLeadChat, useLeadSource, MAX_BYTES, type ChatLine, type Clip, type ClipStatus,
 } from '@/data/clips';
-import { Button, Empty, PageHeader, Pill, Segmented, Sheet, Skeleton, Textarea, type Tone } from '@/ui/kit';
+import { Button, DateField, Empty, PageHeader, Pill, Segmented, Sheet, Skeleton, Textarea, type Tone } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { SwipeReview, type SwipeItem } from '@/ui/SwipeReview';
 import { PushToggle } from '@/app/push';
@@ -229,7 +229,7 @@ function CardSheet({ row, onClose, onReview, meAshar }: { row: Row | null; onClo
             <Pill tone={building ? 'warn' : stage === 'built' ? 'good' : 'info'}>{STAGE_WORDS[stage] ?? stage}</Pill>
             <label className="fill-2 inline-flex h-8 items-center gap-2 rounded-xl px-2.5 text-[12.5px] font-semibold">
               Due
-              <input type="date" value={l.deadline ?? ''} className="bg-transparent outline-none"
+              <DateField variant="bare" clearable placeholder="No date" value={l.deadline ?? ''}
                 onChange={(e) => run('due', () => act.deadline(l.id, e.target.value || null), 'Deadline saved')} />
             </label>
             {q?.website && <LinkChip href={q.website.startsWith('http') ? q.website : `https://${q.website}`}>Website</LinkChip>}

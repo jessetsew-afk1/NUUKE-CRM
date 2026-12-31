@@ -87,7 +87,8 @@ export function MidnightLogin() {
           <p role="alert" className="m-shake mt-3 rounded-[18px] bg-[#3a1514] px-4 py-3 text-center text-[14px] font-semibold leading-snug text-[#ffb4ab]">{flow.error}</p>
         )}
         <p className="m-rise mt-[18px] text-center text-[12px] text-[#8a8a93]" style={{ animationDelay: '.32s' }}>
-          By continuing you agree to our <a href="/privacy.html" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-white">privacy policy</a>.
+          By continuing you agree to our <a href="/privacy.html" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-white">privacy policy</a>
+          {' and '}<a href="/terms.html" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-white">terms</a>.
         </p>
       </div>
 

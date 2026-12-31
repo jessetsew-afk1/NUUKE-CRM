@@ -3,7 +3,7 @@ import { CalendarCheck, Flag, Megaphone, Rocket, SquareCheck, Users } from 'luci
 import { EVENT_KINDS, eventKindMeta, platformMeta, useProjectRefresh, type ProjectWithTeam } from '@/data/projects';
 import { must, supabase } from '@/lib/supabase';
 import type { ContentPost, ProjectEvent, Sprint } from '@/lib/types';
-import { Button, Input, Picker, Pill, Sheet, Switch, Textarea } from '@/ui/kit';
+import { Button, DateField, Input, Picker, Pill, Sheet, Switch, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { friendly, localISO, time, toLocalInput } from '@/lib/format';
 import type { CalItem } from './MonthCalendar';
@@ -130,8 +130,17 @@ export function EventSheet({ event, project, canEdit, onClose }: {
         <Input className="sm:col-span-2" label="What" autoFocus={!e} value={form.title} onChange={(x) => setForm({ ...form, title: x.target.value })} placeholder="e.g. Design review call" />
         <Picker label="Kind" value={form.kind} onChange={(v) => setForm({ ...form, kind: v })} options={EVENT_KINDS.map((x) => ({ value: x.key, label: x.label, dot: x.color }))} />
         <Input label="Where / link" value={form.location} onChange={(x) => setForm({ ...form, location: x.target.value })} placeholder="Zoom or Meet link" />
-        <Input label="Starts" type={form.all_day ? 'date' : 'datetime-local'} value={form.starts_at} onChange={(x) => setForm({ ...form, starts_at: x.target.value })} />
-        <Input label="Ends" type={form.all_day ? 'date' : 'datetime-local'} value={form.ends_at} onChange={(x) => setForm({ ...form, ends_at: x.target.value })} />
+        {form.all_day ? (
+          <>
+            <DateField label="Starts" value={form.starts_at} onChange={(x) => setForm({ ...form, starts_at: x.target.value })} />
+            <DateField label="Ends" value={form.ends_at} onChange={(x) => setForm({ ...form, ends_at: x.target.value })} />
+          </>
+        ) : (
+          <>
+            <Input label="Starts" type="datetime-local" value={form.starts_at} onChange={(x) => setForm({ ...form, starts_at: x.target.value })} />
+            <Input label="Ends" type="datetime-local" value={form.ends_at} onChange={(x) => setForm({ ...form, ends_at: x.target.value })} />
+          </>
+        )}
         <div className="sm:col-span-2">
           <Switch checked={form.all_day} label="All day (a date, no time)"
             onChange={(v) => setForm({ ...form, all_day: v, starts_at: v ? form.starts_at.slice(0, 10) : `${form.starts_at.slice(0, 10)}T15:00`, ends_at: v ? form.ends_at.slice(0, 10) : '' })} />

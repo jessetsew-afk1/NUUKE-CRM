@@ -115,7 +115,7 @@ export function LeadCard({
   script?: ReactNode;
   /** Called when the rep presses Call (Zoom still opens as before). */
   onCall?: () => void;
-  /** Shows the lead's own time now, next to the country (the classic look's lead sheet). */
+  /** Shows the lead's own time now, next to the country (the dial session's card, and the classic look's lead sheet). */
   localTime?: boolean;
 }) {
   const [editing, setEditing] = useState(false);

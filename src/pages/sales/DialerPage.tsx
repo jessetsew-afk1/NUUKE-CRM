@@ -18,7 +18,7 @@ import { releaseSheetLeads, useMySheets } from '@/data/sheets';
 import type { Lead, Meeting, MySheet, Profile, TodayStats } from '@/lib/types';
 import { Agent } from '@/agent/Agent';
 import type { Mood } from '@/agent/catalog';
-import { Button, Chip, Empty, Input, Kbd, PageHeader, Panel, PanelHeader, ProgressBar, Ring, Skeleton } from '@/ui/kit';
+import { Button, Chip, DateField, Empty, Kbd, PageHeader, Panel, PanelHeader, ProgressBar, Ring, Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { LeadCard } from '@/sales/LeadCard';
 import { OutreachPanel } from '@/sales/OutreachPanel';
@@ -26,6 +26,7 @@ import { CallScriptPanel } from '@/sales/CallScriptPanel';
 import { OutcomeForm, type OutcomePayload } from '@/sales/OutcomeForm';
 import { Instructions, SheetGuide } from '@/sales/ColdCard';
 import { celebrate } from '@/lib/celebrate';
+import { shownOnScreen } from '@/app/notifications';
 import { addDaysISO, clock, count, firstName, greeting, localISO } from '@/lib/format';
 import { useLook } from '@/m/look';
 import { MidnightDialerHome, useMeetingsBooked, useTeamOnline, when, where } from '@/m/sales/Home';
@@ -221,8 +222,8 @@ function Setup({ filters, setFilters, onStart }: { filters: QueueFilters; setFil
               ))}
               <Chip active={!filters.from && !filters.to} onClick={() => setFilters({ ...filters, from: null, to: null })}>Any time</Chip>
               <div className="mt-1 grid w-full grid-cols-2 gap-2">
-                <Input type="date" value={filters.from ?? ''} onChange={(e) => setFilters({ ...filters, from: e.target.value || null })} aria-label="From" />
-                <Input type="date" value={filters.to ?? ''} onChange={(e) => setFilters({ ...filters, to: e.target.value || null })} aria-label="To" />
+                <DateField clearable placeholder="From" value={filters.from ?? ''} onChange={(e) => setFilters({ ...filters, from: e.target.value || null })} aria-label="From" />
+                <DateField clearable placeholder="To" value={filters.to ?? ''} onChange={(e) => setFilters({ ...filters, to: e.target.value || null })} aria-label="To" />
               </div>
             </FilterBlock>
             </>}
@@ -493,6 +494,8 @@ function DialSession({
     setBusy(true);
     const prevDials = today.data?.dials;
     settle(current.id);
+    // "Deal closed! 🏆" and the confetti come from here, so the server's own "Deal closed!" for it stays quiet.
+    const unshown = p.outcome === 'won' ? shownOnScreen('deal.won') : undefined;
     try {
       const res = await logLeadAction({ leadId: current.id, action: 'call', ...p });
       // Stamp the outcome on the card for a beat, then send it off.
@@ -512,6 +515,7 @@ function DialSession({
       await afterAction(res.today, prevDials);
       void load(rest[0]);
     } catch (e) {
+      unshown?.();
       toast({ title: (e as Error).message, tone: 'danger' });
     } finally {
       setBusy(false);
@@ -625,7 +629,7 @@ function DialSession({
                     </motion.div>
                   )}
                 </AnimatePresence>
-                <LeadCard lead={current} outcomes={map} maxAttempts={maxAttempts}
+                <LeadCard lead={current} outcomes={map} maxAttempts={maxAttempts} localTime
                   onEdited={(l) => setDeck((d) => d?.map((x) => (x.id === l.id ? l : x)) ?? d)}
                   onCall={() => setCallTick((n) => n + 1)}
                   script={<CallScriptPanel lead={current} sheetName={sheet?.name ?? null} openSignal={callTick}

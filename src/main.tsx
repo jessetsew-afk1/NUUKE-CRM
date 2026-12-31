@@ -4,14 +4,17 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { ToastProvider } from '@/ui/toast';
+import { ConfirmProvider } from '@/ui/confirm';
 import { AuthProvider } from '@/app/auth';
 import App from '@/App';
 import { ErrorBoundary, UpdateBanner, reloadOnce } from '@/app/recovery';
 import './index.css';
-import { registerServiceWorker } from '@/app/push';
+import { registerServiceWorker, takeTappedPush } from '@/app/push';
 import { Snowfall } from '@/xmas/SnowLayer';
 
 registerServiceWorker();
+// Opened by tapping a push (?nid=…): note which notification, and tidy the address before the router reads it.
+takeTappedPush();
 
 // A tab left open across an update asks for page files that no longer exist: reload onto the new version.
 window.addEventListener('vite:preloadError', (event) => {
@@ -31,11 +34,13 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter>
           <ErrorBoundary full>
             <ToastProvider>
-              <AuthProvider>
-                <App />
-                <Snowfall />
-                <UpdateBanner />
-              </AuthProvider>
+              <ConfirmProvider>
+                <AuthProvider>
+                  <App />
+                  <Snowfall />
+                  <UpdateBanner />
+                </AuthProvider>
+              </ConfirmProvider>
             </ToastProvider>
           </ErrorBoundary>
         </BrowserRouter>

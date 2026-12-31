@@ -76,13 +76,16 @@ function AdminIndex() {
   return midnight ? <AdminToday /> : <AdminHome />;
 }
 
-/** Old Clips and Outreach-department links (notifications, bookmarks) land in Outreach now. */
-/** nuuke://invoices/paid/NK-1042 → /invoices?paid=NK-1042 (and open/… → ?invoice=…). */
-function InvoiceLink({ to }: { to: 'paid' | 'invoice' }) {
+/**
+ * nuuke://invoices/paid/NK-1042 → /invoices?paid=NK-1042, …/paid/NK-1042/test → ?paid=NK-1042&test=1 (a PayPal
+ * test payment), and open/… → ?invoice=….
+ */
+function InvoiceLink({ to, test }: { to: 'paid' | 'invoice'; test?: boolean }) {
   const { number = '' } = useParams();
-  return <Navigate to={`/invoices?${to}=${encodeURIComponent(number)}`} replace />;
+  return <Navigate to={`/invoices?${to}=${encodeURIComponent(number)}${test ? '&test=1' : ''}`} replace />;
 }
 
+/** Old Clips and Outreach-department links (notifications, bookmarks) land in Outreach now. */
 function ClipsRedirect() {
   const [q] = useSearchParams();
   const card = q.get('card');
@@ -155,6 +158,7 @@ export default function App() {
             <Route path="/invoices" element={<Only roles={['client']}><ClientInvoices /></Only>} />
             {/* The iPhone app's nuuke:// links can't carry a ?query, so the pay page's way back uses these paths. */}
             <Route path="/invoices/paid/:number" element={<InvoiceLink to="paid" />} />
+            <Route path="/invoices/paid/:number/test" element={<InvoiceLink to="paid" test />} />
             <Route path="/invoices/open/:number" element={<InvoiceLink to="invoice" />} />
 
             <Route path="/admin" element={<Only roles={A}><AdminIndex /></Only>} />

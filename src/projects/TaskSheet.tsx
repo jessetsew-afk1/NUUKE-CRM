@@ -10,7 +10,7 @@ import {
 import { must, supabase } from '@/lib/supabase';
 import type { Sprint, Task, TaskStatus } from '@/lib/types';
 import { AgentAvatar } from '@/shell/AgentAvatar';
-import { Button, Input, Picker, Pill, Segmented, Sheet, Switch, Textarea } from '@/ui/kit';
+import { Button, DateField, Input, Picker, Pill, Segmented, Sheet, Switch, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { celebrate } from '@/lib/celebrate';
 import { ago, day, localISO } from '@/lib/format';
@@ -158,7 +158,7 @@ export function TaskSheet({
         <Picker label="Sprint" value={form.sprint_id} onChange={(v) => set('sprint_id', v)}
           options={[{ value: '', label: 'Backlog (no sprint)' }, ...sprints.filter((s) => s.status !== 'done' || String(s.id) === form.sprint_id)
             .map((s) => ({ value: String(s.id), label: s.name, hint: s.status === 'active' ? 'Current sprint' : s.status === 'done' ? 'Finished' : 'Planned' }))]} />
-        <Input label="Due" type="date" value={form.due_on} onChange={(e) => set('due_on', e.target.value)} />
+        <DateField label="Due" clearable value={form.due_on} onChange={(e) => set('due_on', e.target.value)} />
         <Input label="Labels" hint="comma separated" value={form.labels} onChange={(e) => set('labels', e.target.value)} placeholder="design, homepage" />
         <div className="fill flex items-center justify-between gap-4 rounded-[18px] p-3.5 sm:col-span-2">
           <div className="flex items-center gap-2.5 text-[14px] font-semibold">

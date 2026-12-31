@@ -33,8 +33,17 @@ const FROM_IOS = FROM === 'ios';
 const CARD_HINT = query.get('method') === 'card';
 /** Where "Back to NUUKE" goes: the same site when this page is on it (nuuke.space/pay/…), else nuuke.space. */
 function appUrl(path: string) {
-  // The iPhone app's link scheme opens nuuke.space/<path>; it drops a ?query, so the paid number rides in the path.
-  if (FROM_IOS) return `nuuke://${path.replace(/^\//, '').replace(/^invoices\?paid=([^&]+).*$/, 'invoices/paid/$1').replace(/^invoices\?invoice=([^&]+).*$/, 'invoices/open/$1')}`;
+  // The iPhone app's link scheme opens nuuke.space/<path> and drops a ?query, so the invoice rides in the path
+  // (and a test payment's test=1 as /test): nuuke://invoices/paid/<n>[/test] and nuuke://invoices/open/<n>.
+  // App.tsx turns those paths back into /invoices?paid=… and ?invoice=….
+  if (FROM_IOS) {
+    const u = new URL(path, 'https://app.invalid');
+    const paid = u.searchParams.get('paid');
+    const open = u.searchParams.get('invoice');
+    const to = paid ? `invoices/paid/${encodeURIComponent(paid)}${u.searchParams.get('test') === '1' ? '/test' : ''}`
+      : open ? `invoices/open/${encodeURIComponent(open)}` : u.pathname.replace(/^\//, '');
+    return `nuuke://${to}`;
+  }
   return `${window.location.hostname.startsWith('pay.') ? CRM_ORIGIN : ''}${path}`;
 }
 /** Back to the app after paying. A PayPal test (sandbox) payment says so: the app's invoice list leaves those out. */

@@ -174,7 +174,7 @@ function GetTheApp() {
       <div className="flex items-center gap-2 text-[15px] font-extrabold"><Sparkles className="size-4 text-iris" />Get the NUUKE app</div>
       <p className="text-2 mt-1 text-[13.5px]">
         Tap <Share className="mx-0.5 inline size-4 -translate-y-0.5" /> <b>Share</b> at the bottom of Safari, then <b>Add to Home Screen</b>.
-        Open NUUKE from your home screen and allow notifications, so you know the moment new clips are ready.
+        Open NUUKE from your home screen and allow notifications, so you know the moment there’s something for you.
       </p>
     </Panel>
   );

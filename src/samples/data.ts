@@ -10,6 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { liveChannel, must, supabase } from '@/lib/supabase';
 import type { EmailLead, EmailMessage, QueueRow } from '@/data/emailOutreach';
 import type { ChatLine, Clip } from '@/data/clips';
+import { syncCountdowns, useTrackedCountdowns } from '@/app/widgets';
 
 // These tables are newer than the generated types.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -156,6 +157,22 @@ export function useSample(id: number | null) {
       };
     },
   });
+}
+
+/**
+ * iPhone app: the maker's Lock Screen countdowns follow their cards from anywhere in the app, so a sample sent,
+ * lost or handed to someone else while they're on another screen doesn't leave a stale countdown behind.
+ * Runs only while this phone shows a countdown, and only reads those cards.
+ */
+export function useCountdownWatch(me: string | undefined) {
+  const tracked = useTrackedCountdowns();
+  const ids = tracked ? tracked.split(',').map(Number) : [];
+  const q = useQuery({
+    queryKey: ['samples', 'countdowns', tracked], enabled: !!me && ids.length > 0, refetchInterval: 60_000,
+    queryFn: async () => must(await db.from('email_leads').select('id,stage,taken_by,send_after,due_at').in('id', ids)) as Pick<Sample, 'id' | 'stage' | 'taken_by' | 'send_after' | 'due_at'>[],
+  });
+  // Asked for by id, so a tracked card that didn't come back is gone.
+  useEffect(() => { if (q.data) syncCountdowns(q.data, me, true); }, [q.data, me]);
 }
 
 /** Signed links for sample files, valid for an hour. */

@@ -10,7 +10,7 @@ import { adminUsers, supabase } from '@/lib/supabase';
 import type { Role } from '@/lib/types';
 import { Agent } from '@/agent/Agent';
 import { normaliseAgent } from '@/agent/catalog';
-import { Button, Input, Label, PageHeader, Panel, Picker, Pill, Segmented, Sheet, Skeleton, Switch, type Tone } from '@/ui/kit';
+import { Button, DateField, Input, Label, PageHeader, Panel, Picker, Pill, Segmented, Sheet, Skeleton, Switch, type Tone } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { ago, count, localISO, pkr, usd } from '@/lib/format';
 
@@ -326,7 +326,7 @@ function PersonSheet({ person, onClose, work, onHandOver }: {
               </div>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <Input label="Joined on" type="date" value={form.joined_on} onChange={(e) => set('joined_on', e.target.value)} />
+              <DateField label="Joined on" clearable value={form.joined_on} onChange={(e) => set('joined_on', e.target.value)} />
               <div className="flex items-end pb-2"><Switch checked={form.tracks} onChange={(v) => set('tracks', v)} label="Track attendance & deductions" /></div>
             </div>
           </section>

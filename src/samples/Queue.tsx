@@ -2,7 +2,7 @@
  * The project managers' samples queue: the most urgent sample big and white (red and throbbing
  * once it's late), the rest soonest first, each with its countdown ring.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { ChevronDown, Undo2 } from 'lucide-react';
@@ -12,6 +12,7 @@ import { firstName } from '@/lib/format';
 import { useToast } from '@/ui/toast';
 import { Chips, DeptIcon, Ring, SectionTitle, Tag } from '@/m/ui';
 import { Skeleton } from '@/ui/kit';
+import { syncCountdowns } from '@/app/widgets';
 import { DEPT, OFFER, OPEN, clockColor, clockOf, deptOf, hm, hms, offerOf, priorityOf, useSampleActions, useSamples, useTick, who, type Department, type Sample } from './data';
 
 const BACKLOG_MS = 48 * 3600_000;
@@ -28,6 +29,9 @@ export default function Queue() {
   const [dept, setDept] = useState<'all' | Department>('all');
   const [showOld, setShowOld] = useState(false);
   const name = useMemo(() => new Map((people.data ?? []).map((p) => [p.id, firstName(p.full_name)])), [people.data]);
+  // The Lock Screen countdown (iPhone app) ends for any card that has left my list (sent, lost, given to someone
+  // else) and goes back to "making" when a send is undone. The board has every open card: one missing has moved on.
+  useEffect(() => { if (board.data) syncCountdowns(board.data.samples, profile?.id, true); }, [board.data, profile?.id]);
 
   const all = board.data?.samples ?? [];
   const open = all.filter((s) => OPEN.includes(s.stage));
