@@ -1,3 +1,4 @@
+import SmsHandoff from '@/samples/SmsHandoff';
 /**
  * Outreach, in one place: the samples queue, meetings to give out, what was sent, the email
  * department and the appointment setters, plus the house rules. Which tabs show depends on the job.
@@ -49,6 +50,8 @@ export default function SamplesHub() {
             options={tabs.map((t) => ({ v: t, label: t === 'queue' ? 'Samples' : TITLE[t] }))} />
         </div>
       )}
+      {current === 'queue' && (role === 'admin' || profile?.is_project_manager) && <SmsHandoff mode="pm" />}
+      {current === 'meetings' && role === 'admin' && <SmsHandoff mode="admin" />}
       <Suspense fallback={<div className="grid gap-2"><Skeleton className="h-24 rounded-[24px]" /><Skeleton className="h-24 rounded-[24px]" /></div>}>
         {current === 'queue' && <Queue />}
         {current === 'meetings' && <MeetingsBoard />}
