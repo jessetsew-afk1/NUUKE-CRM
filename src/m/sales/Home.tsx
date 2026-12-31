@@ -20,7 +20,8 @@ import { addDaysISO, count, firstName, greeting, localISO } from '@/lib/format';
 import { Instructions } from '@/sales/ColdCard';
 import { HoldButton, Initial } from '@/m/ui';
 import { PaperSheet, RoundButton } from '@/m/sheet';
-import { PaperButton, PaperChips, PaperField, PaperLabel } from '@/m/paper';
+import { PaperButton, PaperChips, PaperLabel } from '@/m/paper';
+import { DateField } from '@/ui/kit';
 
 /** The second, grey half of the big line: how the day is going. */
 function mood(dials: number, target: number) {
@@ -304,8 +305,8 @@ function WhatToDial({ open, onClose, filters, setFilters, sheets, sheet, ready }
             isOn={(v) => (v === 'any' ? !filters.from && !filters.to : presets.some((p) => p.label === v && filters.from === p.from && filters.to === p.to))}
             onToggle={(v) => { const p = presets.find((x) => x.label === v); setFilters({ ...filters, from: p?.from ?? null, to: p?.to ?? null }); }} />
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <PaperField label="From" type="date" value={filters.from ?? ''} onChange={(e) => setFilters({ ...filters, from: e.target.value || null })} />
-            <PaperField label="To" type="date" value={filters.to ?? ''} onChange={(e) => setFilters({ ...filters, to: e.target.value || null })} />
+            <DateField variant="paper" clearable placeholder="Any day" label="From" value={filters.from ?? ''} onChange={(e) => setFilters({ ...filters, from: e.target.value || null })} />
+            <DateField variant="paper" clearable placeholder="Any day" label="To" value={filters.to ?? ''} onChange={(e) => setFilters({ ...filters, to: e.target.value || null })} />
           </div>
         </>
       )}

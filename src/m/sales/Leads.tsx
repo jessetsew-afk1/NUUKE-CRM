@@ -18,6 +18,7 @@ import { fmtIn, guessZone } from '@/lib/timezones';
 import type { Lead, LeadOutcome } from '@/lib/types';
 import { count, dayShort, firstName } from '@/lib/format';
 import { celebrate } from '@/lib/celebrate';
+import { shownOnScreen } from '@/app/notifications';
 import { Picker, Sheet, Skeleton, Spinner, type Tone } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { attemptLabel, parseQuery } from '@/sales/LeadCard';
@@ -132,6 +133,8 @@ export function MidnightLeads({ Row, Detail }: { Row: ComponentType<RowProps>; D
   const putBack = () => { setAsking(null); setForm(null); setFly(null); };
   const submit = async (lead: Lead, p: OutcomePayload) => {
     setBusy(true);
+    // The confetti for a won deal comes from here, so the server's own "Deal closed!" for it stays quiet.
+    const unshown = p.outcome === 'won' ? shownOnScreen('deal.won') : undefined;
     try {
       const res = await logLeadAction({ leadId: lead.id, action: 'call', ...p });
       refresh(res.today);
@@ -140,6 +143,7 @@ export function MidnightLeads({ Row, Detail }: { Row: ComponentType<RowProps>; D
       remove(lead.id);
       setAsking(null); setForm(null); setFly(null);
     } catch (e) {
+      unshown?.();
       toast({ title: (e as Error).message, tone: 'danger' });
     } finally {
       setBusy(false);

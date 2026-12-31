@@ -5,7 +5,7 @@
  * engine replies from the same inbox; after that, who opened it and what happened next.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { countdown, reloadWidgets } from '@/app/widgets';
+import { countdown, reloadWidgets, syncCountdowns } from '@/app/widgets';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
@@ -15,6 +15,7 @@ import { usePeople } from '@/data/common';
 import { ago, dateTime, firstName } from '@/lib/format';
 import { copyText } from '@/lib/clipboard';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { Button, Skeleton, Textarea } from '@/ui/kit';
 import { HoldButton, Initial, SectionTitle, Tag } from '@/m/ui';
 import { useLook } from '@/m/look';
@@ -59,6 +60,10 @@ export default function MakePage() {
   const q = useSample(Number.isFinite(leadId) ? leadId : null);
   const now = useTick();
   const [peek, setPeek] = useState(false);
+  const { profile } = useAuth();
+  // This card's Lock Screen countdown (iPhone app) follows it: back to making after an undo, over once it's sent,
+  // lost or someone else's.
+  useEffect(() => { if (q.data) syncCountdowns([q.data.sample], profile?.id); }, [q.data, profile?.id]);
   if (q.isLoading) return <div className="grid gap-2 pt-2"><Skeleton className="h-12 w-12 rounded-full" /><Skeleton className="h-28 rounded-[24px]" /><Skeleton className="h-48 rounded-[26px]" /></div>;
   if (!q.data) return <Gone />;
   const { sample: s } = q.data;
@@ -195,10 +200,14 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
   const uploaded = allUploaded(offer, live);
   const ready = uploaded && !!fullNote;
   const them = firstName(s.name) || 'them';
-  // Their countdown on the Lock Screen while it's mine (iPhone app only).
+  const confirm = useConfirm();
+  // Their countdown on the Lock Screen while it's mine (iPhone app only). Started once per card and due time, not
+  // on every refetch (each one brings a new `s`); the words on it are read from the latest card when it starts.
+  const words = useRef({ who: who(s), what: OFFER[offer].what, startedAt: s.yes_at ?? s.stage_at });
+  words.current = { who: who(s), what: OFFER[offer].what, startedAt: s.yes_at ?? s.stage_at };
   useEffect(() => {
-    if (mine && s.due_at) countdown.start({ id: s.id, who: who(s), what: OFFER[offer].what, dueAt: s.due_at, startedAt: s.yes_at ?? s.stage_at });
-  }, [mine, s, offer]);
+    if (mine && s.due_at) countdown.start({ id: s.id, dueAt: s.due_at, ...words.current });
+  }, [mine, s.id, s.due_at]);
 
   return (
     <div className="pb-6">
@@ -280,7 +289,9 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
       <Notes s={s} />
       <div className="mt-6 text-center">
         <button type="button" className="text-3 text-[13px] font-bold hover:text-bad"
-          onClick={() => { if (window.confirm('Mark this prospect as lost? The card leaves the queue.')) void act.lost(s.id); }}>Mark as lost</button>
+          onClick={async () => {
+            if (await confirm({ title: 'Mark this prospect as lost?', body: 'The card leaves the queue.', confirm: 'Mark as lost', danger: true })) void act.lost(s.id);
+          }}>Mark as lost</button>
       </div>
     </div>
   );
@@ -412,6 +423,7 @@ function PromptCard({ s }: { s: Sample }) {
 function Files({ s, clips }: { s: Sample; clips: Clip[] }) {
   const act = useSampleActions();
   const toast = useToast();
+  const confirm = useConfirm();
   const input = useRef<HTMLInputElement>(null);
   const [up, setUp] = useState<{ name: string; p: number }[]>([]);
   const offer = offerOf(s);
@@ -448,7 +460,7 @@ function Files({ s, clips }: { s: Sample; clips: Clip[] }) {
               {c && (
                 <>
                   <span className="pointer-events-none absolute right-2 top-2 grid size-[22px] place-items-center rounded-full bg-mint"><Check className="size-3 text-[#04140d]" strokeWidth={3.6} /></span>
-                  <button type="button" aria-label={`Remove ${c.file_name}`} onClick={() => { if (window.confirm(`Remove ${c.file_name}?`)) void act.removeFile(c); }}
+                  <button type="button" aria-label={`Remove ${c.file_name}`} onClick={async () => { if (await confirm({ title: `Remove ${c.file_name}?`, confirm: 'Remove', danger: true })) void act.removeFile(c); }}
                     className="absolute left-2 top-2 grid size-7 place-items-center rounded-full bg-black/55 text-white"><Trash2 className="size-3.5" /></button>
                 </>
               )}

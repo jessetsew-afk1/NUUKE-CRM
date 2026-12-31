@@ -9,7 +9,7 @@ import { PROJECT_COLORS, PROJECT_STATUSES, type ProjectWithTeam } from '@/data/p
 import { adminUsers, must, supabase } from '@/lib/supabase';
 import type { Profile, Project } from '@/lib/types';
 import { AgentAvatar } from '@/shell/AgentAvatar';
-import { Button, Input, Label, Picker, Sheet, Switch, Textarea } from '@/ui/kit';
+import { Button, DateField, Input, Label, Picker, Sheet, Switch, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { celebrate } from '@/lib/celebrate';
 import { localISO } from '@/lib/format';
@@ -143,8 +143,8 @@ export function ProjectSheet({ project, onClose, onSaved }: { project: ProjectWi
             <Input label="Client (company)" value={form.client_name} onChange={(e) => set('client_name', e.target.value)} placeholder="e.g. Halcyon Health" />
             <Input label="Service" value={form.service} onChange={(e) => set('service', e.target.value)} placeholder="e.g. Mobile App Development" />
             <Picker label="Status" value={form.status} onChange={(v) => set('status', v)} options={PROJECT_STATUSES.map((s) => ({ value: s.key, label: s.label }))} />
-            <Input label="Starts" type="date" value={form.starts_on} onChange={(e) => set('starts_on', e.target.value)} />
-            <Input label="Due" type="date" value={form.due_on} onChange={(e) => set('due_on', e.target.value)} />
+            <DateField label="Starts" clearable value={form.starts_on} onChange={(e) => set('starts_on', e.target.value)} />
+            <DateField label="Due" clearable value={form.due_on} onChange={(e) => set('due_on', e.target.value)} />
             <Textarea className="sm:col-span-2" label="What we're making" rows={2} value={form.description} onChange={(e) => set('description', e.target.value)} />
             <div className="sm:col-span-2">
               <Label>Colour</Label>

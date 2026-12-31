@@ -10,6 +10,8 @@ export interface ToastInput {
   tone?: ToastTone;
   icon?: ReactNode;
   action?: { label: string; onClick: () => void };
+  /** Tapping the banner itself (not a swipe) does this, then dismisses it: e.g. open what it's about. */
+  onTap?: () => void;
   duration?: number;
 }
 interface ToastItem extends ToastInput { id: number }
@@ -48,6 +50,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     window.setTimeout(() => dismiss(id), t.duration ?? (t.tone === 'danger' ? 7000 : 4500));
   }, [dismiss]);
   const value = useMemo(() => push, [push]);
+  // A swipe up to dismiss ends in a click too: only a press that didn't drag counts as a tap.
+  const dragged = useRef(false);
   // The phone look (Midnight) uses the white capsule from its designs.
   const midnight = typeof document !== 'undefined' && document.documentElement.classList.contains('midnight');
 
@@ -67,21 +71,38 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               drag="y"
               dragConstraints={{ top: 0, bottom: 0 }}
               dragElastic={{ top: 0.6, bottom: 0.1 }}
+              onPointerDown={() => { dragged.current = false; }}
+              onDragStart={() => { dragged.current = true; }}
               onDragEnd={(_, info) => { if (info.offset.y < -30) dismiss(t.id); }}
-              className={midnight
+              onClick={t.onTap ? (e) => {
+                if (dragged.current || (e.target as Element).closest('[data-toast-action]')) return;
+                t.onTap!();
+                dismiss(t.id);
+              } : undefined}
+              className={clsx(midnight
                 ? clsx('pointer-events-auto flex max-w-[min(420px,calc(100vw-32px))] cursor-grab items-center gap-2.5 bg-white py-2 pl-3.5 text-[#0b0b10] shadow-[0_14px_34px_rgba(0,0,0,0.5)] active:cursor-grabbing',
                   t.body ? 'rounded-[24px]' : 'min-h-[46px] rounded-full', t.action ? 'pr-2' : 'pr-4')
-                : 'glass-strong pointer-events-auto flex w-full max-w-[420px] cursor-grab items-start gap-3 rounded-[22px] px-4 py-3 active:cursor-grabbing'}
+                : 'glass-strong pointer-events-auto flex w-full max-w-[420px] cursor-grab items-start gap-3 rounded-[22px] px-4 py-3 active:cursor-grabbing',
+                t.onTap && '!cursor-pointer')}
               role="status"
             >
               {midnight ? <Dot tone={t.tone ?? 'info'} /> : <div className="mt-0.5 shrink-0">{t.icon ?? ICON[t.tone ?? 'info']}</div>}
-              <div className="min-w-0 flex-1">
-                <div className={midnight ? 'text-[14px] font-bold leading-tight' : 'text-[14px] font-bold leading-snug'}>{t.title}</div>
-                {t.body && <div className={midnight ? 'mt-0.5 text-[13px] leading-tight text-[#6e6e76]' : 'text-2 mt-0.5 text-[13px] leading-snug'}>{t.body}</div>}
-              </div>
+              {/* Tappable: the words are a button too, so it can be reached and opened from the keyboard. */}
+              {(() => {
+                const words = (
+                  <>
+                    <span className={clsx('block', midnight ? 'text-[14px] font-bold leading-tight' : 'text-[14px] font-bold leading-snug')}>{t.title}</span>
+                    {t.body && <span className={clsx('block', midnight ? 'mt-0.5 text-[13px] leading-tight text-[#6e6e76]' : 'text-2 mt-0.5 text-[13px] leading-snug')}>{t.body}</span>}
+                  </>
+                );
+                return t.onTap
+                  ? <button type="button" className="min-w-0 flex-1 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-iris">{words}</button>
+                  : <div className="min-w-0 flex-1">{words}</div>;
+              })()}
               {t.action && (
                 <button
                   type="button"
+                  data-toast-action
                   onClick={() => { t.action!.onClick(); dismiss(t.id); }}
                   className={midnight
                     ? 'h-[34px] shrink-0 rounded-full bg-[#efeaff] px-3.5 text-[13px] font-extrabold text-[#4b2fd6]'

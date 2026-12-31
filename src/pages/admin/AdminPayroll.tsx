@@ -11,6 +11,7 @@ import { Agent } from '@/agent/Agent';
 import { normaliseAgent } from '@/agent/catalog';
 import { Button, PageHeader, Panel, Picker, Pill, Sheet, Skeleton, Stat } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { PayView } from '@/pages/me/PayPage';
 import { localISO, payPeriod, pkr, usd } from '@/lib/format';
 
@@ -34,6 +35,7 @@ export default function AdminPayroll() {
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
   const toast = useToast();
+  const confirm = useConfirm();
   const rows = data.data ?? [];
   const finished = period !== options[0].value;
   const released = rows.length > 0 && rows.every((r) => r.released_at);
@@ -44,7 +46,7 @@ export default function AdminPayroll() {
   }), { salary: 0, deductions: 0, commission: 0, net: 0 });
 
   const release = async () => {
-    if (!window.confirm('Release payslips for this period? They are frozen afterwards and everyone is notified.')) return;
+    if (!(await confirm({ title: 'Release payslips for this period?', body: 'They are frozen afterwards and everyone is notified.', confirm: 'Release payslips' }))) return;
     setBusy(true);
     try {
       const n = await rpc<number>('release_payroll', { p_period_start: period });

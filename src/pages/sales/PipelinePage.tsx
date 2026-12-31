@@ -11,9 +11,10 @@ import { useAuth } from '@/app/auth';
 import { STAGES, stageMeta, useDeals } from '@/data/sales';
 import { must, supabase } from '@/lib/supabase';
 import type { Deal, DealStage } from '@/lib/types';
-import { Button, Input, PageHeader, Picker, Sheet, Skeleton, Stat, Textarea } from '@/ui/kit';
+import { Button, DateField, Input, PageHeader, Picker, Sheet, Skeleton, Stat, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { celebrate } from '@/lib/celebrate';
+import { shownOnScreen } from '@/app/notifications';
 import { dayShort, friendly, localISO, toLocalInput, usd, usdShort } from '@/lib/format';
 
 export default function PipelinePage() {
@@ -47,8 +48,11 @@ export default function PipelinePage() {
     const key = ['deals', profile?.id];
     const prev = qc.getQueryData<Deal[]>(key);
     qc.setQueryData<Deal[]>(key, (xs) => xs?.map((d) => (d.id === deal.id ? { ...d, stage, position: Date.now() / 1000 } : d)));
+    // "Closed won! 🏆" and the confetti come from here, so the server's own "Deal closed!" for it stays quiet.
+    const unshown = stage === 'won' ? shownOnScreen('deal.won', { deal_id: deal.id }) : undefined;
     const { error } = await supabase.from('deals').update({ stage, position: Date.now() / 1000 }).eq('id', deal.id);
     if (error) {
+      unshown?.();
       qc.setQueryData(key, prev);
       toast({ title: error.message, tone: 'danger' });
       return;
@@ -235,6 +239,8 @@ function DealSheet({ deal, onClose }: { deal: Deal | 'new' | null; onClose: () =
       next_step_at: form.next_step_at ? new Date(form.next_step_at).toISOString() : null,
       notes: form.notes.trim() || null, lost_reason: form.stage === 'lost' ? form.lost_reason.trim() || null : null,
     };
+    // The confetti for a deal marked won comes from here, so the server's own "Deal closed!" for it stays quiet.
+    const unshown = row.stage === 'won' && d?.stage !== 'won' ? shownOnScreen('deal.won', d ? { deal_id: d.id } : undefined) : undefined;
     try {
       if (d) must(await supabase.from('deals').update(row).eq('id', d.id).select());
       else must(await supabase.from('deals').insert({ ...row, owner_id: profile!.id }).select());
@@ -244,6 +250,7 @@ function DealSheet({ deal, onClose }: { deal: Deal | 'new' | null; onClose: () =
       void qc.invalidateQueries({ queryKey: ['sales-stats'] });
       onClose();
     } catch (e) {
+      unshown?.();
       toast({ title: (e as Error).message, tone: 'danger' });
     } finally {
       setBusy(false);
@@ -295,7 +302,7 @@ function DealSheet({ deal, onClose }: { deal: Deal | 'new' | null; onClose: () =
           <label className="label flex justify-between"><span>Likelihood to close</span><span className="tabular text-[var(--text)]">{form.probability}%</span></label>
           <input type="range" min={0} max={100} step={5} value={form.probability} onChange={(e) => set('probability', Number(e.target.value))} className="mt-2 w-full accent-[#7C5CFF]" />
         </div>
-        <Input label="Expected close" type="date" value={form.expected_close} onChange={(e) => set('expected_close', e.target.value)} />
+        <DateField label="Expected close" clearable value={form.expected_close} onChange={(e) => set('expected_close', e.target.value)} />
         {form.stage === 'lost' && <Input label="Why was it lost?" value={form.lost_reason} onChange={(e) => set('lost_reason', e.target.value)} />}
         <Input label="Next step" placeholder="e.g. Send revised quote" value={form.next_step} onChange={(e) => set('next_step', e.target.value)} />
         <Input label="Next step due" type="datetime-local" value={form.next_step_at} onChange={(e) => set('next_step_at', e.target.value)} />

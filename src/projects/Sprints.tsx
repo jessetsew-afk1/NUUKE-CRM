@@ -9,7 +9,7 @@ import {
 } from '@/data/projects';
 import { must, rpc, supabase } from '@/lib/supabase';
 import type { Sprint, Task } from '@/lib/types';
-import { Button, Empty, Input, Panel, PanelHeader, Picker, Pill, ProgressBar, Sheet, Skeleton, Textarea } from '@/ui/kit';
+import { Button, DateField, Empty, Input, Panel, PanelHeader, Picker, Pill, ProgressBar, Sheet, Skeleton, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { celebrate } from '@/lib/celebrate';
 import { addDaysISO, dayShort, localISO } from '@/lib/format';
@@ -289,8 +289,8 @@ export function SprintSheet({ sprint, project, sprints, onClose }: { sprint: Spr
       <div className="grid gap-4 sm:grid-cols-2">
         <Input className="sm:col-span-2" label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <Textarea className="sm:col-span-2" label="Goal" rows={2} placeholder="e.g. Clickable prototype of the booking flow" value={form.goal} onChange={(e) => setForm({ ...form, goal: e.target.value })} />
-        <Input label="Starts" type="date" value={form.starts_on} onChange={(e) => setForm({ ...form, starts_on: e.target.value })} />
-        <Input label="Ends" type="date" value={form.ends_on} onChange={(e) => setForm({ ...form, ends_on: e.target.value })} />
+        <DateField label="Starts" value={form.starts_on} onChange={(e) => setForm({ ...form, starts_on: e.target.value })} />
+        <DateField label="Ends" value={form.ends_on} onChange={(e) => setForm({ ...form, ends_on: e.target.value })} />
       </div>
     </Sheet>
   );

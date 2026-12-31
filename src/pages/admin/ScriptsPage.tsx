@@ -16,6 +16,7 @@ import { copyText } from '@/lib/clipboard';
 import { ago } from '@/lib/format';
 import { Button, Empty, Input, PageHeader, Panel, Picker, Pill, Sheet, Skeleton, Switch } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { ScriptLines } from '@/sales/CallScriptPanel';
 import { buildOutreach } from '@/sales/outreach';
 
@@ -86,6 +87,7 @@ export default function ScriptsPage() {
 /* ================================================================= editor */
 function ScriptEditor({ value, onClose, sheetName }: { value: Partial<CallScript> | null; onClose: () => void; sheetName: (id: string | null) => string }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const { save, remove } = useSaveScript();
   const sheets = useLeadSheets(!!value);
   const opts = useFilterOptions();
@@ -131,7 +133,7 @@ function ScriptEditor({ value, onClose, sheetName }: { value: Partial<CallScript
     <Sheet open={!!value} onClose={onClose} width={1180} title={f.id ? `Edit: ${f.title || 'script'}` : 'New call script'}
       footer={<div className="flex w-full items-center gap-2">
         {f.id && <Button variant="ghost" icon={<Trash2 className="size-4" />} onClick={async () => {
-          if (!confirm('Delete this script? Leads it covered fall back to the next match.')) return;
+          if (!(await confirm({ title: 'Delete this script?', body: 'Leads it covered fall back to the next match.', confirm: 'Delete', danger: true }))) return;
           try { await remove(f.id!); toast({ title: 'Script deleted' }); onClose(); } catch (e) { toast({ title: 'Not deleted', body: (e as Error).message, tone: 'danger' }); }
         }}>Delete</Button>}
         {f.id && <Button variant="ghost" icon={<Copy className="size-4" />} onClick={() => setF((x) => ({ ...x, id: undefined, title: `${x.title} (copy)`, scope_value: scope === 'default' ? null : '' }))}>Duplicate</Button>}

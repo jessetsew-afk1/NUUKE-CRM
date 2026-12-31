@@ -6,8 +6,9 @@ import { useVaultMutations } from '@/data/vault';
 import {
   BASIS_LABEL, fmtValue, investorLedger, investorPkr, investorSummary, monthLabel, type InvestorMonth, type VEntry, type VInvestor,
 } from '@/lib/finance';
-import { Button, Chip, Empty, Input, Panel, PanelHeader, Picker, Pill, ProgressBar, Sheet, Switch, Textarea } from '@/ui/kit';
+import { Button, Chip, DateField, Empty, Input, Panel, PanelHeader, Picker, Pill, ProgressBar, Sheet, Switch, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { CrmPull, EntryEditor, EntryTable } from './Ledger';
 import { Numbers } from './Numbers';
 import { PaymentEditor, type PaymentDraft } from './Payment';
@@ -381,6 +382,7 @@ function InvestorEditor({ value, onClose, onCreated, onDeleted }: {
   const { data, knownMonths } = useV();
   const { save, remove } = useVaultMutations();
   const toast = useToast();
+  const confirm = useConfirm();
   const [f, setF] = useState<Record<string, string | boolean>>({});
   const [busy, setBusy] = useState(false);
   const created = useRef<number | undefined>(undefined);
@@ -430,7 +432,7 @@ function InvestorEditor({ value, onClose, onCreated, onDeleted }: {
     <Sheet open={!!value} onClose={onClose} title={isNew ? 'New investor' : `Edit ${value?.name}`} width={600}
       footer={<div className="flex w-full items-center gap-2">
         {!isNew && <Button variant="ghost" icon={<Trash2 className="size-4" />} onClick={async () => {
-          if (!confirm(`Delete ${value?.name} and every entry on their team? This cannot be undone.`)) return;
+          if (!(await confirm({ title: `Delete ${value?.name} and every entry on their team?`, body: 'This cannot be undone.', confirm: 'Delete', danger: true }))) return;
           try { await remove('investor', value!.id!); toast({ title: 'Investor deleted' }); onClose(); onDeleted?.(); }
           catch (e) { toast({ title: 'Not deleted', body: (e as Error).message, tone: 'danger' }); }
         }}>Delete</Button>}
@@ -444,7 +446,7 @@ function InvestorEditor({ value, onClose, onCreated, onDeleted }: {
           <Input label="Company (optional)" value={String(f.company ?? '')} onChange={(e) => set('company', e.target.value)} />
           <Input label="Email" type="email" value={String(f.email ?? '')} onChange={(e) => set('email', e.target.value)} />
           <Input label="Phone" value={String(f.phone ?? '')} onChange={(e) => set('phone', e.target.value)} />
-          <Input label="Investing since" type="date" value={String(f.joined_on ?? '')} onChange={(e) => set('joined_on', e.target.value)} />
+          <DateField label="Investing since" value={String(f.joined_on ?? '')} onChange={(e) => set('joined_on', e.target.value)} />
           <Picker label="Status" value={String(f.status)} onChange={(v) => set('status', v)}
             options={[{ value: 'active', label: 'Active' }, { value: 'paused', label: 'Paused' }, { value: 'exited', label: 'Exited' }]} />
         </div>

@@ -24,7 +24,7 @@ import { BRAND_KEYS, BRANDS, money, payUrl, type BrandKey, type Currency, type P
 import { createPaymentLink, draftFrom, draftProblem, draftTotals, itemsOf, newDraft, withCurrency, type Draft } from '@/payments/draft';
 import { InvoiceSheet, ReceiptSheet, useBrandFonts } from '@/pay/Invoice';
 import {
-  Button, Chip, Empty, IconButton, Input, PageHeader, Panel, Picker, Pill, Segmented, Sheet, Skeleton, Stat, Switch, Textarea,
+  Button, Chip, DateField, Empty, IconButton, Input, PageHeader, Panel, Picker, Pill, Segmented, Sheet, Skeleton, Stat, Switch, Textarea,
 } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { useLook } from '@/m/look';
@@ -436,7 +436,7 @@ function NewLinkSheet({ draft, setDraft, emailReady, onCreated }: {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Input label="Due date" hint="optional" type="date" value={d.due_on} onChange={(e) => set('due_on', e.target.value)} />
+              <DateField label="Due date" hint="optional" clearable value={d.due_on} onChange={(e) => set('due_on', e.target.value)} />
               <Picker
                 label="Project"
                 value={d.project_id || 'none'}
@@ -672,7 +672,7 @@ function EditWords({ link, onDone }: { link: PaymentLink; onDone: () => void }) 
         <Input label="Client name" value={f.client_name} onChange={set('client_name')} />
         <Input label="Client email" type="email" value={f.client_email} onChange={set('client_email')} />
         <Input label="Client's business" value={f.client_company} onChange={set('client_company')} />
-        <Input label="Due date" type="date" value={f.due_on} onChange={set('due_on')} />
+        <DateField label="Due date" clearable value={f.due_on} onChange={set('due_on')} />
       </div>
       <Input label="What it's for" value={f.purpose} onChange={set('purpose')} maxLength={200} />
       <Textarea label="Note to the client" rows={2} value={f.note} onChange={set('note')} />

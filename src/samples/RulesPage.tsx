@@ -8,6 +8,7 @@ import { ChevronDown, Pencil, RotateCcw } from 'lucide-react';
 import { usePeople } from '@/data/common';
 import { ago, firstName } from '@/lib/format';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { Button, Skeleton } from '@/ui/kit';
 import { SectionTitle } from '@/m/ui';
 import { useRules, useSaveRule, type Rule } from './prompt';
@@ -44,6 +45,7 @@ function Section({ r }: { r: Rule }) {
   const { save, reset } = useSaveRule();
   const people = usePeople();
   const toast = useToast();
+  const confirm = useConfirm();
   const by = r.edited?.by ? firstName(people.data?.find((p) => p.id === r.edited!.by)?.full_name) : null;
   return (
     <div className="glass overflow-hidden rounded-[22px]">
@@ -79,7 +81,9 @@ function Section({ r }: { r: Rule }) {
                   <Button size="sm" icon={<Pencil className="size-3.5" />} onClick={() => { setText(r.body); setEdit(true); }}>Edit</Button>
                   {r.edited && (
                     <Button size="sm" variant="ghost" icon={<RotateCcw className="size-3.5" />}
-                      onClick={() => { if (window.confirm('Go back to the first version of this section?')) void reset(r.key).catch((e: Error) => toast({ title: e.message, tone: 'danger' })); }}>
+                      onClick={async () => {
+                        if (await confirm({ title: 'Go back to the first version of this section?', confirm: 'Go back', danger: true })) void reset(r.key).catch((e: Error) => toast({ title: e.message, tone: 'danger' }));
+                      }}>
                       Back to first version
                     </Button>
                   )}

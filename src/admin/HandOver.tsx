@@ -6,6 +6,7 @@ import { handOverWork, type PersonWork } from '@/data/admin';
 import { AgentAvatar } from '@/shell/AgentAvatar';
 import { Button, Chip, Sheet, Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { count, firstName } from '@/lib/format';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
@@ -24,6 +25,7 @@ export function HandOverSheet({ person, work, reps, onClose }: {
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const others = reps.filter((r) => r.id !== person?.id && r.is_active && r.role === 'sales');
   const first = firstName(person?.full_name);
@@ -40,7 +42,10 @@ export function HandOverSheet({ person, work, reps, onClose }: {
 
   const run = async () => {
     if (!person || !p) return;
-    if (!window.confirm(`Hand ${first}'s work to ${picked.length === 1 ? others.find((r) => r.id === picked[0])?.full_name : `${picked.length} people`}? This can't be undone.`)) return;
+    if (!(await confirm({
+      title: `Hand ${first}'s work to ${picked.length === 1 ? others.find((r) => r.id === picked[0])?.full_name : `${picked.length} people`}?`,
+      body: "This can't be undone.", confirm: 'Hand it over',
+    }))) return;
     setBusy(true);
     try {
       const res = await handOverWork(person.id, picked, true);

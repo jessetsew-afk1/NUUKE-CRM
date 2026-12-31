@@ -5,6 +5,7 @@ import { useVaultMutations, type CrmMonth } from '@/data/vault';
 import { INVESTOR_ONLY, KINDS, KIND_ORDER, computePayment, fmtValue, monthLabel, periodLabel, type Kind, type VEntry } from '@/lib/finance';
 import { Button, Empty, Input, Panel, PanelHeader, Picker, Pill, Sheet, Switch, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { monthOptions, show, useV } from './parts';
 import { PaymentEditor, type PaymentDraft } from './Payment';
 import { ExportSheet } from './ExportSheet';
@@ -154,6 +155,7 @@ export function EntryEditor({ value, onClose, lockInvestor }: { value: Partial<V
   const { data, knownMonths } = useV();
   const { save, remove } = useVaultMutations();
   const toast = useToast();
+  const confirm = useConfirm();
   const rate = Number(data.settings.pkr_rate) || 280;
   const [f, setF] = useState<Partial<VEntry> & { amountText?: string; fxText?: string; newType?: string }>({});
   const [busy, setBusy] = useState(false);
@@ -199,7 +201,7 @@ export function EntryEditor({ value, onClose, lockInvestor }: { value: Partial<V
     <Sheet open={!!value} onClose={onClose} title={f.id ? 'Edit entry' : 'Add money in or out'} width={560}
       footer={<div className="flex w-full items-center gap-2">
         {f.id && <Button variant="ghost" icon={<Trash2 className="size-4" />} onClick={async () => {
-          if (!confirm('Delete this entry?')) return;
+          if (!(await confirm({ title: 'Delete this entry?', confirm: 'Delete', danger: true }))) return;
           try { await remove('entry', f.id!); toast({ title: 'Entry deleted' }); onClose(); } catch (e) { toast({ title: 'Not deleted', body: (e as Error).message, tone: 'danger' }); }
         }}>Delete</Button>}
         {f.id && <Button variant="ghost" icon={<CopyPlus className="size-4" />} onClick={() => setF({ ...f, id: undefined })}>Duplicate</Button>}
@@ -261,6 +263,7 @@ export function CrmPull({ month, investorId }: { month: string; investorId: numb
   const { data } = useV();
   const { crmMonth, save } = useVaultMutations();
   const toast = useToast();
+  const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [crm, setCrm] = useState<CrmMonth | null>(null);
   const [loading, setLoading] = useState(false);
@@ -277,7 +280,7 @@ export function CrmPull({ month, investorId }: { month: string; investorId: numb
   const already = (label: string) => data.entries.some((e) => e.month === month && (e.investor_id ?? null) === investorId && e.label === label);
   const add = async (kind: Kind, amount: number, label: string, catName?: string, pkr?: number) => {
     if (!(amount > 0) || busy) return;
-    if (already(label) && !confirm(`"${label}" is already in ${monthLabel(month, true)}. Add it again?`)) return;
+    if (already(label) && !(await confirm({ title: `"${label}" is already in ${monthLabel(month, true)}.`, body: 'Add it again?', confirm: 'Add it again' }))) return;
     setBusy(label);
     try {
       await save('entry', { month, investor_id: investorId, kind, category_id: catName ? cat(kind, catName) : null, label, amount: Math.round(amount * 100) / 100,

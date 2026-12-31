@@ -15,7 +15,7 @@ import { supabase } from '@/lib/supabase';
 import type { ContentPost, ProjectFile } from '@/lib/types';
 import { celebrate } from '@/lib/celebrate';
 import { localISO } from '@/lib/format';
-import { Floating, Skeleton } from '@/ui/kit';
+import { DateField, Floating, Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { PostSheet } from '@/projects/Content';
 import { MonthCalendar } from '@/projects/MonthCalendar';
@@ -216,16 +216,11 @@ function PlanMonth({ project, open, onClose, onDone, onOne }: { project: Project
         ))}
       </div>
       <div className="mt-3.5 flex gap-2.5">
-        <label className="min-w-0 flex-1">
-          <span className="mb-2 block text-[13px] font-extrabold text-[#6e6e76]">First post</span>
+        <div className="min-w-0 flex-1">
+          <label htmlFor="plan-first-post" className="mb-2 block text-[13px] font-extrabold text-[#6e6e76]">First post</label>
           {/* The day reads "Mon 4 Jan" in a capsule; the browser's own date picker sits invisibly on top of it. */}
-          <span className="relative block rounded-full has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-iris">
-            <span aria-hidden className="grid h-12 place-items-center rounded-full bg-[#f2f2f5] px-3 text-[15px] font-extrabold">{format(parseISO(start), 'EEE d MMM')}</span>
-            <input type="date" value={start} aria-label="First post" onChange={(e) => e.target.value && setStart(e.target.value)}
-              onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* the field still takes typing */ } }}
-              className="absolute inset-0 size-full cursor-pointer appearance-none rounded-full opacity-0" />
-          </span>
-        </label>
+          <DateField id="plan-first-post" variant="capsule" value={start} onChange={(e) => e.target.value && setStart(e.target.value)} />
+        </div>
         <div className="min-w-0 flex-1">
           <div className="mb-2 text-[13px] font-extrabold text-[#6e6e76]">Every</div>
           <div className="flex h-12 items-center rounded-full bg-[#f2f2f5]">

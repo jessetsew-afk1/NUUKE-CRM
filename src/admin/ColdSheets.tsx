@@ -10,6 +10,7 @@ import { outcomeMap, useOutcomes } from '@/data/sales';
 import { AgentAvatar } from '@/shell/AgentAvatar';
 import { Button, Chip, Empty, ProgressBar, Sheet, Skeleton, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
+import { useConfirm } from '@/ui/confirm';
 import { ago, count, localISO } from '@/lib/format';
 
 type SheetLead = Pick<Lead, 'id' | 'name' | 'phone' | 'personal_email' | 'work_email' | 'assigned_to' | 'status' | 'stage' | 'attempts'
@@ -69,6 +70,7 @@ function SheetCard({ sheet, reps, open, onToggle, onShowLeads }: {
   const [notes, setNotes] = useState(sheet.instructions ?? '');
   const [busy, setBusy] = useState<string | null>(null);
   const toast = useToast();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const byId = new Map(reps.map((r) => [r.id, r]));
   const changed = members.length !== saved.length || members.some((m) => !saved.includes(m));
@@ -107,7 +109,10 @@ function SheetCard({ sheet, reps, open, onToggle, onShowLeads }: {
     } catch (e) { toast({ title: (e as Error).message, tone: 'danger' }); } finally { setBusy(null); }
   };
   const remove = async () => {
-    if (!window.confirm(`Delete ${sheet.name} and its businesses? Ones that became a prospect, a meeting or a deal stay as ordinary leads. This cannot be undone.`)) return;
+    if (!(await confirm({
+      title: `Delete ${sheet.name} and its businesses?`,
+      body: 'Ones that became a prospect, a meeting or a deal stay as ordinary leads. This cannot be undone.', confirm: 'Delete', danger: true,
+    }))) return;
     setBusy('delete');
     try {
       const n = await rpc<number>('delete_lead_sheet', { p_sheet: sheet.id });

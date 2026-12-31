@@ -13,7 +13,7 @@ import { BRANDS, CURRENCY_SYMBOL, money, payUrl, type BrandKey, type Currency } 
 import { createPaymentLink, draftProblem, draftTotals, newDraft, withCurrency, type Draft } from '@/payments/draft';
 import { copyText } from '@/lib/clipboard';
 import { dateTime } from '@/lib/format';
-import { Picker } from '@/ui/kit';
+import { DateField, Picker } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { HoldButton, Initial } from '@/m/ui';
 import { Burst, Layer, PaperSheet, RoundButton } from '@/m/sheet';
@@ -308,7 +308,7 @@ function DetailsSheet({ open, d, setDraft, projects, onClose }: {
 
       <PaperLabel>When and where</PaperLabel>
       <div className="grid gap-2">
-        <PaperField label="Due date" hint="optional" type="date" value={d.due_on} onChange={(e) => set('due_on', e.target.value)} />
+        <DateField variant="paper" clearable label="Due date" hint="optional" value={d.due_on} onChange={(e) => set('due_on', e.target.value)} />
         <Picker
           label="Project"
           value={d.project_id || 'none'}

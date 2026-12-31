@@ -14,7 +14,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import type { Task, TaskStatus } from '@/lib/types';
 import { AgentAvatar } from '@/shell/AgentAvatar';
-import { Button, Empty, Input, Picker, Segmented, Skeleton, useClickOutside } from '@/ui/kit';
+import { Button, DateField, Empty, Input, Picker, Segmented, Skeleton, useClickOutside } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { celebrate } from '@/lib/celebrate';
 import { dayShort, localISO } from '@/lib/format';
@@ -385,7 +385,7 @@ function TaskTable({
                       <div className="pr-2"><ColorCell value={t.priority} options={PRIORITIES} disabled={!canEdit} onChange={(v) => onPatch(t, { priority: v })} /></div>
                       <div className="pr-2">
                         {canEdit
-                          ? <input type="date" value={t.due_on ?? ''} onChange={(e) => onPatch(t, { due_on: e.target.value || null })} className="field h-8 !py-1 text-[12px]" />
+                          ? <DateField size="sm" clearable placeholder="No date" aria-label={`Due date for ${t.title}`} value={t.due_on ?? ''} onChange={(e) => onPatch(t, { due_on: e.target.value || null })} />
                           : <span className="text-2">{t.due_on ? dayShort(t.due_on) : '—'}</span>}
                       </div>
                       <div className="text-2 truncate text-[12px]">{sprints.find((x) => x.id === t.sprint_id)?.name ?? 'Backlog'}</div>
