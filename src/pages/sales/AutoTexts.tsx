@@ -6,9 +6,9 @@
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck, Upload, Zap } from 'lucide-react';
-import { readWorkbook, tableOf, text } from '@/admin/workbook';
+import { readWorkbook, text, type Cell } from '@/admin/workbook';
 import { prettyPhone } from '@/data/textKit';
-import { isoDate, loadConsents, setCampaign, useCampaigns, type Campaign, type ConsentResult } from '@/data/zoomTexts';
+import { consentTable, guessColumns, isoDate, loadConsents, setCampaign, useCampaigns, type Campaign, type ConsentResult } from '@/data/zoomTexts';
 import { Button, Input, Panel, Picker, Switch, Textarea } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 
@@ -79,40 +79,78 @@ function SignedForms() {
   const [wording, setWording] = useState('');
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<ConsentResult | null>(null);
+  const [sheet, setSheet] = useState<{ name: string; header: string[]; body: unknown[][] } | null>(null);
+  const [phone, setPhone] = useState<string | null>(null);
+  const [date, setDate] = useState<string | null>(null);
+  const [order, setOrder] = useState<'mdy' | 'dmy'>('mdy');
   const okay = how.trim().length >= 3 && wording.trim().length >= 10;
 
-  const upload = async (file: File) => {
-    setBusy(true);
+  // The file is read here, on this computer. Nothing is sent until Save, and then only phone and date.
+  const open = async (file: File) => {
     setRes(null);
     try {
-      const { header, body } = (await readWorkbook(file)).map(tableOf).sort((a, b) => b.body.length - a.body.length)[0] ?? { header: [], body: [] };
-      const phone = header.findIndex((h) => /phone|number|mobile|whatsapp/i.test(h));
-      const date = header.findIndex((h) => /date|signed|timestamp/i.test(h));
-      if (phone < 0 || date < 0) throw new Error('The sheet needs two columns: Phone, and Date signed.');
-      const rows = body.map((r) => ({ phone: text(r[phone]), date: isoDate(r[date]) })).filter((r) => r.phone);
-      if (!rows.length) throw new Error('No phone numbers in that sheet.');
-      setRes(await loadConsents(brand, how.trim(), wording.trim(), rows));
+      const t = (await readWorkbook(file)).map((x) => consentTable(x.rows)).sort((a, b) => b.body.length - a.body.length)[0];
+      if (!t?.body.length) throw new Error('That sheet looks empty.');
+      const g = guessColumns(t.header);
+      setSheet({ name: file.name, ...t });
+      setPhone(g.phone >= 0 ? String(g.phone) : null);
+      setDate(g.date >= 0 ? String(g.date) : null);
+    } catch (e) {
+      toast({ title: 'Not opened', body: (e as Error).message, tone: 'danger' });
+    }
+  };
+  const rows = sheet && phone !== null && date !== null
+    ? sheet.body.map((r) => ({ phone: text(r[+phone] as Cell), date: isoDate(r[+date], order === 'dmy') })) : [];
+  const phones = rows.filter((r) => { const d = r.phone.replace(/\D/g, ''); return d.length === 10 || (d.length > 10 && d.length < 16); }).length;
+  const dates = rows.filter((r) => r.date).length;
+  const cols = (sheet?.header ?? []).map((h, i) => ({ value: String(i), label: h || `Column ${i + 1}` }));
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      setRes(await loadConsents(brand, how.trim(), wording.trim(), rows.filter((r) => r.phone)));
+      setSheet(null);
       await qc.invalidateQueries({ queryKey: ['text-campaigns'] });
     } catch (e) {
-      toast({ title: 'Not loaded', body: (e as Error).message, tone: 'danger' });
+      toast({ title: 'Not saved', body: (e as Error).message, tone: 'danger' });
     } finally { setBusy(false); }
   };
 
   return (
     <div className="mt-3 grid gap-3 rounded-2xl border border-[var(--hairline)] p-3.5">
       <p className="text-2 text-[13px]">
-        Upload a sheet with two columns, <b className="text-[color:var(--text)]">Phone</b> and <b className="text-[color:var(--text)]">Date signed</b>. Only those two are saved. Keep the forms yourself: Zoom can ask to see them.
+        Your sheet opens on this computer only. You pick the phone column and the column with the day each person signed; <b className="text-[color:var(--text)]">nothing else is sent or saved</b>. Keep the forms yourself: Zoom can ask to see them.
       </p>
       <Picker label="They agreed to texts from" value={brand} onChange={setBrand} options={[{ value: 'nuuke', label: 'NUUKE' }, { value: 'story_house', label: 'Story&House' }]} />
       <Input label="Which form" value={how} onChange={(e) => setHow(e.target.value)} placeholder="e.g. WhatsApp permission form, spring 2026" />
       <Textarea label="The exact words they signed" rows={3} value={wording} onChange={(e) => setWording(e.target.value)} placeholder="Copy the sentence about text messages from the form" />
+      {sheet && (
+        <div className="grid gap-3 rounded-2xl bg-[var(--fill)] p-3.5">
+          <div className="text-[13px] font-bold">{n(sheet.body.length)} rows</div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Picker label="Phone number" value={phone} onChange={setPhone} options={cols} placeholder="Pick the column" />
+            <Picker label="Day they signed" value={date} onChange={setDate} options={cols} placeholder="Pick the column" />
+            <Picker label="Dates are written" value={order} onChange={setOrder} options={[{ value: 'mdy', label: 'Month / day' }, { value: 'dmy', label: 'Day / month' }]} />
+          </div>
+          {rows.length > 0 && (
+            <p className="text-2 text-[13px]" role="status">
+              {n(phones)} phone numbers and {n(dates)} dates can be read.
+              {dates === 0 && " That column has no dates in it. Pick the one with the day they signed."}
+              {phones === 0 && " That column has no full phone numbers. Pick another."}
+            </p>
+          )}
+          <p className="text-3 text-[12.5px]">This must be the day the person signed, not the day the lead came in. It's saved under your name as the record of their permission.</p>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="primary" loading={busy} disabled={!okay} icon={<Upload className="size-4" />} onClick={() => input.current?.click()}>Upload sheet</Button>
+        <Button variant={sheet ? 'ghost' : 'primary'} icon={<Upload className="size-4" />} onClick={() => input.current?.click()}>{sheet ? 'Choose another sheet' : 'Choose sheet'}</Button>
+        {sheet && <Button variant="primary" loading={busy} disabled={!okay || !phones || !dates} icon={<ShieldCheck className="size-4" />} onClick={save}>Save {n(Math.min(phones, dates))} records</Button>}
+        {sheet && !okay && <span className="text-2 text-[13px]">Fill in which form and its exact words first.</span>}
         <input ref={input} type="file" accept=".csv,.xlsx,.xlsm,text/csv" className="hidden" aria-label="Signed forms sheet"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void open(f); e.target.value = ''; }} />
         {res && (
           <span className="text-[13px]"><b>{n(res.saved)} saved.</b>{' '}
-            <span className="text-2">{[res.not_on_a_list && `${n(res.not_on_a_list)} aren't on a texting list.`, res.no_date_or_phone && `${n(res.no_date_or_phone)} had no usable phone or date.`].filter(Boolean).join(' ')}</span>
+            <span className="text-2">{[res.not_on_a_list && `${n(res.not_on_a_list)} aren't in the CRM for this brand.`, res.no_date_or_phone && `${n(res.no_date_or_phone)} had no usable phone or date.`].filter(Boolean).join(' ')}</span>
           </span>
         )}
       </div>
