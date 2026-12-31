@@ -20,6 +20,7 @@ import { Button, Sheet, Skeleton } from '@/ui/kit';
 import { Initial, SectionTitle } from '@/m/ui';
 import type { Profile } from '@/lib/types';
 import { DEPT, OFFER, deptOf, offerOf, useSampleActions, useSamples, who, type Department, type Sample } from './data';
+import { cleanEmail, closerEmails, defaultCloserEmail, isEmail, rememberCloserEmail } from './closerEmails';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as unknown as SupabaseClient<any>;
@@ -33,13 +34,13 @@ function useGoogle() {
 }
 
 /** Puts the meeting on the connected Google Calendar with a Meet link; Google emails the closer and the prospect. */
-async function sendInvite(meetingId: number) {
-  const { data, error } = await supabase.functions.invoke('google', { body: { action: 'invite', meeting_id: meetingId } });
+async function sendInvite(meetingId: number, closerEmail?: string) {
+  const { data, error } = await supabase.functions.invoke('google', { body: { action: 'invite', meeting_id: meetingId, closer_email: closerEmail || undefined } });
   if (error) {
     const msg = await (error as { context?: Response }).context?.json?.().then((j: { error?: string }) => j.error, () => null);
     throw new Error(msg || error.message);
   }
-  return data as { ok: boolean; meet?: string | null; from?: string };
+  return data as { ok: boolean; meet?: string | null; from?: string; closer_email?: string | null };
 }
 
 /** The office is open 4 pm – 4 am in Pakistan: 11:00 – 23:00 UTC. */
@@ -276,7 +277,7 @@ export default function MeetingsBoard() {
                       onClick={async (e) => {
                         e.preventDefault();
                         setSending(s.meeting_id);
-                        try { const r = await sendInvite(s.meeting_id!); toast({ title: `Invite sent from ${r.from ?? 'Google'}`, tone: 'success' }); void invites.refetch(); }
+                        try { const r = await sendInvite(s.meeting_id!, c ? defaultCloserEmail(c, deptOf(s)) : undefined); toast({ title: `Invite sent from ${r.from ?? 'Google'}`, body: r.closer_email ? `${firstName(c?.full_name)} gets it at ${r.closer_email}.` : undefined, tone: 'success' }); void invites.refetch(); }
                         catch (err) { toast({ title: (err as Error).message, tone: 'danger' }); }
                         setSending(null);
                       }}
@@ -343,8 +344,9 @@ export default function MeetingsBoard() {
       )}
 
       <AssignSheet pick={pick} closers={closers} onClose={() => setPick(null)}
-        onAssign={async (s, closer, iso, tz) => {
+        onAssign={async (s, closer, iso, tz, email) => {
           try {
+            rememberCloserEmail(closer, deptOf(s), email);
             const meetingId = await act.assign(s.id, closer.id, iso, tz);
             setPick(null);
             setBumped(closer.id);
@@ -357,8 +359,8 @@ export default function MeetingsBoard() {
             const later = window.setTimeout(async () => {
               if (undone || !connected) return;
               try {
-                const r = await sendInvite(meetingId);
-                toast({ title: `Invite sent from ${r.from ?? google.data?.email}`, body: `${name} and ${firstName(s.name) || 'the prospect'} have it, with a Meet link.`, tone: 'success' });
+                const r = await sendInvite(meetingId, email);
+                toast({ title: `Invite sent from ${r.from ?? google.data?.email}`, body: `${name} (${r.closer_email ?? email}) and ${firstName(s.name) || 'the prospect'} have it, with a Meet link.`, tone: 'success' });
                 void qc.invalidateQueries({ queryKey: ['samples', 'invites'] });
               } catch (e) {
                 toast({ title: `Given to ${name}, but the invite failed`, body: `${(e as Error).message} Try again from the booked list.`, tone: 'warning' });
@@ -390,22 +392,32 @@ export default function MeetingsBoard() {
 }
 
 function AssignSheet({ pick, closers, onClose, onAssign }:
-  { pick: { s: Sample; closer: Profile | null } | null; closers: Profile[]; onClose: () => void; onAssign: (s: Sample, c: Profile, iso: string, tz: string) => Promise<void> }) {
+  { pick: { s: Sample; closer: Profile | null } | null; closers: Profile[]; onClose: () => void; onAssign: (s: Sample, c: Profile, iso: string, tz: string, email: string) => Promise<void> }) {
   const s = pick?.s;
   const [closer, setCloser] = useState<string | null>(null);
   const [tz, setTz] = useState('America/New_York');
   const [local, setLocal] = useState('');
   const [busy, setBusy] = useState(false);
-  const [key, setKey] = useState<number | null>(null);
-  if (s && key !== s.id) {
-    setKey(s.id);
-    setCloser(pick?.closer?.id ?? null);
+  const [key, setKey] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [typing, setTyping] = useState(false);
+  const choose = (p: Profile | null) => {
+    setCloser(p?.id ?? null);
+    setEmail(p && s ? defaultCloserEmail(p, deptOf(s)) : '');
+    setTyping(false);
+  };
+  // A new card, or the same card dropped on another closer, starts fresh.
+  const opened = s ? `${s.id}:${pick?.closer?.id ?? ''}` : null;
+  if (s && key !== opened) {
+    setKey(opened);
+    choose(pick?.closer ?? null);
     const z = theirTz(s);
     setTz(z);
     setLocal(s.meeting_time ? isoToZonedInput(s.meeting_time, z) : '');
   }
   const iso = local ? zonedInputToISO(local, tz) : null;
   const c = closers.find((p) => p.id === closer) ?? null;
+  const known = c && s ? closerEmails(c, deptOf(s)) : [];
   const zones = ZONES.filter((z) => z.id !== PKT);
   return (
     <Sheet open={!!pick} onClose={onClose} title={s ? `Give ${firstName(s.name) || 'this prospect'} a closer` : ''}>
@@ -415,13 +427,35 @@ function AssignSheet({ pick, closers, onClose, onAssign }:
             <div className="label">Closer</div>
             <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
               {closers.map((p) => (
-                <button key={p.id} type="button" onClick={() => setCloser(p.id)}
+                <button key={p.id} type="button" onClick={() => { if (p.id !== closer) choose(p); }}
                   className={clsx('m-press flex h-11 flex-none items-center gap-2 rounded-full pl-1.5 pr-3.5 text-[14px] font-bold', closer === p.id ? 'bg-[var(--btn)] text-[color:var(--btn-text)]' : 'bg-[var(--fill)]')}>
                   <Initial name={p.full_name ?? '?'} size={32} />{firstName(p.full_name)}
                 </button>
               ))}
             </div>
           </div>
+          {c && (
+            <div>
+              <div className="label">{`Send ${firstName(c.full_name)}'s invite to`}</div>
+              <div className="grid gap-1.5" role="radiogroup" aria-label={`Email for ${firstName(c.full_name)}`}>
+                {known.map((e) => (
+                  <button key={e} type="button" role="radio" aria-checked={!typing && email === e} onClick={() => { setTyping(false); setEmail(e); }}
+                    className={clsx('m-press flex h-11 min-w-0 items-center rounded-2xl px-3.5 text-left text-[14px] font-bold', !typing && email === e ? 'bg-[var(--btn)] text-[color:var(--btn-text)]' : 'bg-[var(--fill)]')}>
+                    <span className="truncate">{e}</span>
+                  </button>
+                ))}
+                <button type="button" role="radio" aria-checked={typing} onClick={() => { if (!typing) { setTyping(true); setEmail(''); } }}
+                  className={clsx('m-press flex h-11 items-center rounded-2xl px-3.5 text-left text-[14px] font-bold', typing ? 'bg-[var(--btn)] text-[color:var(--btn-text)]' : 'bg-[var(--fill)]')}>
+                  Another email
+                </button>
+                {typing && (
+                  <input type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus aria-label="Type the email"
+                    className="field" placeholder="name@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                )}
+                {typing && email.trim() !== '' && !isEmail(email) && <p className="text-[12px] font-bold text-bad">Check the email address.</p>}
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <label className="block">
               <span className="label">Their time</span>
@@ -441,8 +475,8 @@ function AssignSheet({ pick, closers, onClose, onAssign }:
               {inOfficeHours(iso) ? `${fmtIn(iso, PKT, 'full')} PKT for ${firstName(c?.full_name) || 'the closer'}` : `That's ${fmtIn(iso, PKT, 'time')} PKT, outside office hours (4 pm – 4 am).`}
             </div>
           )}
-          <Button variant="primary" size="lg" block disabled={!c || !iso || busy} loading={busy}
-            onClick={async () => { if (!c || !iso) return; setBusy(true); await onAssign(s, c, iso, tz); setBusy(false); }}>
+          <Button variant="primary" size="lg" block disabled={!c || !iso || !isEmail(email) || busy} loading={busy}
+            onClick={async () => { if (!c || !iso || !isEmail(email)) return; setBusy(true); await onAssign(s, c, iso, tz, cleanEmail(email)); setBusy(false); }}>
             {c ? `Give it to ${firstName(c.full_name)}` : 'Pick a closer'}
           </Button>
           <p className="text-3 -mt-2 text-center text-[12px] font-semibold">The prospect only ever sees their own time zone.</p>
