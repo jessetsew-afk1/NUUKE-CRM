@@ -23,6 +23,7 @@ import { dayShort, localISO, pct } from '@/lib/format';
 import { Button, Chip, Empty, Input, PageHeader, Panel, Picker, Pill, Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { useZoomLink } from '@/lib/zoomLaunch';
+import { AutoTexts } from './AutoTexts';
 import { Playbook, ReplyAssistant } from './ReplyAssistant';
 
 type View = KitStatus | 'all' | 'due' | 'next';
@@ -167,6 +168,7 @@ export default function TextsPage() {
 
       <ZoomBar />
 
+      {isAdmin && <AutoTexts />}
       {isAdmin && <HandOut everyone={everyone} ownerName={ownerName} />}
       {isAdmin && everyone.length > 0 && <FollowUps everyone={everyone} ownerName={ownerName} />}
       {isAdmin && <Playbook />}

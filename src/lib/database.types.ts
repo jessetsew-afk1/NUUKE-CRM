@@ -3810,6 +3810,18 @@ export type Database = {
         Args: { p_rows: Json }
         Returns: Json
       }
+      text_campaign_status: {
+        Args: never
+        Returns: { profile_id: string; full_name: string; phone_number: string | null; is_on: boolean; per_day: number; problem: string | null; sent_24h: number; ready: number; no_consent: number }[]
+      }
+      text_campaign_set: {
+        Args: { p_profile: string; p_on: boolean; p_per_day: number }
+        Returns: undefined
+      }
+      text_consents_load: {
+        Args: { p_brand: string; p_how: string; p_wording: string; p_rows: Json }
+        Returns: Json
+      }
       zoom_link_status: {
         Args: never
         Returns: { profile_id: string; phone_number: string; connected_at: string; last_error: string | null }[]

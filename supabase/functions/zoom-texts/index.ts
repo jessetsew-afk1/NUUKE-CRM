@@ -6,6 +6,9 @@
 //   POST { action: 'send', kit_id, message }  signed-in rep -> texts that card from their own number
 //   POST { action: 'disconnect' }             signed-in rep -> forgets their sign-in
 //   POST with x-zm-signature                  Zoom -> a text came in
+//   POST with x-campaign-secret               the database's timer -> sends the automatic texts that are due
+import { signedMessage } from './signed.ts';
+
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const clean = (v?: string) => (v ?? '').trim().replace(/^['"]+|['"]+$/g, '').trim();
@@ -113,6 +116,33 @@ async function fromZoom(req: Request, raw: string) {
   return new Response('ok');
 }
 
+/** One claimed text per rep. Anything we can't be sure about counts as sent, so nobody gets it twice. */
+async function campaign(secret: string) {
+  const due = await rpc('text_campaign_claim', { p_secret: secret }) as { send_id: number; profile_id: string; sender: string; phone: string; message: string }[] | null;
+  if (!due) return new Response('no', { status: 401 });
+  await Promise.all(due.map(async (d) => {
+    const done = (p_state: string, more: Row = {}) => rpc('text_campaign_done', { p_send: d.send_id, p_state, ...more });
+    const body = signedMessage(d.message, d.sender);
+    let link: Row;
+    try { link = await linkOf(d.profile_id); }
+    catch (e) { return done('off', { p_error: (e as Error).message }); }
+    let r: Awaited<ReturnType<typeof zoom>>;
+    try {
+      r = await zoom(String(link.access_token), '/phone/sms/messages', {
+        method: 'POST', body: JSON.stringify({ message: body, sender: { user_id: link.zoom_user_id, phone_number: link.phone_number }, to_members: [{ phone_number: d.phone }] }),
+      });
+    } catch (e) { return done('unsure', { p_error: (e as Error).message }); }
+    if (r.status === 201) return done('sent', { p_message_id: r.body.message_id ?? null, p_session: r.body.session_id ?? null, p_body: body });
+    const said = String(r.body.message ?? r.status);
+    const wait = Date.parse(r.wait ?? '');
+    if (r.status === 429) return done('later', { p_error: said, p_wait: Number.isFinite(wait) ? new Date(wait).toISOString() : null });
+    if (r.status === 401) return done('off', { p_error: `Zoom said: ${said}` });
+    if (r.status >= 500) return done('unsure', { p_error: said });
+    return done('failed', { p_error: `Zoom said: ${said}` });
+  }));
+  return Response.json({ handled: due.length });
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin') ?? '';
   const head = {
@@ -146,6 +176,10 @@ Deno.serve(async (req) => {
   const raw = await req.text();
   if (req.headers.has('x-zm-signature')) {
     try { return await fromZoom(req, raw); } catch (e) { console.error(e); return new Response('try again', { status: 500 }); }
+  }
+  const timer = req.headers.get('x-campaign-secret');
+  if (timer) {
+    try { return await campaign(timer); } catch (e) { console.error(e); return new Response('failed', { status: 500 }); }
   }
   const me = await rep(req);
   if (!me) return json({ error: 'Sign in first' }, 401);
