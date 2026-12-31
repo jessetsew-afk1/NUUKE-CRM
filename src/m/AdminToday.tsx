@@ -16,6 +16,7 @@ import { useAttendanceBoard } from '@/data/admin';
 import { greeting, firstName } from '@/lib/format';
 import { usePeople } from '@/data/common';
 import { useAuth } from '@/app/auth';
+import { PushReminderCard } from '@/app/PushReminder';
 import { pkDay } from '@/data/emailOutreach';
 import { Skeleton } from '@/ui/kit';
 import { Chips, SectionTitle } from './ui';
@@ -206,6 +207,7 @@ export default function AdminToday() {
   return (
     <div className="mx-auto max-w-[760px] pb-6">
       <p className="text-2 px-1 text-[14px] font-semibold">{`${greeting()}, ${firstName(profile?.full_name)}`}</p>
+      <PushReminderCard className="mt-3" />
       <Link to="/samples" className="m-rise m-press mt-3 block rounded-[30px] bg-white p-5 text-[#0b0b10]">
         <div className="text-[13px] font-extrabold text-[#6e6e76]">New yeses today</div>
         <div className="mt-1 flex items-end gap-3">

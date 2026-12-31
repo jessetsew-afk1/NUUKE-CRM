@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { format, parseISO } from 'date-fns';
-import { Check, ChevronRight, FileText, MessagesSquare, Play, Share, Sparkles } from 'lucide-react';
+import { Check, ChevronRight, FileText, MessagesSquare, Play } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import {
   clientTaskStatus, latestVersions, platformMeta, useFiles, usePosts, useProjectRefresh, useTasks, useUnread, type ProjectWithTeam,
@@ -17,7 +17,7 @@ import { firstName } from '@/lib/format';
 import { Button, Panel, Pill } from '@/ui/kit';
 import { SwipeReview, type SwipeItem } from '@/ui/SwipeReview';
 import { useToast } from '@/ui/toast';
-import { isNativeApp, PushToggle } from '@/app/push';
+import { PushReminderCard } from '@/app/PushReminder';
 
 const isMedia = (m?: string | null) => !!m && (m.startsWith('video/') || m.startsWith('image/'));
 
@@ -53,6 +53,9 @@ export function ClientHome({ project }: { project: ProjectWithTeam }) {
         <div className="text-3 text-[13px] font-bold">{format(new Date(), 'EEEE d MMMM')}</div>
         <h2 className="text-[26px] font-extrabold leading-tight">Hi {firstName(profile?.full_name)} 👋</h2>
       </div>
+
+      {/* Off on this device (or Safari on an iPhone, before NUUKE is on the Home Screen): how to get them. */}
+      <PushReminderCard />
 
       {/* The one thing to do */}
       {toSwipe.length > 0 ? (
@@ -139,7 +142,6 @@ export function ClientHome({ project }: { project: ProjectWithTeam }) {
         </div>
       )}
 
-      <GetTheApp />
       <div className="flex justify-center pb-4">
         <Link to={`/projects/${project.id}/files`} className="text-iris text-[14px] font-bold">See all files</Link>
       </div>
@@ -161,21 +163,5 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h3 className="mb-2 px-1 text-[15px] font-extrabold">{title}</h3>
       <div className="glass divide-y divide-[var(--fill-2)] overflow-hidden rounded-[22px]">{children}</div>
     </div>
-  );
-}
-
-/** On an iPhone in Safari: how to put NUUKE on the home screen. Once installed: turn on notifications. */
-function GetTheApp() {
-  const standalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone);
-  const ios = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (standalone || !ios || isNativeApp()) return <PushToggle variant="card" />;
-  return (
-    <Panel className="!p-4">
-      <div className="flex items-center gap-2 text-[15px] font-extrabold"><Sparkles className="size-4 text-iris" />Get the NUUKE app</div>
-      <p className="text-2 mt-1 text-[13.5px]">
-        Tap <Share className="mx-0.5 inline size-4 -translate-y-0.5" /> <b>Share</b> at the bottom of Safari, then <b>Add to Home Screen</b>.
-        Open NUUKE from your home screen and allow notifications, so you know the moment there’s something for you.
-      </p>
-    </Panel>
   );
 }

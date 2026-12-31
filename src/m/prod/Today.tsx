@@ -14,7 +14,7 @@ import { useClipBadge } from '@/data/clips';
 import { clientsOf, sizeLabel, useProjects } from '@/data/projects';
 import { setTaskStatus, uploadDeliverable, useMyDay, useProjectFileUrls, useWorkRefresh, type WorkFile, type WorkTask } from '@/data/work';
 import { ago, firstName, localISO, time } from '@/lib/format';
-import { PushToggle } from '@/app/push';
+import { PushReminderCard } from '@/app/PushReminder';
 import { Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { BigTitle, SectionTitle } from '@/m/ui';
@@ -79,6 +79,8 @@ export default function MidnightToday() {
     <div className="mx-auto max-w-[640px] pb-6">
       <BigTitle hero sub={summary} right={<RoundButton label="Projects" onClick={() => navigate('/projects')}><FolderKanban className="size-5" strokeWidth={2.2} /></RoundButton>}>Today</BigTitle>
 
+      <PushReminderCard className="mb-4" />
+
       {!!prospects.data && (
         <Link to="/outreach/clips" className="m-rise m-press glass mb-4 flex items-center gap-3 rounded-[22px] p-3.5">
           <span className="grid size-10 place-items-center rounded-full bg-bad/15 text-[#ff8a80]"><Clapperboard className="size-5" /></span>
@@ -132,8 +134,6 @@ export default function MidnightToday() {
           </div>
         </>
       )}
-
-      <div className="mt-6"><PushToggle variant="card" /></div>
 
       <TaskPaper task={task} file={task ? day.data?.latest.get(task.id) : undefined} onClose={() => setOpen(null)} onFeed={() => { setOpen(null); setFeedOpen(true); }} />
       <FeedLayer open={feedOpen} onClose={() => setFeedOpen(false)} rows={feedRows} />

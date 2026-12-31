@@ -7,7 +7,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
 import clsx from 'clsx';
 import { motion } from 'framer-motion';
-import { ArrowRight, Bell, ChevronDown, FileText, MessageCircle, Receipt } from 'lucide-react';
+import { ArrowRight, ChevronDown, FileText, MessageCircle, Receipt } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import { useNotifications } from '@/app/notifications';
 import {
@@ -18,7 +18,7 @@ import { isDue, useMyInvoices } from '@/data/invoices';
 import { money } from '@/payments/brands';
 import type { ProjectFile } from '@/lib/types';
 import { firstName } from '@/lib/format';
-import { PushToggle } from '@/app/push';
+import { PushBell, PushReminderCard, usePushBellLabel } from '@/app/PushReminder';
 import { Skeleton } from '@/ui/kit';
 import { useToast } from '@/ui/toast';
 import { SectionTitle, useOffscreenPause } from '@/m/ui';
@@ -74,6 +74,7 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
   const [menu, setMenu] = useState(false);
   const [bell, setBell] = useState(false);
   const { unread: alerts } = useNotifications();
+  const bellLabel = usePushBellLabel(alerts ? `Notifications, ${alerts} unread` : 'Notifications');
   const [sent, setSent] = useState<Set<number>>(new Set());
   const welcome = useWelcome();
   const dueInvoices = (useMyInvoices().data ?? []).filter(isDue);
@@ -107,8 +108,8 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
         </button>
         <div className="flex shrink-0 items-center gap-2">
           <span className="relative">
-            <RoundButton label={alerts ? `Notifications, ${alerts} unread` : 'Notifications'} onClick={() => setBell(true)}>
-              <Bell className="size-5" strokeWidth={2.2} />
+            <RoundButton label={bellLabel} onClick={() => setBell(true)}>
+              <PushBell className="size-5" strokeWidth={2.2} />
             </RoundButton>
             {alerts > 0 && <span className="absolute right-[10px] top-2 size-[9px] rounded-full border-2 border-[var(--fill)] bg-bad" />}
           </span>
@@ -120,6 +121,8 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
           </span>
         </div>
       </div>
+
+      <PushReminderCard className="mt-[18px]" />
 
       <Tracker project={project} sprints={sprints.data ?? []} tasks={tasks.data ?? []} />
 
@@ -239,8 +242,7 @@ export function ClientHome({ project, mine }: { project: ProjectWithTeam; mine: 
         </>
       )}
 
-      <div className="mt-6"><PushToggle variant="card" /></div>
-      <div className="mt-4 flex justify-center"><Link to={`/projects/${project.id}/files`} className="text-[14px] font-bold text-iris-soft">See all files</Link></div>
+      <div className="mt-6 flex justify-center"><Link to={`/projects/${project.id}/files`} className="text-[14px] font-bold text-iris-soft">See all files</Link></div>
 
       <SwipeDeck open={deck} items={deckItems(toSwipe, urls.data, project)} who={firstName(profile?.full_name)} team="the team"
         onClose={() => { setDeck(false); refresh(project.id); }}

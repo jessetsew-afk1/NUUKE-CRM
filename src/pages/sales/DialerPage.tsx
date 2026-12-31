@@ -27,6 +27,7 @@ import { OutcomeForm, type OutcomePayload } from '@/sales/OutcomeForm';
 import { Instructions, SheetGuide } from '@/sales/ColdCard';
 import { celebrate } from '@/lib/celebrate';
 import { shownOnScreen } from '@/app/notifications';
+import { PushReminderCard } from '@/app/PushReminder';
 import { addDaysISO, clock, count, firstName, greeting, localISO } from '@/lib/format';
 import { useLook } from '@/m/look';
 import { MidnightDialerHome, useMeetingsBooked, useTeamOnline, when, where } from '@/m/sales/Home';
@@ -122,6 +123,8 @@ function Setup({ filters, setFilters, onStart }: { filters: QueueFilters; setFil
             Search my leads<span className="ml-0.5 hidden [@media(pointer:fine)]:inline-grid"><Kbd>/</Kbd></span>
           </Button>
         )} />
+
+      <PushReminderCard className="mb-5" />
 
       <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
         <div className="grid min-w-0 content-start gap-5">

@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
 import {
-  AlertTriangle, Bell, ChevronRight, Coffee, LogOut, UserX, MoreHorizontal, Moon, Play, Search, Shirt, Smartphone, Snowflake, Sun, Wallet,
+  AlertTriangle, ChevronRight, Coffee, LogOut, UserX, MoreHorizontal, Moon, Play, Search, Shirt, Smartphone, Snowflake, Sun, Wallet,
 } from 'lucide-react';
 import { STAFF_ROLES, useAuth } from '@/app/auth';
 import { useAttendance, useLiveClock } from '@/app/attendance';
@@ -43,6 +43,7 @@ import { FirstRun, useReportShiftGate } from '@/m/Onboarding';
 import { SearchButton } from '@/m/Search';
 import { SearchField, SearchPanel, useCanSearch, useSearchShortcut } from './SearchPanel';
 import { FaceIdRow, FaceIdSetupHost } from '@/app/FaceIdRow';
+import { PushBell, PushReminderHost, usePushBellLabel } from '@/app/PushReminder';
 
 const ROLE_LABEL = { admin: 'Admin', sales: 'Sales', production: 'Production', client: 'Client', setter: 'Appointment setter' } as const;
 
@@ -112,6 +113,8 @@ export function Shell({ children }: { children: ReactNode }) {
       <ShiftGate />
       <FaceIdSetupHost />
       {role !== 'client' && <FirstRun />}
+      {/* Keeps asking until notifications are on for this device (after the gate and the first run). */}
+      <PushReminderHost />
     </div>
   );
 }
@@ -311,6 +314,7 @@ function StatusBarStrip() {
 function TopBar({ midnight }: { midnight: boolean }) {
   const { profile, agent } = useAuth();
   const { unread } = useNotifications();
+  const bellLabel = usePushBellLabel('Notifications');
   const [panel, setPanel] = useState(false);
   const [menu, setMenu] = useState(false);
   const ref = useClickOutside<HTMLDivElement>(() => setMenu(false), menu);
@@ -336,8 +340,8 @@ function TopBar({ midnight }: { midnight: boolean }) {
           {classicSearch && (
             <IconButton label="Search" className="md:hidden" onClick={() => setSearch(true)}><Search className="size-[19px]" /></IconButton>
           )}
-          <IconButton label="Notifications" badge={unread} onClick={() => setPanel(true)}>
-            <Bell className="size-[19px]" />
+          <IconButton label={bellLabel} badge={unread} onClick={() => setPanel(true)}>
+            <PushBell />
           </IconButton>
           <div ref={ref} className={clsx('relative', !midnight && 'lg:hidden')}>
             <button type="button" onClick={() => setMenu((m) => !m)} className="block rounded-full" aria-label="Your menu">

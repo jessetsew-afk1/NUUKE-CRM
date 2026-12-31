@@ -11,15 +11,25 @@ import { useAuth } from '@/app/auth';
 import { latestVersions, teamOf, useFiles, usePosts, type ProjectWithTeam } from '@/data/projects';
 import { useProjectFileUrls } from '@/data/work';
 import { firstName } from '@/lib/format';
-import { pushPermission, turnOnPush } from '@/app/push';
+import { pushPermission, snoozePushReminder, turnOnPush } from '@/app/push';
 import { Logo } from '@/shell/Logo';
 import { Layer } from '@/m/sheet';
+import { useReportFirstRun } from '@/m/Onboarding';
 import { isMedia } from './media';
 
 const KEY = 'nuuke-client-welcome';
 export function useWelcome() {
+  const { profile } = useAuth();
   const [show, setShow] = useState(() => { try { return localStorage.getItem(KEY) !== '1'; } catch { return false; } });
-  return { show, done: () => { try { localStorage.setItem(KEY, '1'); } catch { /* private mode */ } setShow(false); } };
+  return {
+    show,
+    done: () => {
+      try { localStorage.setItem(KEY, '1'); } catch { /* private mode */ }
+      // It just asked about notifications: the push reminder waits 12 hours before asking again.
+      if (profile) snoozePushReminder(profile.id);
+      setShow(false);
+    },
+  };
 }
 
 const GRADS = ['linear-gradient(160deg,#ffb36b,#ff5c8a 60%,#7c5cff)', 'linear-gradient(160deg,#9fd6ff,#3a5bd9)', 'linear-gradient(160deg,#34d3a0,#0c5a49)'];
@@ -32,6 +42,7 @@ export function Welcome({ project, onDone }: { project: ProjectWithTeam; onDone:
   const [canAsk, setCanAsk] = useState(false);
   const [asking, setAsking] = useState(false);
   const [ticks, setTicks] = useState(0);
+  useReportFirstRun(true);
   useEffect(() => { void pushPermission().then((p) => setCanAsk(p === 'prompt')).catch(() => {}); }, []);
 
   const groups = latestVersions(files.data ?? []);
