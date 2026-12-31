@@ -24,7 +24,12 @@ export const KINDS: Record<Kind, { label: string; blurb: string; color: string; 
 };
 
 /** Every project has these: what's happening, the people and the chat. */
-const ALWAYS = ['overview', 'team', 'messages'];
+export const ALWAYS = ['overview', 'team', 'messages'];
+
+/** Each tab in plain words, as the client's app names it. */
+export const TAB_WORDS: Record<string, string> = {
+  overview: 'Home', board: 'Board', sprints: 'Sprints', calendar: 'Calendar', files: 'Reviews & files', content: 'Content calendar', team: 'Team', messages: 'Chat',
+};
 
 export function projectTabs(p: { kinds?: string[] | null; prelaunch?: boolean | null }): Set<string> | null {
   const kinds = (p.kinds ?? []).filter((k): k is Kind => k in KINDS);
