@@ -54,6 +54,9 @@ as $$
   where c.t is not null
     and not exists (select 1 from public.text_stops s where s.phone = c.phone)
     and not exists (select 1 from public.text_sends s where s.kit_id = c.id and s.touch = c.t)
+    -- The rest of the CRM already says no: do not call, said no on a call, wrong or dead number, or already a client or booked.
+    and not exists (select 1 from public.leads l where l.phone_key = right(c.phone, 10)
+      and l.status::text in ('do_not_call', 'not_interested', 'wrong_person', 'invalid_number', 'meeting_booked', 'won'))
     -- The same person on someone else's list: not while they're talking to us, and not within 3 days.
     and not exists (select 1 from public.text_kit o where o.phone = c.phone and o.id <> c.id
       and (o.status in ('replied', 'interested', 'meeting_booked', 'opted_out', 'blocked')
