@@ -37,6 +37,9 @@ import { isDue, useMyInvoices } from '@/data/invoices';
 import { MidnightBreak, MidnightGate, MidnightOn, MidnightShiftPill, type Peek } from '@/m/prod/Shift';
 import { groupOf } from '@/m/prod/day';
 import { localISO } from '@/lib/format';
+// The phone look's first-run onboarding and Search (src/m/Onboarding.tsx, src/m/Search.tsx).
+import { FirstRun, useReportShiftGate } from '@/m/Onboarding';
+import { SearchButton } from '@/m/Search';
 
 const ROLE_LABEL = { admin: 'Admin', sales: 'Sales', production: 'Production', client: 'Client', setter: 'Appointment setter' } as const;
 
@@ -103,6 +106,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Clients move around with their project's own Home / Chat / Files tabs, so no second bar (classic look). */}
       {midnight ? <MidnightTabBar tabs={tabs} groups={groups} more={role !== 'client'} /> : role !== 'client' && <TabBar groups={groups} />}
       <ShiftGate />
+      {midnight && role !== 'client' && <FirstRun />}
     </div>
   );
 }
@@ -315,6 +319,7 @@ function TopBar({ midnight }: { midnight: boolean }) {
         <div className="flex-1" />
         {profile?.role === 'sales' && <DialProgressPill />}
         <ShiftPill />
+        {midnight && <SearchButton />}
         <div className="glass flex items-center gap-1 rounded-[18px] p-1">
           <IconButton label="Notifications" badge={unread} onClick={() => setPanel(true)}>
             <Bell className="size-[19px]" />
@@ -471,6 +476,8 @@ function ShiftGate() {
   const [justOn, setJustOn] = useState(false);
   const makes = profile?.role === 'production' || profile?.role === 'admin';
   const day = useMyDay(midnight && makes && tracksAttendance && (!state?.clocked_in || justOn) ? profile?.id : undefined);
+  // First-run onboarding waits while these screens (or a break) are up, or attendance is still loading.
+  useReportShiftGate(tracksAttendance && (!state || !state.clocked_in || state.on_break || (midnight && justOn)));
   if (midnight && justOn && state?.clocked_in) {
     const today = localISO();
     const order = { changes: 0, late: 1, today: 2, tomorrow: 3, week: 4, later: 5, waiting: 6 } as const;

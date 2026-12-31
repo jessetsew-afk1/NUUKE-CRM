@@ -1,76 +1,41 @@
 import { useRef, useState } from 'react';
 import { motion, useAnimationControls } from 'framer-motion';
 import { Eye, EyeOff, KeyRound, Lock, Mail, MousePointer2 } from 'lucide-react';
-import { useAuth } from '@/app/auth';
+import { useSignInFlow } from '@/app/signIn';
 import { Button, Input } from '@/ui/kit';
 import { Logo } from '@/shell/Logo';
 import { OrbCanvas, type OrbHandle } from '@/scene/OrbCanvas';
-import { isNativeApp } from '@/app/push';
 import { useSnowLedge } from '@/xmas/SnowLayer';
-
-/** 'password', or the emailed-code flow: ask for the email, then enter the 6-digit code. */
-type Mode = 'password' | 'code' | 'enter';
-
-async function sendCode(email: string) {
-  const res = await fetch('/.netlify/functions/login-code', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: email.trim() }),
-  });
-  const body = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(body.error ?? 'Couldn\'t send a code right now. Try again.');
-}
+import { useLook } from '@/m/look';
+import { MidnightLogin } from '@/m/SignIn';
 
 export default function LoginPage() {
-  const { signIn } = useAuth();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  // Clients in the iPhone app sign in with an emailed code; the team keeps passwords (either works for anyone).
-  const [mode, setMode] = useState<Mode>(() => (isNativeApp() ? 'code' : 'password'));
-  const [code, setCode] = useState('');
+  const { midnight } = useLook();
+  // The phone look opens on the welcome from the designs; its form is this same sign-in.
+  return midnight ? <MidnightLogin /> : <ClassicLogin />;
+}
+
+function ClassicLogin() {
   const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const card = useRef<HTMLFormElement>(null);
   useSnowLedge(card, { radius: 34 });
   const [leaving, setLeaving] = useState(false);
   const shake = useAnimationControls();
   const orb = useRef<OrbHandle>(null);
-
-  const fail = (err: unknown) => {
-    orb.current?.error();
-    setError((err as Error).message);
-    void shake.start({ x: [0, -10, 10, -7, 7, -3, 0], transition: { duration: 0.45 } });
-  };
-
-  const askForCode = async () => {
-    setError(null);
-    setBusy(true);
-    try { await sendCode(email); setCode(''); setMode('enter'); }
-    catch (err) { fail(err); }
-    finally { setBusy(false); }
-  };
-
-  const submit = async (e?: React.FormEvent, typed = code) => {
-    e?.preventDefault();
-    if (mode === 'code') return askForCode();
-    setError(null);
-    setBusy(true);
-    orb.current?.charge(true);
-    try {
-      await signIn(email, mode === 'enter' ? typed : password, {
-        code: mode === 'enter',
-        beforeEnter: async () => {
-          setLeaving(true);
-          await orb.current?.warp();
-        },
-      });
-    } catch (err) {
+  const {
+    email, setEmail, password, setPassword, mode, switchTo, code, setCode, busy, error, askForCode, submit,
+  } = useSignInFlow({
+    fail: () => {
       setLeaving(false);
-      fail(err);
-    } finally {
-      setBusy(false);
-      orb.current?.charge(false);
-    }
-  };
+      orb.current?.error();
+      void shake.start({ x: [0, -10, 10, -7, 7, -3, 0], transition: { duration: 0.45 } });
+    },
+    charge: (on) => orb.current?.charge(on),
+    beforeEnter: async () => {
+      setLeaving(true);
+      await orb.current?.warp();
+    },
+  });
 
   const ripple = () => orb.current?.ripple();
 
@@ -193,11 +158,11 @@ export default function LoginPage() {
               {mode === 'code' ? 'Email me a code' : 'Sign in'}
             </Button>
             <div className="text-3 mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 text-center text-[13px] font-semibold">
-              {mode === 'password' && <button type="button" className="hover:text-[color:var(--text)]" onClick={() => { setError(null); setMode('code'); }}>Email me a code instead</button>}
-              {mode === 'code' && <button type="button" className="hover:text-[color:var(--text)]" onClick={() => { setError(null); setMode('password'); }}>Use a password instead</button>}
+              {mode === 'password' && <button type="button" className="hover:text-[color:var(--text)]" onClick={() => switchTo('code')}>Email me a code instead</button>}
+              {mode === 'code' && <button type="button" className="hover:text-[color:var(--text)]" onClick={() => switchTo('password')}>Use a password instead</button>}
               {mode === 'enter' && <>
                 <button type="button" className="hover:text-[color:var(--text)]" disabled={busy} onClick={() => void askForCode()}>Send a new code</button>
-                <button type="button" className="hover:text-[color:var(--text)]" onClick={() => { setError(null); setMode('code'); }}>Change email</button>
+                <button type="button" className="hover:text-[color:var(--text)]" onClick={() => switchTo('code')}>Change email</button>
               </>}
             </div>
           </motion.form>
