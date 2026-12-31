@@ -1,7 +1,8 @@
 /**
  * The admins' Today, Midnight style: today's yeses big, ten numbers that say whether the
  * company is on track, the outreach funnel by department, and which inboxes are sending.
- * "Today" is the Pakistan calendar day, like the rest of the CRM.
+ * "Today" is the Pakistan calendar day, like the rest of the CRM. The numbers (useAdminToday) and
+ * the admin's jobs (useJobs) are shared with the classic admin home (src/pages/admin/AdminOutreach.tsx).
  */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -23,7 +24,11 @@ import { DEPT, OFFER, OPEN, hm, offerOf, useSamples, type Department, type Sampl
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as unknown as SupabaseClient<any>;
 const DAY = 86400_000;
-const DAILY_GOAL = 1000;
+/** Cold emails a day across every inbox. */
+export const DAILY_GOAL = 1000;
+/** Where a reply rate or on-time share stops being good (green) and turns amber. */
+export const replyOk = (rate: number) => rate >= 0.02;
+export const onTimeOk = (onTime: number, sent: number) => !sent || onTime / sent >= 0.9;
 /** Yeses older than this are backlog on the samples queue, not "late" (src/samples/Queue.tsx). */
 const BACKLOG_MS = 48 * 3600_000;
 const podDept = (pod: string): Department =>
@@ -41,9 +46,9 @@ async function pages<T>(build: (a: number, b: number) => PromiseLike<{ data: unk
   return out;
 }
 
-function useNumbers() {
+function useNumbers(enabled: boolean) {
   return useQuery({
-    queryKey: ['admin-today'], refetchInterval: 120_000, staleTime: 60_000,
+    queryKey: ['admin-today'], refetchInterval: 120_000, staleTime: 60_000, enabled,
     queryFn: async () => {
       const since = new Date(Date.now() - 7 * DAY).toISOString();
       const waiting = (stage: string) => db.from('email_leads').select('id', { count: 'exact', head: true }).eq('stage', stage);
@@ -60,8 +65,11 @@ function useNumbers() {
   });
 }
 
+export type JobTone = 'iris' | 'red' | 'dark';
+export interface Job { key: string; n: number; title: string; sub: string; to: string; tone: JobTone }
+
 /** The admin's jobs, as the board's three rows: meetings to give out, late samples, questions. Only the ones with something in them. */
-function Jobs({ toBook, questions }: { toBook: number; questions: number }) {
+export function useJobs(toBook: number, questions: number): Job[] {
   const board = useSamples();
   const people = usePeople();
   const now = Date.now();
@@ -71,7 +79,7 @@ function Jobs({ toBook, questions }: { toBook: number; questions: number }) {
     .sort((a, b) => Date.parse(a.due_at!) - Date.parse(b.due_at!));
   const first = late[0];
   const owner = first?.taken_by ? firstName(people.data?.find((p) => p.id === first.taken_by)?.full_name) : '';
-  const rows: { key: string; n: number; title: string; sub: string; to: string; tone: 'iris' | 'red' | 'dark' }[] = [];
+  const rows: Job[] = [];
   if (toBook > 0) rows.push({ key: 'book', n: toBook, title: toBook === 1 ? 'Meeting to book' : 'Meetings to book', sub: toBook === 1 ? 'Drag it onto a closer' : 'Drag each onto a closer', to: '/samples/meetings', tone: 'iris' });
   if (first) {
     const what = OFFER[offerOf(first)].label.replace(/^Free /, '').toLowerCase();
@@ -83,6 +91,11 @@ function Jobs({ toBook, questions }: { toBook: number; questions: number }) {
     });
   }
   if (questions > 0) rows.push({ key: 'ask', n: questions, title: questions === 1 ? 'Question for you' : 'Questions for you', sub: questions === 1 ? 'A prospect asked something Claude won’t guess' : 'Prospects asked things Claude won’t guess', to: '/samples/email?tab=leads&stage=question', tone: 'dark' });
+  return rows;
+}
+
+function Jobs({ toBook, questions }: { toBook: number; questions: number }) {
+  const rows = useJobs(toBook, questions);
   if (!rows.length) return null;
   const look = {
     iris: { card: 'bg-iris text-white', n: 'text-white', sub: 'text-white/75', chev: 'text-white/80' },
@@ -105,11 +118,14 @@ function Jobs({ toBook, questions }: { toBook: number; questions: number }) {
   );
 }
 
-export default function AdminToday() {
-  const { profile } = useAuth();
-  const q = useNumbers();
-  const shift = useAttendanceBoard();
-  const [dept, setDept] = useState<'all' | Department>('all');
+/** An inbox that hasn't sent for this long shows amber. */
+export const isQuiet = (last: number) => Date.now() - last > 6 * 3600_000;
+/** A funnel bar's width: square-rooted, so the small steps still show next to thousands of emails. */
+export const funnelWidth = (v: number, top: number) => `${v ? Math.max(4, Math.sqrt(v / top) * 100) : 0}%`;
+
+/** Today's outreach numbers, worked out once for both looks. `on` false skips the fetch. */
+export function useAdminToday(on = true) {
+  const q = useNumbers(on);
   const today = pkDay(new Date());
 
   const n = useMemo(() => {
@@ -156,6 +172,14 @@ export default function AdminToday() {
       questions,
     };
   }, [q.data, today]);
+  return { q, n };
+}
+
+export default function AdminToday() {
+  const { profile } = useAuth();
+  const { q, n } = useAdminToday();
+  const shift = useAttendanceBoard();
+  const [dept, setDept] = useState<'all' | Department>('all');
 
   const rows = shift.data ?? [];
   const working = rows.filter((r) => r.state !== 'day_off');
@@ -168,8 +192,8 @@ export default function AdminToday() {
 
   const tiles: { k: string; v: string; of?: string; c: string; bar?: number; s: string; to: string }[] = [
     { k: 'Sent today', v: n.sentToday.toLocaleString(), of: ` / ${DAILY_GOAL.toLocaleString()}`, c: '#fff', bar: Math.min(100, (n.sentToday / DAILY_GOAL) * 100), s: `${Math.max(0, DAILY_GOAL - n.sentToday).toLocaleString()} to go today`, to: '/samples/email' },
-    { k: 'Reply rate', v: `${(n.replyRate * 100).toFixed(1)}%`, c: n.replyRate >= 0.02 ? '#34d3a0' : '#ff9f0a', s: 'Last 7 days', to: '/samples/email' },
-    { k: 'Samples on time', v: n.sentSamples ? `${Math.round((n.onTime / n.sentSamples) * 100)}%` : '—', c: !n.sentSamples || n.onTime / n.sentSamples >= 0.9 ? '#34d3a0' : '#ff9f0a', bar: n.sentSamples ? (n.onTime / n.sentSamples) * 100 : 0, s: `${n.onTime} of ${n.sentSamples} this week`, to: '/samples/sent' },
+    { k: 'Reply rate', v: `${(n.replyRate * 100).toFixed(1)}%`, c: replyOk(n.replyRate) ? '#34d3a0' : '#ff9f0a', s: 'Last 7 days', to: '/samples/email' },
+    { k: 'Samples on time', v: n.sentSamples ? `${Math.round((n.onTime / n.sentSamples) * 100)}%` : '—', c: onTimeOk(n.onTime, n.sentSamples) ? '#34d3a0' : '#ff9f0a', bar: n.sentSamples ? (n.onTime / n.sentSamples) * 100 : 0, s: `${n.onTime} of ${n.sentSamples} this week`, to: '/samples/sent' },
     { k: 'Samples open', v: String(n.live), c: n.late ? '#ff453a' : '#fff', s: n.late ? `${n.late} late right now` : 'None late', to: '/samples' },
     { k: 'Meetings', v: String(n.meetings), c: '#fff', s: `${n.toBook} to give out · ${n.meetingsToday} today`, to: '/samples/meetings' },
     { k: 'Won this week', v: String(n.won), of: n.won === 1 ? ' deal' : ' deals', c: '#34d3a0', s: 'From free samples', to: '/samples/sent' },
@@ -216,7 +240,7 @@ export default function AdminToday() {
             <div className="flex justify-between text-[13px] font-bold"><span>{k}</span><span className="tabular">{v.toLocaleString()}</span></div>
             <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-[var(--fill)]">
               <motion.div key={`${dept}-${k}`} className="h-full rounded-full" style={{ background: c }} initial={{ width: 0 }}
-                animate={{ width: `${v ? Math.max(4, Math.sqrt(v / top) * 100) : 0}%` }} transition={{ duration: 0.7, delay: i * 0.05 }} />
+                animate={{ width: funnelWidth(v, top) }} transition={{ duration: 0.7, delay: i * 0.05 }} />
             </div>
           </div>
         ))}
@@ -225,7 +249,7 @@ export default function AdminToday() {
       <SectionTitle right={`${n.inboxes.length} sending`}>Inboxes</SectionTitle>
       <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
         {n.inboxes.map(([inbox, x]) => {
-          const quiet = Date.now() - x.last > 6 * 3600_000;
+          const quiet = isQuiet(x.last);
           return (
             <span key={inbox} className="glass flex h-9 flex-none items-center gap-2 rounded-full px-3 text-[13px] font-bold">
               <span className="size-2 rounded-full" style={{ background: quiet ? '#ff9f0a' : '#34d3a0' }} />{inbox}<span className="text-3">{x.sent}</span>

@@ -9,6 +9,7 @@ import { useToast } from '@/ui/toast';
 import { celebrate } from '@/lib/celebrate';
 import { dayShort, localISO } from '@/lib/format';
 import { ProjectMark } from './bits';
+import { taskLink } from './kinds';
 
 /** A checklist of tasks from any number of projects. Tick to finish; tap to open. */
 export function TaskRows({ tasks, projects, empty = 'Nothing here.' }: { tasks: TaskLite[]; projects: Map<number, ProjectWithTeam>; empty?: string }) {
@@ -44,7 +45,7 @@ export function TaskRows({ tasks, projects, empty = 'Nothing here.' }: { tasks: 
                   done ? 'border-ok bg-ok text-white' : 'border-[var(--text-3)] hover:border-ok')}>
                 {done && <Check className="size-3.5" strokeWidth={3} />}
               </motion.button>
-              <button type="button" onClick={() => navigate(`/projects/${t.project_id}/board?task=${t.id}`)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+              <button type="button" onClick={() => navigate(taskLink(t.project_id, t.id, p?.kinds))} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                 <span className="min-w-0 flex-1">
                   <span className={clsx('block truncate text-[14px] font-semibold', done && 'text-3 line-through')}>{t.title}</span>
                   <span className="text-3 flex items-center gap-1.5 text-[12px]">

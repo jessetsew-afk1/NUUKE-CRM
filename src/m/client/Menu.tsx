@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, Repeat, Smartphone, UserX } from 'lucide-react';
 import { useAuth } from '@/app/auth';
+import { FaceIdRow } from '@/app/FaceIdRow';
 import { isDue, useMyInvoices } from '@/data/invoices';
 import { firstName } from '@/lib/format';
 import { navFor } from '@/shell/nav';
@@ -39,6 +40,7 @@ export function ClientMenu({ open, onClose, projectId, onSwitch }: { open: boole
         <button type="button" className={row} onClick={() => { setLook('classic'); onClose(); }}>
           <Smartphone className="size-5 text-[#6e6e76]" />Use the classic look
         </button>
+        <FaceIdRow className={row} onDone={onClose} />
         <button type="button" className={row} onClick={() => { window.location.href = 'mailto:billing@nuuke.us?subject=Please%20delete%20my%20NUUKE%20account'; }}>
           <UserX className="size-5 text-[#6e6e76]" />Delete my account
         </button>

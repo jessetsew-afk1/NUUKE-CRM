@@ -5,6 +5,7 @@ import { rpc, supabase } from '@/lib/supabase';
 import type { Employment, Profile, Role } from '@/lib/types';
 import { normaliseAgent, type AgentConfig } from '@/agent/catalog';
 import { forgetWidgets } from './widgets';
+import { markSignedOut } from './faceId';
 
 /** The team proper. Clients and appointment setters (outreach only) are not staff. */
 export const STAFF_ROLES: Role[] = ['admin', 'sales', 'production'];
@@ -19,7 +20,7 @@ interface AuthValue {
   tracksAttendance: boolean;
   refresh: () => Promise<void>;
   /** `beforeEnter` runs after the password (or emailed code, with `code: true`) is accepted and before the app replaces the sign-in page. */
-  signIn: (email: string, password: string, opts?: { beforeEnter?: () => Promise<void>; code?: boolean }) => Promise<void>;
+  signIn: (email: string, password: string, opts?: { beforeEnter?: () => Promise<void> }) => Promise<void>;
   signOut: () => Promise<void>;
   patchProfile: (p: Partial<Profile>) => void;
 }
@@ -86,13 +87,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [load]);
 
-  const signIn = useCallback(async (email: string, password: string, opts?: { beforeEnter?: () => Promise<void>; code?: boolean }) => {
+  const signIn = useCallback(async (email: string, password: string, opts?: { beforeEnter?: () => Promise<void> }) => {
     signingIn.current = true;
     try {
-      const { data, error } = opts?.code
-        ? await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: password.replace(/\D/g, ''), type: 'email' })
-        : await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (error) throw new Error(opts?.code ? 'That code didn\'t work. Check it, or ask for a new one.' : signInMessage(error.message));
+      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw Object.assign(new Error(signInMessage(error.message)), { wrongPassword: /invalid login credentials/i.test(error.message) });
       if (!data.session || !data.user) throw new Error('Couldn\'t sign you in. Try again.');
       void rpc('record_login', { p_kind: 'login', p_user_agent: navigator.userAgent }).catch(() => {});
       // Signing in starts the shift clock for anyone whose attendance is tracked.
@@ -110,6 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (employment?.tracks_attendance) await rpc('clock_out').catch(() => {});
     await rpc('record_login', { p_kind: 'logout', p_user_agent: navigator.userAgent }).catch(() => {});
     await forgetWidgets();
+    // Face ID stays set up, but doesn't pop straight back up on the sign-in screen.
+    markSignedOut();
     // This device only: a global sign-out (the default) also ended the admin's session on every other
     // device, so password resets there failed with "session expired".
     await supabase.auth.signOut({ scope: 'local' });

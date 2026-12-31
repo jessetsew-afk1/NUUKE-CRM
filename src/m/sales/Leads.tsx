@@ -23,6 +23,7 @@ import { useToast } from '@/ui/toast';
 import { attemptLabel, parseQuery } from '@/sales/LeadCard';
 import { OutcomeForm, type OutcomePayload } from '@/sales/OutcomeForm';
 import { draftForLead } from '@/sales/MeetingFields';
+import { useLater } from '@/sales/later';
 import { BigTitle } from '@/m/ui';
 import { Layer, PaperSheet, RoundButton } from '@/m/sheet';
 import { PaperButton, PaperChips, PaperField, PaperLabel } from '@/m/paper';
@@ -38,8 +39,6 @@ const STAGES: { v: Stage; label: string }[] = [
 ];
 const START: LeadListFilters = { q: '', stage: 'open', service: null, platform: null };
 const VIEW_KEY = 'nuuke-leads-view';
-/** How long "Later" waits before it's saved, so Undo can take it back. Matches the toast. */
-const UNDO_MS = 4500;
 
 /** What the big-type chooser says for each outcome (the board's words), in the order it lists them. */
 const SAY: [string, string][] = [
@@ -107,22 +106,11 @@ export function MidnightLeads({ Row, Detail }: { Row: ComponentType<RowProps>; D
   }, [list, view]);
 
   /* --------------------------------------------------------------- later = skip */
-  // "Later" is the dialer's Skip. It's saved after the toast's Undo has had its moment, or straight away on leaving.
-  const pending = useRef<{ lead: Lead; t: number } | null>(null);
-  // Through refs, so the save can outlive this screen (leaving it saves at once) without re-running effects.
-  const latest = useRef({ refresh, toast });
-  latest.current = { refresh, toast };
-  const commitSkip = useCallback((lead: Lead) => {
-    if (pending.current?.lead.id === lead.id) { window.clearTimeout(pending.current.t); pending.current = null; }
-    logLeadAction({ leadId: lead.id, action: 'skip' })
-      .then((res) => latest.current.refresh(res.today))
-      .catch((e: Error) => {
-        latest.current.toast({ title: e.message, tone: 'danger' });
-        setGone((s) => { const n = new Set(s); n.delete(lead.id); return n; });
-      });
-  }, []);
-  const flushSkip = useCallback(() => { if (pending.current) commitSkip(pending.current.lead); }, [commitSkip]);
-  useEffect(() => () => flushSkip(), [flushSkip]);
+  // "Later" is the dialer's Skip. It's saved after the toast's Undo has had its moment, or straight away on leaving
+  // (src/sales/later.ts, shared with the classic Leads list).
+  const unGone = useCallback((id: number) => setGone((s) => { const n = new Set(s); n.delete(id); return n; }), []);
+  const skip = useLater(unGone);
+  const flushSkip = skip.flush;
 
   const remove = (id: number) => setGone((s) => new Set(s).add(id));
   const later = (lead: Lead | undefined) => {
@@ -130,19 +118,7 @@ export function MidnightLeads({ Row, Detail }: { Row: ComponentType<RowProps>; D
     flushSkip();
     setFly({ id: lead.id, dir: 'left' });
     window.setTimeout(() => { remove(lead.id); setFly(null); }, 320);
-    pending.current = { lead, t: window.setTimeout(() => commitSkip(lead), UNDO_MS) };
-    toast({
-      title: `Later · ${lead.name || 'Unnamed lead'}`, body: 'Skipped for now: it comes back after your other cards.', tone: 'info', duration: UNDO_MS,
-      action: {
-        label: 'Undo',
-        onClick: () => {
-          if (pending.current?.lead.id !== lead.id) return;
-          window.clearTimeout(pending.current.t);
-          pending.current = null;
-          setGone((s) => { const n = new Set(s); n.delete(lead.id); return n; });
-        },
-      },
-    });
+    skip.later(lead);
   };
 
   /* -------------------------------------------------------------- called = log */
