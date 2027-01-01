@@ -45,6 +45,7 @@ create policy open_replies_read on public.open_replies for select to authenticat
 revoke all on public.open_replies from anon;
 revoke insert, update, delete, truncate on public.open_replies from authenticated;
 grant select on public.open_replies to authenticated;
+grant all on public.open_replies to service_role;
 
 -- Whoever has an open reply (or any salesperson, while nobody has it) sees that prospect, the thread and its notes.
 -- Written as "in (...)" so the list is read once per query, not once per row.
