@@ -42,16 +42,18 @@ $$;
 create policy open_replies_read on public.open_replies for select to authenticated using (
   (select public.is_admin()) or (kind <> 'care' and ((select public.runs_replies()) or owner_id = (select auth.uid()) or (kind = 'sales' and owner_id is null and (select public.sells()))))
 );
-revoke insert, update, delete on public.open_replies from anon, authenticated;
+revoke all on public.open_replies from anon;
+revoke insert, update, delete, truncate on public.open_replies from authenticated;
+grant select on public.open_replies to authenticated;
 
-/** A closer, or whoever has the open reply, sees the prospect and the whole thread. */
-create or replace function public.closes_lead(p_lead bigint) returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.email_leads where id = p_lead and closer_id = auth.uid())
-      or exists (select 1 from public.open_replies o where o.email_lead_id = p_lead and o.kind = 'sales'
-                   and (o.owner_id = auth.uid() or (o.owner_id is null and public.sells())))
-$$;
-create policy email_leads_open_reply_read on public.email_leads for select to authenticated using (public.closes_lead(id));
+-- Whoever has an open reply (or any salesperson, while nobody has it) sees that prospect, the thread and its notes.
+-- Written as "in (...)" so the list is read once per query, not once per row.
+create policy email_leads_open_reply_read on public.email_leads for select to authenticated using (
+  id in (select o.email_lead_id from public.open_replies o where o.kind = 'sales' and (o.owner_id = (select auth.uid()) or (o.owner_id is null and (select public.sells())))));
+create policy email_messages_open_reply_read on public.email_messages for select to authenticated using (
+  email_lead_id in (select o.email_lead_id from public.open_replies o where o.kind = 'sales' and (o.owner_id = (select auth.uid()) or (o.owner_id is null and (select public.sells())))));
+create policy lead_chat_open_reply_read on public.lead_chat for select to authenticated using (
+  email_lead_id in (select o.email_lead_id from public.open_replies o where o.kind = 'sales' and (o.owner_id = (select auth.uid()) or (o.owner_id is null and (select public.sells())))));
 
 /** Who should take it: the salesperson whose name the email was signed with, else whoever has the fewest waiting. */
 create or replace function public.reply_owner(p_inbox text) returns uuid
