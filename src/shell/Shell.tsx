@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
 import {
@@ -25,6 +25,7 @@ import { dueCount, useProspects } from '@/data/outreach';
 import { useSettings } from '@/data/common';
 import { useTextKit } from '@/data/textKit';
 import { useCountdownWatch, useSampleBadge } from '@/samples/data';
+import { useReplyBadge } from '@/samples/openReplies';
 import { useApplyLook, useLook } from '@/m/look';
 import { MidnightTabBar, tabsFor } from '@/m/TabBar';
 import { useWidgetSync } from '@/app/widgets';
@@ -75,10 +76,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const textsToSend = role === 'sales' || role === 'setter' ? kit.filter((t) => t.status === 'to_text').length : 0;
   const vault = !!useVaultStatus(role === 'admin').data?.owner;
   const clips = useSampleBadge(role === 'admin' || role === 'production' || !!profile?.is_project_manager || (role === 'sales' && !!profile?.is_sales_lead), profile?.id).data ?? 0;
+  const replies = useReplyBadge(role === 'admin' || role === 'sales', profile?.id, role === 'admin').data ?? 0;
   const chatCount = useChatBadge();
   const invoicesDue = (useMyInvoices(role === 'client').data ?? []).filter(isDue).length;
-  const groups = useMemo(() => navFor(role, { projectId, reviews, unread: unreadCount, techManager, games, projects: onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, salesLead: !!profile?.is_sales_lead, vault, clips, chats: chatCount, invoices: invoicesDue }),
-    [role, projectId, reviews, unreadCount, techManager, games, onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, profile?.is_sales_lead, vault, clips, chatCount, invoicesDue]);
+  const groups = useMemo(() => navFor(role, { projectId, reviews, unread: unreadCount, techManager, games, projects: onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, salesLead: !!profile?.is_sales_lead, vault, clips, replies, chats: chatCount, invoices: invoicesDue }),
+    [role, projectId, reviews, unreadCount, techManager, games, onProjects, payments, payDecide, outreach, outreachDue, texts, textsToSend, profile?.is_sales_lead, vault, clips, replies, chatCount, invoicesDue]);
 
   const { midnight } = useLook();
   useApplyLook(midnight);
@@ -96,6 +98,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {/* Clients in the phone look get their project's own top row (Overview), as in the designs. */}
         {midnight && role === 'client' ? <><StatusBarStrip /><div aria-hidden style={{ height: 'calc(env(safe-area-inset-top) + 18px)' }} /></> : <TopBar midnight={midnight} />}
         <SignOutReminder />
+        <ReplyBanner n={replies} admin={role === 'admin'} />
         <main className={clsx('mx-auto w-full max-w-[1440px] px-4 pb-32 pt-0 sm:px-6 lg:px-8 lg:pt-2', !midnight && 'lg:pb-12')}>
           <motion.div
             key={location.pathname}
@@ -451,6 +454,24 @@ function ShiftPill() {
 }
 
 /* ======================================================= the shift reminder */
+/**
+ * Someone wrote back and needs a person: a red bar on every page for the salesperson who should answer, and on the
+ * home pages for admins. Gone as soon as it's answered or handed on.
+ */
+function ReplyBanner({ n, admin }: { n: number; admin: boolean }) {
+  const { pathname } = useLocation();
+  if (!n || pathname.startsWith('/samples/repl') || (admin && !['/admin', '/admin/overview', '/today', '/samples'].includes(pathname))) return null;
+  return (
+    <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
+      <Link to="/samples/replies" className="m-press mb-3 flex items-center gap-3 rounded-[20px] bg-[#d92d20] px-4 py-3 text-white">
+        <span className="m-display tabular text-[26px] leading-none">{n}</span>
+        <span className="min-w-0 flex-1 text-[14px] font-extrabold leading-tight">{admin ? (n === 1 ? 'person wrote back and is waiting for an answer' : 'people wrote back and are waiting for an answer') : (n === 1 ? 'person wrote back. Take over and answer them' : 'people wrote back. Take over and answer them')}</span>
+        <span className="flex-none rounded-full bg-white px-3.5 py-1.5 text-[13px] font-extrabold text-[#d92d20]">Open</span>
+      </Link>
+    </div>
+  );
+}
+
 function SignOutReminder() {
   const { tracksAttendance, signOut } = useAuth();
   const { state } = useAttendance();

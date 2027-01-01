@@ -52,6 +52,7 @@ const VaultPage = lazy(() => import('@/pages/admin/vault/VaultPage'));
 const SamplesHub = lazy(() => import('@/samples/SamplesHub'));
 const MakePage = lazy(() => import('@/samples/MakePage'));
 const CloserCard = lazy(() => import('@/samples/CloserCard'));
+const ReplyPage = lazy(() => import('@/samples/ReplyPage'));
 const PublicSample = lazy(() => import('@/samples/PublicSample'));
 const AdminToday = lazy(() => import('@/m/AdminToday'));
 const ClientInvoices = lazy(() => import('@/m/client/Invoices'));
@@ -176,6 +177,7 @@ export default function App() {
             <Route path="/outreach/email/classic" element={<Only roles={['sales', 'admin']} salesLead><EmailOutreachPage /></Only>} />
             <Route path="/samples/card/:id" element={<Only roles={['admin', 'production', 'sales']}><MakePage /></Only>} />
             <Route path="/samples/prospect/:id" element={<Only roles={['admin', 'sales']}><CloserCard /></Only>} />
+            <Route path="/samples/reply/:id" element={<Only roles={['admin', 'sales']}><ReplyPage /></Only>} />
             <Route path="/samples/:tab?" element={<Only roles={['admin', 'production', 'sales']}><SamplesHub /></Only>} />
             <Route path="/admin/leads" element={<Only roles={A}><AdminLeads /></Only>} />
             <Route path="/admin/scripts" element={<Only roles={A}><ScriptsPage /></Only>} />

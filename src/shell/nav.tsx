@@ -28,6 +28,8 @@ export interface NavContext {
   vault?: boolean;
   /** Free samples for prospects who said yes: open ones nobody has taken, plus this person's own. */
   clips?: number;
+  /** Prospects who wrote back and need a person: mine and nobody's, or every one for an admin. */
+  replies?: number;
   /** Unread chats (client chats, team chats, DMs). */
   chats?: number;
 }
@@ -71,7 +73,7 @@ export function navFor(role: Role, ctx: NavContext = {}): NavGroup[] {
     groups[0].items.push({ to: '/team', label: 'Team', icon: i(Users) });
     groups[0].items.push({ to: '/samples', label: 'Outreach', short: 'Samples', icon: i(Clapperboard), badge: ctx.clips, mobile: true });
   } else if (role === 'sales') {
-    groups[0].items.push({ to: '/samples/mine', label: 'From outreach', icon: i(Megaphone) });
+    groups[0].items.push({ to: '/samples/replies', label: 'From outreach', icon: i(Megaphone), badge: ctx.replies });
   }
   if (ctx.techManager && role !== 'client' && role !== 'setter') {
     groups[0].items.push({ to: '/meetings/tech', label: 'Client meetings', short: 'Meetings', icon: i(Video) });
@@ -127,7 +129,7 @@ function baseNav(role: Role, ctx: NavContext): NavGroup[] {
             { to: '/admin/leads', label: 'Leads & import', short: 'Leads', icon: i(FileSpreadsheet) },
             { to: '/admin/scripts', label: 'Scripts', icon: i(ScrollText) },
             { to: '/payments', label: 'Payments', icon: i(CreditCard), badge: ctx.payDecide },
-            { to: '/samples', label: 'Outreach', short: 'Samples', icon: i(Clapperboard), badge: ctx.clips },
+            { to: '/samples', label: 'Outreach', short: 'Samples', icon: i(Clapperboard), badge: (ctx.clips ?? 0) + (ctx.replies ?? 0) },
             { to: '/leaderboard', label: 'Leaderboard', icon: i(Trophy) },
           ],
         },

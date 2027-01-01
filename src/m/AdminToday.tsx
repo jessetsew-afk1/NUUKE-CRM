@@ -59,7 +59,7 @@ function useNumbers(enabled: boolean) {
         db.from('payment_links').select('id', { count: 'exact', head: true }).eq('status', 'open'),
         // Every one still waiting, however old: these are the admin's jobs, not this week's numbers.
         waiting('meeting_requested'),
-        waiting('question'),
+        db.from('open_replies').select('id', { count: 'exact', head: true }).in('status', ['new', 'mine']).in('kind', ['sales', 'care']),
       ]);
       return { mail: mail.filter((m) => !m.ext_id.startsWith('draft:')), leads, openPayments: links.count ?? 0, toBook: toBook.count ?? 0, questions: questions.count ?? 0 };
     },
@@ -91,7 +91,7 @@ export function useJobs(toBook: number, questions: number): Job[] {
       to: late.length === 1 ? `/samples/card/${first.id}` : '/samples',
     });
   }
-  if (questions > 0) rows.push({ key: 'ask', n: questions, title: questions === 1 ? 'Question for you' : 'Questions for you', sub: questions === 1 ? 'A prospect asked something Claude won’t guess' : 'Prospects asked things Claude won’t guess', to: '/samples/email?tab=leads&stage=question', tone: 'dark' });
+  if (questions > 0) rows.push({ key: 'ask', n: questions, title: questions === 1 ? 'Reply needs a person' : 'Replies need a person', sub: questions === 1 ? 'They wrote back. See who has it' : 'They wrote back. See who has each one', to: '/samples/replies', tone: 'dark' });
   return rows;
 }
 
