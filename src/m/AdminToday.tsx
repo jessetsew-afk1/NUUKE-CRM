@@ -76,7 +76,7 @@ export function useJobs(toBook: number, questions: number): Job[] {
   const now = Date.now();
   // Late the way the samples queue counts it: still waiting (not in the send window), due passed, not backlog.
   const late = (board.data?.samples ?? [])
-    .filter((s) => OPEN.includes(s.stage) && !s.send_after && s.due_at && Date.parse(s.due_at) < now && now - Date.parse(s.yes_at ?? s.stage_at) < BACKLOG_MS)
+    .filter((s) => OPEN.includes(s.stage) && !s.send_after && !s.waiting_since && s.due_at && Date.parse(s.due_at) < now && now - Date.parse(s.yes_at ?? s.stage_at) < BACKLOG_MS)
     .sort((a, b) => Date.parse(a.due_at!) - Date.parse(b.due_at!));
   const first = late[0];
   const owner = first?.taken_by ? firstName(people.data?.find((p) => p.id === first.taken_by)?.full_name) : '';

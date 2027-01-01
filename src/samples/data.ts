@@ -25,6 +25,8 @@ export interface Sample extends EmailLead {
   send_after: string | null; sent_at: string | null; share_token: string | null; views: number;
   first_viewed_at: string | null; last_viewed_at: string | null; meeting_time: string | null; meeting_tz: string;
   meeting_quote: string; closer_id: string | null; meeting_id: number | null; updated_at: string;
+  /** The maker is waiting for their answers: the clock is stopped. */
+  waiting_since: string | null;
 }
 
 export const OPEN: Sample['stage'][] = ['yes_1', 'ready_to_build', 'building'];
@@ -125,10 +127,8 @@ export function useSampleBadge(enabled: boolean, me: string | undefined) {
   return useQuery({
     queryKey: ['samples', 'badge', me], enabled, refetchInterval: 60_000,
     queryFn: async () => {
-      const rows = must(await db.from('email_leads').select('id,taken_by,send_after,yes_at,stage_at').in('stage', OPEN)) as Pick<Sample, 'id' | 'taken_by' | 'send_after' | 'yes_at' | 'stage_at'>[];
-      // Yeses older than 2 days are backlog: they show on the page, not in the red count.
-      const since = Date.now() - 48 * 3600_000;
-      return rows.filter((r) => !r.send_after && Date.parse(r.yes_at ?? r.stage_at) > since && (!r.taken_by || r.taken_by === me)).length;
+      const rows = must(await db.from('email_leads').select('id,taken_by,send_after,waiting_since').in('stage', OPEN)) as Pick<Sample, 'id' | 'taken_by' | 'send_after' | 'waiting_since'>[];
+      return rows.filter((r) => !r.send_after && !r.waiting_since && (!r.taken_by || r.taken_by === me)).length;
     },
   });
 }
@@ -207,6 +207,10 @@ export function useSampleActions() {
     /** Hold-to-send: goes to the engine in 2 minutes unless undone. */
     finish: async (id: number, note: string) => (await call('finish_sample', { p_lead: id, p_note: note })) as string,
     undo: (id: number) => call('undo_sample_send', { p_lead: id }),
+    /** true: wait for their answers (the clock stops). false: there's enough, make it now. */
+    wait: (id: number, on: boolean) => call('wait_for_answers', { p_lead: id, p_wait: on }),
+    /** Ask for their answers again, in the same email thread. */
+    askAgain: (id: number, body: string) => call('ask_again', { p_lead: id, p_body: body }),
     async upload(id: number, file: File, onProgress?: (share: number) => void) {
       if (file.size > MAX_BYTES) throw new Error(`${file.name} is ${(file.size / 1048576).toFixed(0)} MB. The limit is 50 MB: export it smaller (1080p, H.264).`);
       onProgress?.(0.05);
@@ -267,3 +271,14 @@ export function sampleEmail(s: Pick<Sample, 'stage' | 'sent_at'>, now = Date.now
   if (!s.sent_at) return 'no';
   return now - Date.parse(s.sent_at) > 10 * 60_000 ? 'stuck' : 'sending';
 }
+
+export interface Nudge { id: number; body: string; asked_by: string | null; status: 'sending' | 'sent' | 'failed'; problem: string; sent_at: string | null; created_at: string }
+/** Times we asked this prospect for their answers again, newest first. */
+export function useNudges(leadId: number) {
+  return useQuery({
+    queryKey: ['samples', 'nudges', leadId], refetchInterval: 30_000, retry: false,
+    queryFn: async () => must(await db.from('sample_nudges').select('*').eq('email_lead_id', leadId).order('created_at', { ascending: false })) as Nudge[],
+  });
+}
+/** Said yes, hasn't answered our questions, and it isn't on its way yet. */
+export const noAnswers = (s: Pick<Sample, 'answers' | 'send_after'>) => !s.answers.trim() && !s.send_after;
