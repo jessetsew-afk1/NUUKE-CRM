@@ -1,3 +1,4 @@
+import SmsPulse from '@/samples/SmsPulse';
 /**
  * The admins' Today, Midnight style: today's yeses big, ten numbers that say whether the
  * company is on track, the outreach funnel by department, and which inboxes are sending.
@@ -208,6 +209,7 @@ export default function AdminToday() {
     <div className="mx-auto max-w-[760px] pb-6">
       <p className="text-2 px-1 text-[14px] font-semibold">{`${greeting()}, ${firstName(profile?.full_name)}`}</p>
       <PushReminderCard className="mt-3" />
+      <SmsPulse />
       <Link to="/samples" className="m-rise m-press mt-3 block rounded-[30px] bg-white p-5 text-[#0b0b10]">
         <div className="text-[13px] font-extrabold text-[#6e6e76]">New yeses today</div>
         <div className="mt-1 flex items-end gap-3">
