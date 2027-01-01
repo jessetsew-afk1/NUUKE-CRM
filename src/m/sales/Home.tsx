@@ -9,7 +9,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { format, isToday, isTomorrow } from 'date-fns';
 import { motion } from 'framer-motion';
 import clsx from 'clsx';
-import { BookOpen, CalendarClock, ChevronDown, FileSpreadsheet, Inbox, Search, SlidersHorizontal } from 'lucide-react';
+import { BookOpen, CalendarClock, ChevronDown, FileSpreadsheet, Inbox, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import { PushReminderCard } from '@/app/PushReminder';
 import { usePeople } from '@/data/common';
@@ -20,7 +20,7 @@ import type { Meeting, MySheet } from '@/lib/types';
 import { addDaysISO, count, firstName, greeting, localISO } from '@/lib/format';
 import { Instructions } from '@/sales/ColdCard';
 import { HoldButton, Initial } from '@/m/ui';
-import { PaperSheet, RoundButton } from '@/m/sheet';
+import { PaperSheet } from '@/m/sheet';
 import { PaperButton, PaperChips, PaperLabel } from '@/m/paper';
 import { DateField } from '@/ui/kit';
 
@@ -47,7 +47,6 @@ export function useMeetingsBooked() {
 
 export function MidnightDialerHome({ filters, setFilters, onStart }: { filters: QueueFilters; setFilters: (f: QueueFilters) => void; onStart: () => void }) {
   const { profile } = useAuth();
-  const navigate = useNavigate();
   const today = useToday();
   const sheets = useMySheets();
   const summary = useQueueSummary(filters);
@@ -74,7 +73,7 @@ export function MidnightDialerHome({ filters, setFilters, onStart }: { filters: 
           <div className="text-[13px] font-semibold text-[#9a9aa3]">{format(new Date(), 'EEEE d MMMM')}</div>
           <div className="truncate text-[16px] font-bold">{`${greeting()}, ${firstName(profile?.full_name)}`}</div>
         </div>
-        <RoundButton label="Search my leads" onClick={() => navigate('/sales/leads?find=1')}><Search className="size-5" strokeWidth={2.2} /></RoundButton>
+        {/* Search lives in the top bar (leads, clients, projects and files), so no second button here. */}
       </header>
 
       <h1 className="m-rise m-display mx-1 mb-[18px] mt-[22px] text-[42px] leading-[0.98] tracking-[-0.045em]">
