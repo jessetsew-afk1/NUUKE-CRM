@@ -1,3 +1,4 @@
+import SmsPulse from '@/samples/SmsPulse';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -88,6 +89,7 @@ export default function AdminHome() {
       />
 
       <PushReminderCard className="mb-5" />
+      <SmsPulse />
 
       {!midnight && outreach.n && <AdminJobs toBook={outreach.n.toBook} questions={outreach.n.questions} />}
 

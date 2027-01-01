@@ -153,6 +153,7 @@ export default function TextsPage() {
           : `${all.length} leads to text from Zoom, newest first. Send text copies the message and opens Zoom with their number in. Paste it, check it, send.`}
       />
 
+      <ZoomBar />
       <SmsHandoff mode="rep" />
       <SheetInbox admin={isAdmin} viewer={profile?.id ?? ''} />
       <Panel className="mb-4">
@@ -171,7 +172,6 @@ export default function TextsPage() {
         </div>
       </Panel>
 
-      <ZoomBar />
 
       {isAdmin && <AutoTexts />}
       {isAdmin && <HandOut everyone={everyone} ownerName={ownerName} />}
@@ -307,13 +307,13 @@ function ZoomBar() {
     toast(ZOOM_SAYS[back] ?? ZOOM_SAYS.failed);
     setParams((p) => { p.delete('zoom'); return p; }, { replace: true });
   }, [back, setParams, toast]);
-  if (!ready || (mine && !mine.last_error)) return null;
+  if (!ready) return null;
   return (
     <Panel className="mb-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[14px] font-bold">{mine ? 'Your last text had a problem' : 'Connect your Zoom'}</div>
-          <p className="text-2 text-[13px]">{mine?.last_error ?? 'Once. Then replies land on the card by themselves, with an answer ready for you to check and send.'}</p>
+          <div className="text-[14px] font-bold">{mine?.last_error ? 'Zoom needs attention' : mine ? 'Zoom connected' : 'Connect your Zoom'}</div>
+          <p className="text-2 text-[13px]">{mine?.last_error || (mine ? 'Reconnect with your own Zoom account to approve updated SMS permissions.' : 'Sign in with your own Zoom account to connect your number.')}</p>
         </div>
         <Button variant="primary" loading={busy} onClick={async () => {
           setBusy(true);

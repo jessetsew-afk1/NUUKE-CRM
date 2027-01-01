@@ -217,7 +217,7 @@ type Draft = EmailMessage & { action: { action: string; done_at: string | null; 
 
 function Replies({ drafts, messages, leads, onOpen }: { drafts?: Draft[]; messages?: EmailMessage[]; leads: EmailLead[]; onOpen: (id: number) => void }) {
   const byId = useMemo(() => new Map(leads.map((l) => [l.id, l])), [leads]);
-  const inbound = (messages ?? []).filter((m) => m.direction === 'in').slice(0, 150);
+  const inbound = (messages ?? []).filter((m) => m.direction === 'in').slice(0, 1000);
   return (
     <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
       <Panel>

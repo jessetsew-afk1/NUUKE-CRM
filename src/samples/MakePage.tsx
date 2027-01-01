@@ -25,8 +25,9 @@ import type { Clip } from '@/data/clips';
 import {
   DEPT, OFFER, OPEN, clockColor, clockOf, deptOf, hm, hms, offerOf, priorityOf, shareLink, useFileUrls, useSample, useSampleActions, useTick, who,
   type Offer, type Sample,
-  sampleEmail,
+  sampleEmail, noAnswers,
 } from './data';
+import { Answers } from './Answers';
 import { LOOKS, buildPrompt, claudeLink, defaultLook, useRules, type Look } from './prompt';
 
 const NOTE_CHIPS: Record<Offer, string[]> = {
@@ -207,12 +208,12 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
   const words = useRef({ who: who(s), what: OFFER[offer].what, startedAt: s.yes_at ?? s.stage_at });
   words.current = { who: who(s), what: OFFER[offer].what, startedAt: s.yes_at ?? s.stage_at };
   useEffect(() => {
-    if (mine && s.due_at) countdown.start({ id: s.id, dueAt: s.due_at, ...words.current });
-  }, [mine, s.id, s.due_at]);
+    if (mine && s.due_at && !s.waiting_since) countdown.start({ id: s.id, dueAt: s.due_at, ...words.current });
+  }, [mine, s.id, s.due_at, s.waiting_since]);
 
   return (
     <div className="pb-6">
-      <Back right={<ClockPill s={s} now={now} />} />
+      <Back right={s.waiting_since ? <span className="flex h-9 items-center rounded-full bg-[var(--fill)] px-3.5 text-[14px] font-extrabold">Waiting for answers</span> : <ClockPill s={s} now={now} />} />
       <div className="mt-4 flex items-center gap-3">
         <Initial name={s.name || s.email} size={56} />
         <div className="min-w-0">
@@ -229,6 +230,8 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
           ) : <Button size="sm" variant="primary" onClick={() => act.take(s.id).catch((e: Error) => toast({ title: e.message, tone: 'danger' }))}>Take it</Button>)}
         </div>
       )}
+
+      {(noAnswers(s) || s.waiting_since) && <Answers s={s} thread={thread} />}
 
       <div className="mt-4 grid grid-cols-2 gap-1.5">
         <div className="m-rise rounded-[20px] bg-white p-3.5 text-[#0b0b10]">

@@ -1,3 +1,4 @@
+import SmsPulse from '@/samples/SmsPulse';
 /**
  * The admins' Today, Midnight style: today's yeses big, ten numbers that say whether the
  * company is on track, the outreach funnel by department, and which inboxes are sending.
@@ -31,7 +32,6 @@ export const DAILY_GOAL = 1000;
 export const replyOk = (rate: number) => rate >= 0.02;
 export const onTimeOk = (onTime: number, sent: number) => !sent || onTime / sent >= 0.9;
 /** Yeses older than this are backlog on the samples queue, not "late" (src/samples/Queue.tsx). */
-const BACKLOG_MS = 48 * 3600_000;
 const podDept = (pod: string): Department =>
   ['ebooks', 'books', 'story-house'].includes(pod) ? 'books' : ['apps-product', 'ai-automation', '3d-motion'].includes(pod) ? 'build' : 'marketing';
 
@@ -59,7 +59,7 @@ function useNumbers(enabled: boolean) {
         db.from('payment_links').select('id', { count: 'exact', head: true }).eq('status', 'open'),
         // Every one still waiting, however old: these are the admin's jobs, not this week's numbers.
         waiting('meeting_requested'),
-        waiting('question'),
+        db.from('open_replies').select('id', { count: 'exact', head: true }).in('status', ['new', 'mine']).in('kind', ['sales', 'care']),
       ]);
       return { mail: mail.filter((m) => !m.ext_id.startsWith('draft:')), leads, openPayments: links.count ?? 0, toBook: toBook.count ?? 0, questions: questions.count ?? 0 };
     },
@@ -76,7 +76,7 @@ export function useJobs(toBook: number, questions: number): Job[] {
   const now = Date.now();
   // Late the way the samples queue counts it: still waiting (not in the send window), due passed, not backlog.
   const late = (board.data?.samples ?? [])
-    .filter((s) => OPEN.includes(s.stage) && !s.send_after && s.due_at && Date.parse(s.due_at) < now && now - Date.parse(s.yes_at ?? s.stage_at) < BACKLOG_MS)
+    .filter((s) => OPEN.includes(s.stage) && !s.send_after && !s.waiting_since && s.due_at && Date.parse(s.due_at) < now)
     .sort((a, b) => Date.parse(a.due_at!) - Date.parse(b.due_at!));
   const first = late[0];
   const owner = first?.taken_by ? firstName(people.data?.find((p) => p.id === first.taken_by)?.full_name) : '';
@@ -91,7 +91,7 @@ export function useJobs(toBook: number, questions: number): Job[] {
       to: late.length === 1 ? `/samples/card/${first.id}` : '/samples',
     });
   }
-  if (questions > 0) rows.push({ key: 'ask', n: questions, title: questions === 1 ? 'Question for you' : 'Questions for you', sub: questions === 1 ? 'A prospect asked something Claude won’t guess' : 'Prospects asked things Claude won’t guess', to: '/samples/email?tab=leads&stage=question', tone: 'dark' });
+  if (questions > 0) rows.push({ key: 'ask', n: questions, title: questions === 1 ? 'Reply needs a person' : 'Replies need a person', sub: questions === 1 ? 'They wrote back. See who has it' : 'They wrote back. See who has each one', to: '/samples/replies', tone: 'dark' });
   return rows;
 }
 
@@ -143,7 +143,7 @@ export function useAdminToday(on = true) {
     const meetings = leads.filter((l) => l.meeting_time && Math.abs(Date.parse(l.meeting_time) - now) < 7 * DAY && ['booked', 'won'].includes(l.stage));
     const meetingsToday = meetings.filter((l) => isToday(l.meeting_time)).length;
     const won = leads.filter((l) => l.stage === 'won' && now - Date.parse(l.stage_at) < 7 * DAY).length;
-    const live = leads.filter((l) => ['yes_1', 'ready_to_build', 'building'].includes(l.stage) && l.due_at && now - Date.parse(l.yes_at ?? l.stage_at) < 2 * DAY);
+    const live = leads.filter((l) => ['yes_1', 'ready_to_build', 'building'].includes(l.stage) && l.due_at);
     const late = live.filter((l) => Date.parse(l.due_at!) < now).length;
 
     const byDept = (d: 'all' | Department) => {
@@ -208,6 +208,7 @@ export default function AdminToday() {
     <div className="mx-auto max-w-[760px] pb-6">
       <p className="text-2 px-1 text-[14px] font-semibold">{`${greeting()}, ${firstName(profile?.full_name)}`}</p>
       <PushReminderCard className="mt-3" />
+      <SmsPulse />
       <Link to="/samples" className="m-rise m-press mt-3 block rounded-[30px] bg-white p-5 text-[#0b0b10]">
         <div className="text-[13px] font-extrabold text-[#6e6e76]">New yeses today</div>
         <div className="mt-1 flex items-end gap-3">

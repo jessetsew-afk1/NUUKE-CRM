@@ -15,15 +15,17 @@ import { PKT, fmtIn, zoneMeta } from '@/lib/timezones';
 import { Skeleton } from '@/ui/kit';
 import { BigTitle, Chips, HoldButton, Initial } from '@/m/ui';
 import { sampleEmail, OFFER, offerOf, useMyProspects, useSamples, who } from './data';
+import { useReplyBadge } from './openReplies';
 import Queue from './Queue';
 
+const OpenReplies = lazy(() => import('./OpenReplies'));
 const MeetingsBoard = lazy(() => import('./MeetingsBoard'));
 const RulesPage = lazy(() => import('./RulesPage'));
 const EmailOutreachPage = lazy(() => import('@/pages/outreach/EmailOutreachPage'));
 const OutreachPage = lazy(() => import('@/pages/outreach/OutreachPage'));
 
-type Tab = 'queue' | 'meetings' | 'sent' | 'mine' | 'email' | 'setters' | 'rules';
-const TITLE: Record<Tab, string> = { queue: 'Samples', meetings: 'Meetings', sent: 'Sent', mine: 'My prospects', email: 'Email', setters: 'Setters', rules: 'House rules' };
+type Tab = 'queue' | 'replies' | 'meetings' | 'sent' | 'mine' | 'email' | 'setters' | 'rules';
+const TITLE: Record<Tab, string> = { queue: 'Samples', replies: 'Replies', meetings: 'Meetings', sent: 'Sent', mine: 'My prospects', email: 'Email', setters: 'Setters', rules: 'House rules' };
 
 export default function SamplesHub() {
   const { tab = 'queue' } = useParams();
@@ -32,12 +34,13 @@ export default function SamplesHub() {
   const role = profile?.role;
   const lead = !!profile?.is_sales_lead;
   const tabs = useMemo<Tab[]>(() => {
-    if (role === 'admin') return ['queue', 'meetings', 'sent', 'email', 'setters', 'rules'];
-    if (role === 'production' || profile?.is_project_manager) return ['queue', 'sent', 'rules'];
-    if (role === 'sales') return lead ? ['queue', 'mine', 'sent', 'email', 'rules'] : ['mine'];
+    if (role === 'admin') return ['queue', 'replies', 'meetings', 'sent', 'email', 'setters', 'rules'];
+    if (role === 'production' || (profile?.is_project_manager && role !== 'sales')) return ['queue', 'sent', 'rules'];
+    if (role === 'sales') return lead ? ['queue', 'replies', 'mine', 'sent', 'email', 'rules'] : profile?.is_project_manager ? ['queue', 'replies', 'mine', 'sent', 'rules'] : ['replies', 'mine'];
     return [];
   }, [role, lead, profile?.is_project_manager]);
   const current = tab as Tab;
+  const waiting = useReplyBadge(role === 'admin' || role === 'sales', profile?.id, role === 'admin').data ?? 0;
   if (!tabs.includes(current)) return <Navigate to={tabs[0] === 'queue' ? '/samples' : `/samples/${tabs[0] ?? ''}`} replace />;
 
   return (
@@ -47,13 +50,14 @@ export default function SamplesHub() {
       {tabs.length > 1 && (
         <div className="mb-4">
           <Chips label="Outreach" value={current} onChange={(t) => navigate(t === 'queue' ? '/samples' : `/samples/${t}`)}
-            options={tabs.map((t) => ({ v: t, label: t === 'queue' ? 'Samples' : TITLE[t] }))} />
+            options={tabs.map((t) => ({ v: t, label: t === 'queue' ? 'Samples' : TITLE[t], n: t === 'replies' && waiting ? waiting : undefined }))} />
         </div>
       )}
       {current === 'queue' && (role === 'admin' || profile?.is_project_manager) && <SmsHandoff mode="pm" />}
       {current === 'meetings' && role === 'admin' && <SmsHandoff mode="admin" />}
       <Suspense fallback={<div className="grid gap-2"><Skeleton className="h-24 rounded-[24px]" /><Skeleton className="h-24 rounded-[24px]" /></div>}>
         {current === 'queue' && <Queue />}
+        {current === 'replies' && <OpenReplies />}
         {current === 'meetings' && <MeetingsBoard />}
         {current === 'sent' && <SentList />}
         {current === 'mine' && <Mine />}

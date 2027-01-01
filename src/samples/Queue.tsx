@@ -5,15 +5,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { ChevronDown, Undo2 } from 'lucide-react';
+import { Undo2 } from 'lucide-react';
 import { useAuth } from '@/app/auth';
 import { usePeople } from '@/data/common';
-import { firstName } from '@/lib/format';
+import { ago, firstName } from '@/lib/format';
 import { useToast } from '@/ui/toast';
 import { Chips, DeptIcon, Ring, SectionTitle, Tag } from '@/m/ui';
 import { Skeleton } from '@/ui/kit';
 import { syncCountdowns } from '@/app/widgets';
-import { DEPT, OFFER, OPEN, clockColor, clockOf, deptOf, hm, hms, offerOf, priorityOf, useSampleActions, useSamples, useTick, who, type Department, type Sample } from './data';
+import { DEPT, OFFER, OPEN, clockColor, clockOf, deptOf, hm, hms, offerOf, noAnswers, priorityOf, useSampleActions, useSamples, useTick, who, type Department, type Sample } from './data';
 
 const BACKLOG_MS = 48 * 3600_000;
 const what = (s: Sample) => `${OFFER[offerOf(s)].label}${s.niche ? ` · ${s.niche}` : s.business ? ` · ${s.business}` : ''}`;
@@ -27,7 +27,6 @@ export default function Queue() {
   const people = usePeople();
   const now = useTick();
   const [dept, setDept] = useState<'all' | Department>('all');
-  const [showOld, setShowOld] = useState(false);
   const name = useMemo(() => new Map((people.data ?? []).map((p) => [p.id, firstName(p.full_name)])), [people.data]);
   // The Lock Screen countdown (iPhone app) ends for any card that has left my list (sent, lost, given to someone
   // else) and goes back to "making" when a send is undone. The board has every open card: one missing has moved on.
@@ -36,15 +35,18 @@ export default function Queue() {
   const all = board.data?.samples ?? [];
   const open = all.filter((s) => OPEN.includes(s.stage));
   const sending = open.filter((s) => s.send_after);
-  const waiting = open.filter((s) => !s.send_after);
-  const fresh = waiting.filter((s) => now - Date.parse(s.yes_at ?? s.stage_at) < BACKLOG_MS);
-  const old = waiting.filter((s) => now - Date.parse(s.yes_at ?? s.stage_at) >= BACKLOG_MS);
-  const counts = { all: fresh.length, books: 0, build: 0, marketing: 0 } as Record<'all' | Department, number>;
-  fresh.forEach((s) => { counts[deptOf(s)]++; });
+  // Waiting for their answers on purpose: the clock is stopped, so they sit apart from the ones to make.
+  const quiet = open.filter((s) => !s.send_after && s.waiting_since && (dept === 'all' || deptOf(s) === dept));
+  const waiting = open.filter((s) => !s.send_after && !s.waiting_since);
+  const inDept = (s: Sample) => dept === 'all' || deptOf(s) === dept;
+  const fresh = waiting.filter((s) => s.taken_by || now - Date.parse(s.yes_at ?? s.stage_at) < BACKLOG_MS);
+  const old = waiting.filter((s) => !fresh.includes(s) && inDept(s)).sort((a, b) => Date.parse(b.yes_at ?? b.stage_at) - Date.parse(a.yes_at ?? a.stage_at));
+  const counts = { all: waiting.length, books: 0, build: 0, marketing: 0 } as Record<'all' | Department, number>;
+  waiting.forEach((s) => { counts[deptOf(s)]++; });
   const list = fresh.filter((s) => dept === 'all' || deptOf(s) === dept)
     .sort((a, b) => Date.parse(a.due_at ?? a.stage_at) - Date.parse(b.due_at ?? b.stage_at));
-  const late = fresh.filter((s) => s.due_at && Date.parse(s.due_at) < now).length;
-  const unseen = fresh.filter((s) => !s.taken_by).length;
+  const late = waiting.filter((s) => s.due_at && Date.parse(s.due_at) < now).length;
+  const unseen = waiting.filter((s) => !s.taken_by).length;
 
   // This week: sent on time in a row, and how many turned into meetings.
   const week = all.filter((s) => s.sent_at && now - Date.parse(s.sent_at) < 7 * 86400_000).sort((a, b) => Date.parse(b.sent_at!) - Date.parse(a.sent_at!));
@@ -59,17 +61,8 @@ export default function Queue() {
   return (
     <div>
       <p className="text-2 -mt-1 mb-3 px-1 text-[14px] font-semibold in-[.midnight]:text-[16px]">
-        {`${fresh.length} open · ${late ? `${late} late` : 'none late'} · ${unseen} new`}
+        {`${waiting.length} to make · ${late ? `${late} late` : 'none late'} · ${unseen} not taken`}
       </p>
-      {old.length > 0 && (
-        <button type="button" onClick={() => setShowOld((v) => !v)}
-          className="m-press mb-3 flex w-full items-center gap-3 rounded-[20px] bg-bad/15 px-4 py-3 text-left text-[14px] font-bold text-[#ff8a82]">
-          <span className="flex-1">{old.length === 1 ? '1 old yes was never made. Take it or mark it lost.' : `${old.length} old yeses were never made. Take them or mark them lost.`}</span>
-          <ChevronDown className={clsx('size-4 transition-transform', showOld && 'rotate-180')} />
-        </button>
-      )}
-      {showOld && <div className="mb-3 grid gap-1.5">{old.map((s, i) => <Row key={s.id} s={s} now={now} i={i} owner={s.taken_by ? name.get(s.taken_by) : undefined} me={profile?.id} />)}</div>}
-
       <Chips label="Department" value={dept} onChange={setDept}
         options={[{ v: 'all', label: 'All', n: counts.all }, ...(['books', 'build', 'marketing'] as Department[]).map((d) => ({ v: d, label: DEPT[d].label, n: counts[d] }))]} />
 
@@ -88,6 +81,19 @@ export default function Queue() {
           <div className="grid gap-1.5">
             {list.slice(1).map((s, i) => <Row key={s.id} s={s} now={now} i={i} owner={s.taken_by ? name.get(s.taken_by) : undefined} me={profile?.id} />)}
           </div>
+        </>
+      )}
+
+      {old.length > 0 && (
+        <>
+          <SectionTitle>{old.length === 1 ? 'Said yes, nobody is making it' : `${old.length} said yes, nobody is making them`}</SectionTitle>
+          <div className="grid gap-1.5">{old.map((s, i) => <Row key={s.id} s={s} now={now} i={i} me={profile?.id} />)}</div>
+        </>
+      )}
+      {quiet.length > 0 && (
+        <>
+          <SectionTitle right="the clock is stopped">Waiting for their answers</SectionTitle>
+          <div className="grid gap-1.5">{quiet.map((s, i) => <Row key={s.id} s={s} now={now} i={i} owner={s.taken_by ? name.get(s.taken_by) : undefined} me={profile?.id} />)}</div>
         </>
       )}
 
@@ -138,21 +144,22 @@ function Row({ s, now, i, owner, me }: { s: Sample; now: number; i: number; owne
   const late = c.left < 0;
   const color = clockColor(c.left, c.total);
   const [pBg, pInk] = pri(s, false);
-  const state = !s.taken_by ? 'New' : s.taken_by === me ? 'Making' : owner ?? 'Taken';
+  const state = s.waiting_since ? (s.taken_by === me ? 'You' : owner ?? '') : !s.taken_by ? 'New' : s.taken_by === me ? 'Making' : owner ?? 'Taken';
   return (
     <Link to={`/samples/card/${s.id}`} className="m-rise m-press glass flex items-center gap-3 rounded-[22px] py-3 pl-3 pr-3.5" style={{ animationDelay: `${i * 0.04}s` }}>
       <span className="relative">
-        <Ring share={late ? 1 : c.share} color={color} size={46} thick={5}>
+        <Ring share={s.waiting_since ? 0.03 : late ? 1 : c.share} color={s.waiting_since ? 'var(--fill-2)' : color} size={46} thick={5}>
           <DeptIcon kind={DEPT[deptOf(s)].icon} />
         </Ring>
         {!s.taken_by && <span className="m-beat absolute -right-0.5 -top-0.5 size-3.5 rounded-full border-[2.5px] border-[var(--glass)] bg-iris" />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5"><span className="truncate font-extrabold">{who(s)}</span><Tag bg={pBg} ink={pInk}>{`P${priorityOf(s)}`}</Tag></span>
-        <span className="text-2 block truncate text-[13px]">{what(s)}</span>
+        <span className="text-2 block truncate text-[13px]">{what(s)}{noAnswers(s) ? ' · no answers yet' : ''}</span>
       </span>
       <span className="flex-none text-right">
-        <span className="m-display block text-[15px] tracking-normal" style={{ color }}>{late ? `${hm(c.left)} late` : hm(c.left)}</span>
+        {s.waiting_since ? <span className="text-2 block text-[13px] font-extrabold">{ago(s.waiting_since)}</span>
+          : <span className="m-display block text-[15px] tracking-normal" style={{ color }}>{late ? `${hm(c.left)} late` : hm(c.left)}</span>}
         <span className="text-3 block text-[11px] font-bold">{state}</span>
       </span>
     </Link>
