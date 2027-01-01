@@ -79,5 +79,25 @@ export function useReplyActions() {
     finish: (id: number, outcome: Outcome, day?: string) => call('finish_open_reply', { p_id: id, p_outcome: outcome, p_day: day ?? null }),
     /** The day we write again; null = never. */
     backOn: (id: number, day: string | null) => call('set_back_on', { p_id: id, p_day: day }),
+    /** Move anyone: to a salesperson, the sample makers, meetings, a day, or closed. */
+    place: (lead: number, to: 'sales' | 'sample' | 'meeting' | 'no' | 'away', user?: string | null, day?: string | null) => call('place_person', { p_lead: lead, p_to: to, p_user: user ?? null, p_day: day ?? null }),
   };
+}
+
+/* ------------------------------------------------- everyone who wrote back (20270102180000_everyone_replied.sql) */
+export type Place = 'nobody' | 'sales' | 'sample' | 'sent' | 'meeting' | 'answered' | 'away' | 'auto' | 'no';
+export interface Person {
+  lead_id: number; name: string; email: string; department: string; pod: string; inbox: string; stage: string; said: string; said_at: string | null; ours_at: string | null;
+  place: Place; why: string; owner_id: string | null; next_on: string | null; reply_id: number | null; problem: string; stopped: boolean;
+}
+export interface MailboxCheck { address: string; ok: boolean; problem: string; checked_at: string }
+
+export function useEveryone(enabled: boolean) {
+  return useQuery({
+    queryKey: ['open-replies', 'everyone'], enabled, refetchInterval: 60_000,
+    queryFn: async () => {
+      const [people, boxes] = await Promise.all([db.rpc('everyone_replied'), db.from('mailbox_checks').select('address,ok,problem,checked_at').order('address')]);
+      return { people: must(people) as Person[], boxes: must(boxes) as MailboxCheck[] };
+    },
+  });
 }

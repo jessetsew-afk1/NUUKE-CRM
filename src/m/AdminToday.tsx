@@ -31,7 +31,6 @@ export const DAILY_GOAL = 1000;
 export const replyOk = (rate: number) => rate >= 0.02;
 export const onTimeOk = (onTime: number, sent: number) => !sent || onTime / sent >= 0.9;
 /** Yeses older than this are backlog on the samples queue, not "late" (src/samples/Queue.tsx). */
-const BACKLOG_MS = 48 * 3600_000;
 const podDept = (pod: string): Department =>
   ['ebooks', 'books', 'story-house'].includes(pod) ? 'books' : ['apps-product', 'ai-automation', '3d-motion'].includes(pod) ? 'build' : 'marketing';
 
@@ -76,7 +75,7 @@ export function useJobs(toBook: number, questions: number): Job[] {
   const now = Date.now();
   // Late the way the samples queue counts it: still waiting (not in the send window), due passed, not backlog.
   const late = (board.data?.samples ?? [])
-    .filter((s) => OPEN.includes(s.stage) && !s.send_after && !s.waiting_since && s.due_at && Date.parse(s.due_at) < now && now - Date.parse(s.yes_at ?? s.stage_at) < BACKLOG_MS)
+    .filter((s) => OPEN.includes(s.stage) && !s.send_after && !s.waiting_since && s.due_at && Date.parse(s.due_at) < now)
     .sort((a, b) => Date.parse(a.due_at!) - Date.parse(b.due_at!));
   const first = late[0];
   const owner = first?.taken_by ? firstName(people.data?.find((p) => p.id === first.taken_by)?.full_name) : '';
@@ -143,7 +142,7 @@ export function useAdminToday(on = true) {
     const meetings = leads.filter((l) => l.meeting_time && Math.abs(Date.parse(l.meeting_time) - now) < 7 * DAY && ['booked', 'won'].includes(l.stage));
     const meetingsToday = meetings.filter((l) => isToday(l.meeting_time)).length;
     const won = leads.filter((l) => l.stage === 'won' && now - Date.parse(l.stage_at) < 7 * DAY).length;
-    const live = leads.filter((l) => ['yes_1', 'ready_to_build', 'building'].includes(l.stage) && l.due_at && now - Date.parse(l.yes_at ?? l.stage_at) < 2 * DAY);
+    const live = leads.filter((l) => ['yes_1', 'ready_to_build', 'building'].includes(l.stage) && l.due_at);
     const late = live.filter((l) => Date.parse(l.due_at!) < now).length;
 
     const byDept = (d: 'all' | Department) => {

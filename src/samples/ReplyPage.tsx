@@ -23,9 +23,12 @@ const ELSE: [string, string][] = [
 ];
 const callName = (n: string) => { const f = firstName(n.trim()); return !f || /^there$/i.test(f) ? '' : /^dr\.?$/i.test(f) ? `Dr. ${n.trim().split(/\s+/).pop()}` : f; };
 const notThis = (r: OpenReply) => /doesn't want/i.test(r.why);
+/** They went quiet: after the sample, or after we answered. */
+const quiet = (r: OpenReply) => /no answer yet/i.test(r.why);
 const starter = (r: OpenReply) => {
   const hi = callName(r.lead.name);
-  return `Hi${hi ? ` ${hi}` : ''},\n\n${notThis(r) ? "Thanks for letting me know, that makes sense.\n\nIs there anything else you'd like a hand with this year?" : ''}`;
+  return `Hi${hi ? ` ${hi}` : ''},\n\n${notThis(r) ? "Thanks for letting me know, that makes sense.\n\nIs there anything else you'd like a hand with this year?"
+    : /sample/i.test(r.why) ? `Just checking you got ${{ free_cover: 'the cover ideas', free_read: 'the free read', free_clips: 'the clips', free_prototype: 'the screens' }[offerOf(r.lead)]}. What did you think?` : quiet(r) ? 'Just checking you saw my last email. Is this still something you want a hand with?' : ''}`;
 };
 /** Claude's draft ends with a signature; the server adds the right one. */
 const unsigned = (t: string) => t.replace(/\n+(?:[A-Z][\w.' -]{1,30}\n)?(?:NUUKE|Story&House)[\s\S]*$/, '').trim();
@@ -94,7 +97,8 @@ export default function ReplyPage() {
         <p className="mt-2 max-h-[320px] overflow-y-auto whitespace-pre-wrap text-[18px] font-bold leading-snug">{r.said}</p>
         {r.kind === 'sales' && (
           <p className="mt-3 border-t border-black/10 pt-3 text-[14px] leading-snug text-[#45454d]">
-            {notThis(r) ? <>We offered <b>{OFFER[offerOf(r.lead)].what}</b> and they don't need it. Find out what they do need.</> : <>We offered <b>{OFFER[offerOf(r.lead)].what}</b>. This one <b>{r.why}</b>.</>}
+            {notThis(r) ? <>We offered <b>{OFFER[offerOf(r.lead)].what}</b> and they don't need it. Find out what they do need.</> : quiet(r) ? <>{/sample/i.test(r.why) ? <>They got <b>{OFFER[offerOf(r.lead)].what}</b> and haven't said anything since.</> : <>We answered and they haven't written back.</>} One friendly line, or close it.</>
+              : <>We offered <b>{OFFER[offerOf(r.lead)].what}</b>. This one <b>{r.why}</b>.</>}
           </p>
         )}
         {r.kind === 'care' && <p className="mt-3 flex items-start gap-2 border-t border-black/10 pt-3 text-[14px] leading-snug text-[#45454d]"><ShieldAlert className="mt-0.5 size-4 flex-none text-[#d92d20]" />They're angry or mention a lawyer. Nobody in sales sees this and no more emails go to them. Close it once you've read it.</p>}
@@ -131,7 +135,7 @@ export default function ReplyPage() {
               )}
               <Textarea aria-label="Your answer" value={body} onChange={(e) => setText(e.target.value)} rows={Math.min(16, Math.max(7, body.split('\n').length + 2))} />
               <p className="text-2 mt-2 px-1 text-[13px]">{draft && text == null && !r.problem ? 'Claude wrote this draft. Change anything you like. ' : ''}It goes in the same email thread, and the signature is added for you.</p>
-              <HoldButton tone="iris" className="mt-3" busy={busy === 'send'} disabled={body.trim().length < 10 || body.trim() === starter(r).trim() && !notThis(r)} onDone={() => void run('send', () => act.answer(r.id, body), 'Sending it. It leaves in a few minutes.')}>{`Hold to send to ${first}`}</HoldButton>
+              <HoldButton tone="iris" className="mt-3" busy={busy === 'send'} disabled={body.trim().length < 10 || body.trim() === starter(r).trim() && !notThis(r) && !quiet(r)} onDone={() => void run('send', () => act.answer(r.id, body), 'Sending it. It leaves in a few minutes.')}>{`Hold to send to ${first}`}</HoldButton>
             </>
           ) : (
             <div className="glass rounded-[24px] p-4 text-[14px] leading-relaxed">

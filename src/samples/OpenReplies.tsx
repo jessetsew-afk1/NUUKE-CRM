@@ -14,9 +14,10 @@ import { useToast } from '@/ui/toast';
 import { Picker, Skeleton } from '@/ui/kit';
 import { Chips, Initial, SectionTitle } from '@/m/ui';
 import { who } from './data';
+import Everyone from './Everyone';
 import { isOpen, useOpenReplies, useReplyActions, type OpenReply } from './openReplies';
 
-type View = 'person' | 'away' | 'done';
+type View = 'everyone' | 'person' | 'away' | 'done';
 const HOUR = 3600_000;
 const said = (r: OpenReply) => `“${r.said.replace(/\s+/g, ' ').trim().slice(0, 180)}${r.said.length > 180 ? '…' : ''}”`;
 
@@ -24,8 +25,8 @@ export default function OpenReplies() {
   const { profile } = useAuth();
   const q = useOpenReplies();
   const people = usePeople();
-  const [view, setView] = useState<View>('person');
   const runs = profile?.role === 'admin' || !!profile?.is_sales_lead;
+  const [view, setView] = useState<View>(profile?.role === 'admin' ? 'everyone' : 'person');
   const name = useMemo(() => new Map((people.data ?? []).map((p) => [p.id, firstName(p.full_name) ?? ''])), [people.data]);
   if (q.isLoading) return <div className="grid gap-2"><Skeleton className="h-28 rounded-[24px]" /><Skeleton className="h-28 rounded-[24px]" /></div>;
   if (q.error) return <p className="text-2 px-1 py-6">{(q.error as Error).message}</p>;
@@ -43,11 +44,13 @@ export default function OpenReplies() {
   return (
     <div>
       <Chips label="Replies" value={view} onChange={setView} options={[
+        ...(runs ? [{ v: 'everyone' as View, label: 'Everyone' }] : []),
         { v: 'person', label: 'Needs a person', n: open.length + care.length },
         ...(runs ? [{ v: 'away' as View, label: 'Back later', n: away.length }] : []),
         { v: 'done', label: 'Finished', n: done.length },
       ]} />
 
+      {view === 'everyone' && runs && <Everyone />}
       {view === 'person' && (
         <>
           {care.length > 0 && <><SectionTitle right="nobody answers these">Careful, they're angry</SectionTitle><div className="grid gap-2">{care.map(row)}</div></>}
