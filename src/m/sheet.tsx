@@ -90,6 +90,9 @@ export function Layer({ open, children, className, z = 75, onClose, label }:
           <motion.div role="dialog" aria-modal="true" aria-label={label}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
             className={clsx('fixed inset-0 overflow-y-auto overflow-x-hidden overscroll-contain bg-black text-white', className)} style={{ zIndex: z }}>
+            {/* Keeps the iPhone's clock clear when the page scrolls under it (the shell's strip is below this layer). */}
+            <div aria-hidden className="pointer-events-none sticky top-0 z-30 bg-black/80 backdrop-blur-xl"
+              style={{ height: 'env(safe-area-inset-top)', marginBottom: 'calc(-1 * env(safe-area-inset-top))' }} />
             {children}
           </motion.div>
         )}

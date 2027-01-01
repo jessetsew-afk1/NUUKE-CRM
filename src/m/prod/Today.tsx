@@ -243,6 +243,8 @@ function TaskBody({ task, file, view, setView, onClose, onFeed }: {
   const [ask, setAsk] = useState(true);
   const [busy, setBusy] = useState<'upload' | 'done' | null>(null);
   const [sentAsk, setSentAsk] = useState(true);
+  // The version just sent: after the refresh the file is that new version, so working it out again would say v1.
+  const [sentV, setSentV] = useState<number | null>(null);
   const urls = useProjectFileUrls([file?.storage_path]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
@@ -267,6 +269,7 @@ function TaskBody({ task, file, view, setView, onClose, onFeed }: {
     try {
       await uploadDeliverable(task, picked, redo ? file : null, undefined, { review: ask });
       setSentAsk(ask);
+      setSentV(nextV);
       await refresh();
       setView('sent');
       toast({ title: ask ? `Sent to ${who} for review` : `Shared with ${who}`, tone: 'success', duration: 2600 });
@@ -378,7 +381,7 @@ function TaskBody({ task, file, view, setView, onClose, onFeed }: {
             </span>
             <span>
               <span className="block text-[16px] font-extrabold text-[#0b3d2a]">{sentAsk ? `With ${who} for review` : `Shared with ${who}`}</span>
-              <span className="block text-[13px] text-[#2c6b52]">{`v${nextV} uploaded${sentAsk ? ' · they\u2019ve been told' : ''}`}</span>
+              <span className="block text-[13px] text-[#2c6b52]">{`v${sentV ?? nextV} uploaded${sentAsk ? ' · they\u2019ve been told' : ''}`}</span>
             </span>
           </div>
           <button type="button" onClick={onClose} className="m-press mt-3 h-14 w-full rounded-[28px] bg-[#0b0b10] text-[16px] font-bold text-white">Back to Today</button>
