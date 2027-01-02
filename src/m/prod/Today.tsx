@@ -338,7 +338,7 @@ function TaskBody({ task, file, view, setView, onClose, onFeed }: {
 
       {view === 'upload' && (
         <>
-          <input ref={input} type="file" accept={isClip ? 'video/*,image/*' : undefined} hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+          <input ref={input} type="file" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
           {picked ? (
             <button type="button" onClick={() => input.current?.click()} className="m-press relative block h-[200px] w-full overflow-hidden rounded-[20px] bg-[#0b0b10] text-left">
               {preview && (picked.type.startsWith('video/')
@@ -354,7 +354,7 @@ function TaskBody({ task, file, view, setView, onClose, onFeed }: {
             <button type="button" onClick={() => input.current?.click()}
               className="m-press grid h-[200px] w-full place-items-center rounded-[20px] border-2 border-dashed border-[#d9d9df] bg-[#f7f7f9] text-center">
               <span><UploadCloud className="mx-auto mb-2 size-8 text-iris" /><span className="block text-[15px] font-extrabold">Choose the {isClip ? 'clip' : 'file'}</span>
-                <span className="block text-[12px] text-[#6e6e76]">{isClip ? 'Video or image' : 'Any file'} · up to 50&nbsp;MB · it becomes v{nextV}</span></span>
+                <span className="block text-[12px] text-[#6e6e76]">Any file · up to {MAX_FILE_MB}&nbsp;MB · it becomes v{nextV}</span></span>
             </button>
           )}
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#eeeef2]">

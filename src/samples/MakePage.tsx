@@ -21,7 +21,7 @@ import { Button, Skeleton, Textarea } from '@/ui/kit';
 import { HoldButton, Initial, SectionTitle, Tag } from '@/m/ui';
 import { useLook } from '@/m/look';
 import { BackButton, Layer } from '@/m/sheet';
-import { poster } from './Player';
+import { kindOf, poster } from './Player';
 import type { Clip } from '@/data/clips';
 import {
   DEPT, OFFER, OPEN, clockColor, clockOf, deptOf, hm, hms, offerOf, priorityOf, shareLink, useFileUrls, useSample, useSampleActions, useTick, who,
@@ -37,16 +37,16 @@ const NOTE_CHIPS: Record<Offer, string[]> = {
   free_prototype: ['Their real brand and prices', 'Welcome, home and result screens', 'Light and dark', 'Tap-through on a phone'],
   free_read: ['Quotes from their pages', '3 strengths, 3 fixes', 'A line edit of page one', 'Comparable bestsellers'],
 };
-const ACCEPT: Record<Offer, string> = {
-  free_clips: 'video/*', free_cover: 'image/*', free_prototype: 'image/*,.html,.pdf', free_read: '.pdf,.doc,.docx,image/*',
-};
 const SLOTS: Record<Offer, number> = { free_clips: 3, free_cover: 1, free_prototype: 3, free_read: 1 };
 /** What a slot holds, for the "Upload all 3 clips first" hint. */
 const SLOT_WORD: Record<Offer, [string, string]> = { free_clips: ['clip', 'clips'], free_cover: ['cover', 'covers'], free_prototype: ['screen', 'screens'], free_read: ['read', 'reads'] };
-/** Every slot is filled. A prototype sent as one HTML page or PDF counts as all of its screens. */
+const allVideos = (clips: Clip[]) => clips.length > 0 && clips.every((c) => kindOf(c.file_name) === 'video');
+/** Every slot is filled, or it is another kind of work (a picture instead of clips, a PDF instead of screens): then one file is enough. */
 const allUploaded = (offer: Offer, clips: Clip[]) =>
-  clips.length >= SLOTS[offer] || (offer === 'free_prototype' && clips.some((c) => /\.(html?|pdf)$/i.test(c.file_name)));
-const uploadFirst = (offer: Offer) => (SLOTS[offer] > 1 ? `Upload all ${SLOTS[offer]} ${SLOT_WORD[offer][1]} first` : `Upload the ${SLOT_WORD[offer][0]} first`);
+  clips.length >= SLOTS[offer]
+  || (offer === 'free_clips' && clips.some((c) => kindOf(c.file_name) !== 'video'))
+  || (offer === 'free_prototype' && clips.some((c) => kindOf(c.file_name) !== 'image'));
+const uploadFirst = (offer: Offer) => (offer === 'free_clips' ? 'Upload 3 clips, or any picture or file' : SLOTS[offer] > 1 ? `Upload all ${SLOTS[offer]} ${SLOT_WORD[offer][1]} first` : `Upload the ${SLOT_WORD[offer][0]} first`);
 /** The maker's own words once it is theirs, from the real reminder ladder (sample_sweep): halfway, 2 hours left, late. */
 function ladderHint(left: number, total: number) {
   if (left <= 0) return "Holding tells the team you're on it. Admins already know it's late.";
@@ -255,7 +255,7 @@ function Brief({ detail, now }: { detail: NonNullable<ReturnType<typeof useSampl
 
       <PromptCard s={{ ...s, source_link: link }} />
 
-      <SectionTitle right={`${live.length} of ${SLOTS[offer]}`}>{offer === 'free_clips' ? 'Your clips' : 'Your files'}</SectionTitle>
+      <SectionTitle right={uploaded ? `${live.length} uploaded` : `${live.length} of ${SLOTS[offer]}`}>{offer === 'free_clips' ? 'Your clips' : 'Your files'}</SectionTitle>
       <Files s={s} clips={live} />
 
       <SectionTitle>What did you make? <span className="text-2 font-semibold">This goes in the email.</span></SectionTitle>
@@ -473,11 +473,11 @@ function Files({ s, clips }: { s: Sample; clips: Clip[] }) {
           );
         })}
       </div>
-      <input ref={input} type="file" multiple accept={ACCEPT[offer]} className="hidden" onChange={(e) => void add(e.target.files)} />
+      <input ref={input} type="file" multiple className="hidden" onChange={(e) => void add(e.target.files)} />
       <button type="button" onClick={() => input.current?.click()} className="m-press mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--fill)] text-[15px] font-extrabold">
         <Paperclip className="size-4" />Add from Photos or Files
       </button>
-      <p className="text-3 mt-1.5 text-center text-[12px] font-semibold">{offer === 'free_clips' ? `MP4, up to ${MAX_FILE_MB} MB each. Videos go as a link, never attached.` : `Up to ${MAX_FILE_MB} MB each. Images and PDFs are attached to the email and shown on their page.`}</p>
+      <p className="text-3 mt-1.5 text-center text-[12px] font-semibold">{`Any file, up to ${MAX_FILE_MB} MB each. Everything goes on their page, and the email links to it.`}</p>
     </div>
   );
 }
@@ -527,7 +527,7 @@ function SentClassic({ s, now, detail }: { s: Sample; now: number; detail: NonNu
         <div className="text-[12px] font-extrabold text-[#6e6e76]">What the reply carries</div>
         <p className="mt-2">{s.maker_note ? `“${s.maker_note}”` : 'No note: the reply describes the sample from the brief.'}</p>
         <div className="mt-2.5 grid h-10 place-items-center rounded-xl bg-[#0b0b10] font-extrabold text-white">
-          {offerOf(s) === 'free_clips' ? `Watch your ${detail.clips.length} clip${detail.clips.length === 1 ? '' : 's'}` : 'See your sample'}
+          {allVideos(detail.clips) ? `Watch your ${detail.clips.length} clip${detail.clips.length === 1 ? '' : 's'}` : 'See your sample'}
         </div>
         <p className="mt-2.5 text-[#45454d]">Then it asks for a time in their own time zone. When they pick one, admins see it and give it to a closer.</p>
       </div>
@@ -546,7 +546,6 @@ function SentMidnight({ s, now, detail }: { s: Sample; now: number; detail: NonN
   const people = usePeople();
   const left = (Date.parse(s.send_after!) - now) / 1000;
   const first = firstName(s.name) || 'them';
-  const offer = offerOf(s);
   // They held send at the start of the 10-minute undo window.
   const held = Date.parse(s.send_after!) - 10 * 60_000;
   const spare = s.due_at ? (Date.parse(s.due_at) - held) / 1000 : null;
@@ -583,9 +582,9 @@ function SentMidnight({ s, now, detail }: { s: Sample; now: number; detail: NonN
         <p className="mt-2">{`Hey ${first},`}</p>
         {note && <p className="mt-1.5">{`What I kept in mind: ${note[0].toLowerCase()}${note.slice(1)}${/[.!?]$/.test(note) ? '' : '.'}`}</p>}
         <div className="mt-2.5 grid h-10 place-items-center rounded-xl bg-[#0b0b10] font-extrabold text-white">
-          {offer === 'free_clips' ? `Watch your ${n} clip${n === 1 ? '' : 's'}` : 'See your sample'}
+          {allVideos(detail.clips) ? `Watch your ${n} clip${n === 1 ? '' : 's'}` : 'See your sample'}
         </div>
-        <p className="mt-2.5">{`If you like ${offer === 'free_clips' && n !== 1 ? 'them' : 'it'}, pick a time on the page and I'll book it.`}</p>
+        <p className="mt-2.5">{`If you like ${n > 1 ? 'them' : 'it'}, pick a time on the page and I'll book it.`}</p>
         {sender && <p className="mt-1.5">{sender}</p>}
         <p className="mt-2.5 text-[12px] font-semibold text-[#9a9aa3]">Claude writes the final wording from the brief.</p>
       </div>

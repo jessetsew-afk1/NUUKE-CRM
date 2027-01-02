@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Download, X } from 'lucide-react';
+import { Download, FileText, X } from 'lucide-react';
 import { Floating } from '@/ui/kit';
 import { useScrollLock } from '@/m/sheet';
 
@@ -44,7 +44,14 @@ export function FilePlayer({ file, kicker, title, sub, onClose }:
                 onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setShare(v.currentTime / v.duration); }} />
             )}
             {file.kind === 'image' && <img src={file.url} alt={file.name} className="absolute inset-0 size-full object-contain" />}
-            {(file.kind === 'pdf' || file.kind === 'file') && <iframe title={file.name} src={file.url} className="absolute inset-0 size-full bg-white" />}
+            {file.kind === 'pdf' && <iframe title={file.name} src={file.url} className="absolute inset-0 size-full bg-white" />}
+            {/* A browser can't show a Word file, a zip or a design file: offer it, don't show a blank page. */}
+            {file.kind === 'file' && (
+              <div className="absolute inset-0 grid place-items-center px-8 text-center">
+                <span><FileText className="mx-auto size-14 text-white/70" /><span className="mt-4 block break-words text-[17px] font-bold">{file.name}</span>
+                  <a href={downloadLink(file.url, file.name)} className="m-press mt-5 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-extrabold text-[#0b0b10]"><Download className="size-4" />Download</a></span>
+              </div>
+            )}
             {file.kind === 'video' && (
               <div aria-hidden className="pointer-events-none relative z-10 px-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}>
                 <span className="block h-[3px] overflow-hidden rounded-full bg-white/30"><span className="block h-full bg-white" style={{ width: `${share * 100}%` }} /></span>

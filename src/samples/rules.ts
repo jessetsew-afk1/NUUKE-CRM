@@ -11,7 +11,7 @@ export const DEFAULT_RULES: RuleSection[] = [
 1. **It's theirs.** Use their real name, business, brand colour, logo, prices and words from their reply. Nothing generic.
 2. **Never say AI.** Nothing the prospect sees mentions AI, Claude or any tool. No tool watermarks.
 3. **Check it like a client would.** Watch or read it start to finish on a phone before you send it.
-4. **Files:** videos as MP4 (H.264, under 100 MB), images as PNG or JPG, documents as PDF. Name them for the prospect, e.g. "Torres Realty - clip 1.mp4".` },
+4. **Files:** videos as MP4 (H.264, under 100 MB), images as PNG or JPG, documents as PDF. Any other file works too. Name them for the prospect, e.g. "Torres Realty - clip 1.mp4".` },
   { key: 'clips_rules', title: 'Talking-head clips', group: 'Clips', prompt: false, body: `### House rules
 1. **Format.** Export 9:16 MP4 at 1080×1920 [S1].
 2. **Length.** Reels: 30–60 s. In a 9.7M-Reel 2026 study, the 45–60 s band had the best engagement (0.35%) and median views (10,374). Reels over 180 s dropped sharply [S2]. Shorts: 15–30 s, since 11–20 s earned the most median views [S3].

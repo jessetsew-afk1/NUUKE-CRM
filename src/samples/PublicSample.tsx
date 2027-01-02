@@ -93,7 +93,7 @@ export default function PublicSample() {
   const title = data.offer === 'free_cover' ? 'Your free cover.'
     : data.offer === 'free_read' ? 'Your free editorial read.'
       : data.offer === 'free_prototype' ? 'Your app, in three screens.'
-        : `${videos.length || 'Your'} clip${videos.length === 1 ? '' : 's'}, made for you.`;
+        : videos.length && videos.length === data.files.length ? `${videos.length} clip${videos.length === 1 ? '' : 's'}, made for you.` : 'Made for you, free.';
   const already = data.meeting_requested && !picked;
   const playing = play != null ? data.files[play] : null;
   const many = data.files.length > 1;

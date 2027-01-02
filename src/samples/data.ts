@@ -191,7 +191,7 @@ export function useFileUrls(paths: string[]) {
 
 export const MAX_BYTES = MAX_FILE_BYTES;
 const safeName = (n: string) => n.normalize('NFKD').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(-80) || 'sample';
-const guessType = (f: File) => f.type || (/\.(png)$/i.test(f.name) ? 'image/png' : /\.(jpe?g)$/i.test(f.name) ? 'image/jpeg' : /\.pdf$/i.test(f.name) ? 'application/pdf' : 'video/mp4');
+const guessType = (f: File) => f.type || (/\.(png)$/i.test(f.name) ? 'image/png' : /\.(jpe?g)$/i.test(f.name) ? 'image/jpeg' : /\.pdf$/i.test(f.name) ? 'application/pdf' : /\.(mp4|m4v)$/i.test(f.name) ? 'video/mp4' : 'application/octet-stream');
 
 export function useSampleActions() {
   const qc = useQueryClient();

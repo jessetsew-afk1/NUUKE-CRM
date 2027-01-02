@@ -246,7 +246,7 @@ function WorkSheet({ task, file, onClose }: { task: WorkTask | null; file?: Work
             </Button>
           ) : null}
           {!isClip && !waiting && <Button variant={isClip ? 'ghost' : 'success'} size="lg" loading={busy === 'done'} icon={<Check className="size-4" />} onClick={done}>Mark done</Button>}
-          <input ref={input} type="file" accept={isClip ? 'video/*,image/*' : undefined} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
+          <input ref={input} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
         </div>
         <p className="text-3 text-[12px]">Uploading sends it straight to {client} to review. {MAX_FILE_MB} MB max per file.</p>
         {task.description && <p className="fill whitespace-pre-wrap rounded-2xl p-4 text-[14px]">{task.description}</p>}

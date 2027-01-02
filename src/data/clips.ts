@@ -107,7 +107,7 @@ export function useClipActions() {
     async upload(leadId: number, file: File, replaces?: number) {
       if (file.size > MAX_BYTES) throw new Error(`${file.name} is ${(file.size / 1048576).toFixed(0)} MB. The limit is ${MAX_FILE_MB} MB: export it smaller (1080p, H.264).`);
       const path = `${leadId}/${Date.now()}-${safeName(file.name)}`;
-      const { error } = await supabase.storage.from('clips').upload(path, file, { contentType: file.type || 'video/mp4', upsert: false });
+      const { error } = await supabase.storage.from('clips').upload(path, file, { contentType: file.type || (/\.(mp4|m4v)$/i.test(file.name) ? 'video/mp4' : 'application/octet-stream'), upsert: false });
       if (error) throw new Error(uploadProblem(error.message));
       must(await db.from('clips').insert({ email_lead_id: leadId, storage_path: path, file_name: file.name, size_bytes: file.size, replaces: replaces ?? null }).select('id'));
     },
