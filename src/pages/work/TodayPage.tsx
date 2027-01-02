@@ -4,6 +4,7 @@
  * (Upload the clip / Mark done). Dropping a video onto a row uploads it and sends it to the client
  * for review in one go. What clients said lately sits beside the list.
  */
+import { MAX_FILE_MB } from '@/lib/fileLimit';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
@@ -247,7 +248,7 @@ function WorkSheet({ task, file, onClose }: { task: WorkTask | null; file?: Work
           {!isClip && !waiting && <Button variant={isClip ? 'ghost' : 'success'} size="lg" loading={busy === 'done'} icon={<Check className="size-4" />} onClick={done}>Mark done</Button>}
           <input ref={input} type="file" accept={isClip ? 'video/*,image/*' : undefined} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
         </div>
-        <p className="text-3 text-[12px]">Uploading sends it straight to {client} to review. 50 MB max per file.</p>
+        <p className="text-3 text-[12px]">Uploading sends it straight to {client} to review. {MAX_FILE_MB} MB max per file.</p>
         {task.description && <p className="fill whitespace-pre-wrap rounded-2xl p-4 text-[14px]">{task.description}</p>}
 
         {url && (file?.mime_type?.startsWith('video/')

@@ -4,6 +4,7 @@
  * written from all of it, the upload, and "hold to send". Sent: 2 minutes to undo, then the
  * engine replies from the same inbox; after that, who opened it and what happened next.
  */
+import { MAX_FILE_MB } from '@/lib/fileLimit';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { countdown, reloadWidgets, syncCountdowns } from '@/app/widgets';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -476,7 +477,7 @@ function Files({ s, clips }: { s: Sample; clips: Clip[] }) {
       <button type="button" onClick={() => input.current?.click()} className="m-press mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--fill)] text-[15px] font-extrabold">
         <Paperclip className="size-4" />Add from Photos or Files
       </button>
-      <p className="text-3 mt-1.5 text-center text-[12px] font-semibold">{offer === 'free_clips' ? 'MP4, up to 50 MB each. Videos go as a link, never attached.' : 'Images and PDFs are attached to the email and shown on their page.'}</p>
+      <p className="text-3 mt-1.5 text-center text-[12px] font-semibold">{offer === 'free_clips' ? `MP4, up to ${MAX_FILE_MB} MB each. Videos go as a link, never attached.` : `Up to ${MAX_FILE_MB} MB each. Images and PDFs are attached to the email and shown on their page.`}</p>
     </div>
   );
 }

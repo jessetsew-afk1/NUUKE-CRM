@@ -3,6 +3,7 @@
  * as separate cards (white for what needs doing now). Tick a task off, or open it for the brief,
  * upload the new version and send it to the client in one sheet. Clients' answers sit below.
  */
+import { MAX_FILE_BYTES, MAX_FILE_MB } from '@/lib/fileLimit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { differenceInCalendarDays, format, parseISO } from 'date-fns';
@@ -259,7 +260,7 @@ function TaskBody({ task, file, view, setView, onClose, onFeed }: {
 
   const pick = (f?: File) => {
     if (!f) return;
-    if (f.size > 50 * 1024 * 1024) { toast({ title: 'That file is too big — the limit is 50 MB', tone: 'warning' }); return; }
+    if (f.size > MAX_FILE_BYTES) { toast({ title: `That file is too big — the limit is ${MAX_FILE_MB} MB`, tone: 'warning' }); return; }
     setPicked(f);
     setPreview((old) => { if (old) URL.revokeObjectURL(old); return f.type.startsWith('video/') || f.type.startsWith('image/') ? URL.createObjectURL(f) : null; });
   };

@@ -1,3 +1,4 @@
+import { MAX_FILE_BYTES, MAX_FILE_MB, uploadProblem } from '@/lib/fileLimit';
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -163,7 +164,7 @@ const safeName = (n: string) => n.normalize('NFKD').replace(/[^\w.-]+/g, '-').re
 export async function uploadToProject(projectId: number, file: File) {
   const path = `${projectId}/${crypto.randomUUID()}-${safeName(file.name)}`;
   const { error } = await supabase.storage.from('project-files').upload(path, file, { contentType: file.type || undefined, upsert: false });
-  if (error) throw new Error(/exceeded|too large|413/i.test(error.message) ? 'That file is too big — the limit is 50 MB' : error.message);
+  if (error) throw new Error(uploadProblem(error.message));
   return path;
 }
 
@@ -198,7 +199,7 @@ export function UploadSheet({
 
   const pick = (f: File | undefined) => {
     if (!f) return;
-    if (f.size > 50 * 1024 * 1024) { toast({ title: 'That file is too big — the limit is 50 MB', tone: 'warning' }); return; }
+    if (f.size > MAX_FILE_BYTES) { toast({ title: `That file is too big — the limit is ${MAX_FILE_MB} MB`, tone: 'warning' }); return; }
     setFile(f);
     setForm((x) => ({ ...x, title: x.title || f.name.replace(/\.[^.]+$/, ''), kind: newVersionOf?.kind ?? guessKind(f) }));
   };
@@ -259,7 +260,7 @@ export function UploadSheet({
             ) : (
               <>
                 <div className="text-[15px] font-bold">Drop a file here, or tap to choose</div>
-                <div className="text-3 text-[13px]">Images, PDFs, videos, documents — up to 50 MB</div>
+                <div className="text-3 text-[13px]">Images, PDFs, videos, documents — up to {MAX_FILE_MB} MB</div>
               </>
             )}
           </div>

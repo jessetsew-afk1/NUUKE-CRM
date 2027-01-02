@@ -4,6 +4,7 @@
  * Tap a prospect for their card: the brief, the clips, and a chat the prospect never sees.
  * Reviewing is a swipe: right = good, left = not usable, up = needs changes.
  */
+import { MAX_FILE_MB } from '@/lib/fileLimit';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -199,7 +200,7 @@ function CardSheet({ row, onClose, onReview, meAshar }: { row: Row | null; onClo
     if (!l) return;
     const list = [...files];
     const big = list.filter((f) => f.size > MAX_BYTES);
-    if (big.length) toast({ title: `${big.length} file${big.length > 1 ? 's are' : ' is'} over 50 MB`, body: 'Export smaller (1080p, H.264) and try again.', tone: 'danger', duration: 9000 });
+    if (big.length) toast({ title: `${big.length} file${big.length > 1 ? 's are' : ' is'} over ${MAX_FILE_MB} MB`, body: 'Export smaller (1080p, H.264) and try again.', tone: 'danger', duration: 9000 });
     const ok = list.filter((f) => f.size <= MAX_BYTES);
     const rep = replacing;
     setReplacing(null);
@@ -277,7 +278,7 @@ function CardSheet({ row, onClose, onReview, meAshar }: { row: Row | null; onClo
           onDrop={(e) => { if (!building) return; e.preventDefault(); if (e.dataTransfer.files.length) void upload(e.dataTransfer.files); }}>
           <div className="mb-2 flex items-center justify-between">
             <div className="text-[14px] font-extrabold">Clips <span className="text-3 tabular">{row!.clips.length}</span></div>
-            {building && <span className="text-3 text-[12px]">Drop videos here · 50 MB max each</span>}
+            {building && <span className="text-3 text-[12px]">Drop videos here · {MAX_FILE_MB} MB max each</span>}
           </div>
           {!row!.clips.length ? (
             <button type="button" disabled={!building} onClick={() => file.current?.click()}

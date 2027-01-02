@@ -4,6 +4,7 @@
  * After a 10-minute undo window the card moves to `built` and the outreach engine replies from the
  * same inbox. Admins hand the meetings that come back to closers.
  */
+import { MAX_FILE_BYTES, MAX_FILE_MB, uploadProblem } from '@/lib/fileLimit';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -188,7 +189,7 @@ export function useFileUrls(paths: string[]) {
   });
 }
 
-export const MAX_BYTES = 50 * 1024 * 1024;
+export const MAX_BYTES = MAX_FILE_BYTES;
 const safeName = (n: string) => n.normalize('NFKD').replace(/[^\w.-]+/g, '-').replace(/-+/g, '-').slice(-80) || 'sample';
 const guessType = (f: File) => f.type || (/\.(png)$/i.test(f.name) ? 'image/png' : /\.(jpe?g)$/i.test(f.name) ? 'image/jpeg' : /\.pdf$/i.test(f.name) ? 'application/pdf' : 'video/mp4');
 
@@ -212,11 +213,11 @@ export function useSampleActions() {
     /** Ask for their answers again, in the same email thread. */
     askAgain: (id: number, body: string) => call('ask_again', { p_lead: id, p_body: body }),
     async upload(id: number, file: File, onProgress?: (share: number) => void) {
-      if (file.size > MAX_BYTES) throw new Error(`${file.name} is ${(file.size / 1048576).toFixed(0)} MB. The limit is 50 MB: export it smaller (1080p, H.264).`);
+      if (file.size > MAX_BYTES) throw new Error(`${file.name} is ${(file.size / 1048576).toFixed(0)} MB. The limit is ${MAX_FILE_MB} MB: export it smaller (1080p, H.264).`);
       onProgress?.(0.05);
       const path = `${id}/${Date.now()}-${safeName(file.name)}`;
       const { error } = await supabase.storage.from('clips').upload(path, file, { contentType: guessType(file), upsert: false });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(uploadProblem(error.message));
       onProgress?.(0.9);
       must(await db.from('clips').insert({ email_lead_id: id, storage_path: path, file_name: file.name, size_bytes: file.size }).select('id'));
       onProgress?.(1);

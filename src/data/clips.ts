@@ -4,6 +4,7 @@
  * The database sends the alerts (new yes, clips to review, changes asked, ready to send, messages).
  * Admins and sales leads only (row level security: public.sees_team()).
  */
+import { MAX_FILE_BYTES, MAX_FILE_MB, uploadProblem } from '@/lib/fileLimit';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { must, supabase } from '@/lib/supabase';
@@ -26,8 +27,7 @@ export interface ChatLine {
 
 /** Stages a prospect is in while their free clips are being made, sent and followed up. */
 export const CLIP_STAGES: Stage[] = ['yes_1', 'ready_to_build', 'building', 'built', 'delivered', 'booked'];
-/** Free plan: Supabase refuses files over 50 MB. */
-export const MAX_BYTES = 50 * 1024 * 1024;
+export const MAX_BYTES = MAX_FILE_BYTES;
 
 export interface Board {
   leads: EmailLead[];
@@ -105,10 +105,10 @@ export function useClipActions() {
   return {
     /** Uploads one clip for a lead (optionally a new version of a clip that needed changes). */
     async upload(leadId: number, file: File, replaces?: number) {
-      if (file.size > MAX_BYTES) throw new Error(`${file.name} is ${(file.size / 1048576).toFixed(0)} MB. The limit is 50 MB: export it smaller (1080p, H.264).`);
+      if (file.size > MAX_BYTES) throw new Error(`${file.name} is ${(file.size / 1048576).toFixed(0)} MB. The limit is ${MAX_FILE_MB} MB: export it smaller (1080p, H.264).`);
       const path = `${leadId}/${Date.now()}-${safeName(file.name)}`;
       const { error } = await supabase.storage.from('clips').upload(path, file, { contentType: file.type || 'video/mp4', upsert: false });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(uploadProblem(error.message));
       must(await db.from('clips').insert({ email_lead_id: leadId, storage_path: path, file_name: file.name, size_bytes: file.size, replaces: replaces ?? null }).select('id'));
     },
     async review(clip: Clip, status: ClipStatus, note = '', by?: string) {
